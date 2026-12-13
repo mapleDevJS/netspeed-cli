@@ -42,7 +42,7 @@ rustls = "0.23.45"
 webpki-roots = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "time", "macros", "sync", "signal"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = "1.0.157"
 quick-xml = { version = "0.41", features = ["serialize"] }
 jiff = { version = "1", default-features = false, features = ["std"] }
 csv = "1"

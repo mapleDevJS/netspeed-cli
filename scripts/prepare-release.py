@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Prepare protected-main release PRs; tag only the approved main commit."""
 import argparse
+from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
@@ -131,7 +132,14 @@ def prepare(version, formula=False):
     path.write_text(text)
     run("cargo", "check")
     run("cargo", "build", "--quiet")
-    run("git-cliff", "--config", ".cliff.toml", "--tag", f"v{version}", "--output", "CHANGELOG.md")
+    changelog = Path("CHANGELOG.md")
+    notes = changelog.read_text()
+    heading = re.compile(r"^## \[Unreleased\][ \t]*$", re.MULTILINE)
+    if heading.search(notes):
+        release_date = datetime.now(timezone.utc).date()
+        changelog.write_text(heading.sub(f"## [{version}] - {release_date}", notes, count=1))
+    else:
+        run("git-cliff", "--config", ".cliff.toml", "--tag", f"v{version}", "--output", "CHANGELOG.md")
     return "pr", push_pr(branch, ["Cargo.toml", "Cargo.lock", "CHANGELOG.md", "completions", "netspeed-cli.1"],
                          title, body)
 

@@ -224,12 +224,6 @@ jobs:
           path: release-assets
           merge-multiple: true
 
-      - name: Generate SHA256 checksums
-        run: |
-          cd release-assets
-          sha256sum ./* > SHA256SUMS.txt
-          cat SHA256SUMS.txt
-
       - name: Generate SBOM
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
@@ -237,6 +231,12 @@ jobs:
           artifact-name: sbom.spdx.json
           output-file: release-assets/sbom.spdx.json
           format: spdx-json
+
+      - name: Generate SHA256 checksums
+        run: |
+          cd release-assets
+          sha256sum ./* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
 
       - name: Create GitHub Release
         env:
@@ -248,11 +248,20 @@ jobs:
             echo "::error::RELEASE_TOKEN is required to create GitHub Releases."
             exit 1
           fi
-          gh release create "${TAG}" \
+          awk -v heading="## [${TAG#v}]" '
+            index($0, heading " - ") == 1 { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          if ! grep -q '[^[:space:]]' release-notes.md; then
+            echo "::error::Missing release notes for ${TAG}."
+            exit 1
+          fi
+          gh release create "${TAG}" release-assets/* \
+            --verify-tag \
             --title "${TAG}" \
-            --notes-file CHANGELOG.md \
+            --notes-file release-notes.md \
             --repo "${{ github.repository }}"
-          gh release upload "${TAG}" release-assets/* --repo "${{ github.repository }}" --clobber
 
   update-local-homebrew-formula:
     name: Open Local Homebrew Formula PR

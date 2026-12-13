@@ -117,6 +117,23 @@ class ReleasePreparationTests(unittest.TestCase):
         self.assertTrue(self.git("ls-remote", "origin", "refs/heads/release/netspeed-cli-v1.2.4"))
         self.assertFalse(any(call[:2] == ("bash", "scripts/release-checks.sh") for call in self.calls))
 
+    def test_version_pr_preserves_authored_release_notes_and_history(self):
+        Path("CHANGELOG.md").write_text(
+            "# Changelog\n\n## [Unreleased]\n\n- Authored note.\n"
+            "\n## [1.2.3] - 2026-01-01\n\n- Earlier note.\n"
+        )
+        self.git("add", "CHANGELOG.md")
+        self.git("commit", "-m", "Add release notes")
+        self.git("push", "origin", "HEAD:refs/heads/fixture-notes")
+        self.git("--git-dir", str(self.remote), "update-ref", "refs/heads/main", "refs/heads/fixture-notes")
+        with patch.dict(os.environ, {"GITHUB_SHA": self.git("rev-parse", "HEAD")}):
+            self.assertEqual(release.prepare("1.2.4")[0], "pr")
+        notes = Path("CHANGELOG.md").read_text()
+        self.assertRegex(notes, r"## \[1\.2\.4\] - \d{4}-\d{2}-\d{2}")
+        self.assertIn("- Authored note.\n", notes)
+        self.assertIn("## [1.2.3] - 2026-01-01\n\n- Earlier note.\n", notes)
+        self.assertFalse(any(call[0] == "git-cliff" for call in self.calls))
+
     def test_platform_matrix_from_another_commit_cannot_authorize_tagging(self):
         self.matrix_sha = "0" * 40
         with self.assertRaisesRegex(ValueError, "Run CI successfully"):
