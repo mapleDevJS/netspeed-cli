@@ -23,6 +23,18 @@ impl PhaseResult {
         }
     }
 
+    pub(crate) fn for_transfer(run: &crate::task_runner::TestRunResult) -> Self {
+        Self {
+            state: PhaseState::Completed,
+            reason: (run.failed_streams > 0).then(|| {
+                format!(
+                    "{} of {} streams failed",
+                    run.failed_streams, run.attempted_streams
+                )
+            }),
+        }
+    }
+
     #[must_use]
     pub fn skipped(reason: impl Into<String>) -> Self {
         Self {
@@ -242,6 +254,14 @@ impl TestResultBuilder {
 }
 
 impl TestResult {
+    /// Return the 95% confidence interval for mean latency in milliseconds.
+    ///
+    /// Returns `None` when fewer than two ping samples are available.
+    #[must_use]
+    pub fn ping_ci_95(&self) -> Option<(f64, f64)> {
+        compute_ci_95(self.ping_samples.as_deref()?, 1.0)
+    }
+
     /// Build a `TestResult` from ping test output and download/upload test runs.
     /// Delegates to `TestResultBuilder` for construction.
     #[allow(clippy::too_many_arguments)]
@@ -310,8 +330,41 @@ fn compute_cv(samples: &[f64]) -> Option<f64> {
     Some(std_dev / mean)
 }
 
-/// Compute 95% confidence interval for the mean bandwidth.
-/// Returns `(lower, upper)` in Mbps. Uses t-distribution approximation for small samples.
+/// t-critical values for 95% two-tailed confidence interval, indexed by degrees of freedom.
+/// Source: standard t-distribution table (α = 0.05, two-tailed).
+const T_CRITICAL_95: &[f64; 29] = &[
+    12.706, // df=1
+    4.303,  // df=2
+    3.182,  // df=3
+    2.776,  // df=4
+    2.571,  // df=5
+    2.447,  // df=6
+    2.365,  // df=7
+    2.306,  // df=8
+    2.262,  // df=9
+    2.228,  // df=10
+    2.201,  // df=11
+    2.179,  // df=12
+    2.160,  // df=13
+    2.145,  // df=14
+    2.131,  // df=15
+    2.120,  // df=16
+    2.110,  // df=17
+    2.101,  // df=18
+    2.093,  // df=19
+    2.086,  // df=20
+    2.080,  // df=21
+    2.074,  // df=22
+    2.069,  // df=23
+    2.064,  // df=24
+    2.060,  // df=25
+    2.056,  // df=26
+    2.052,  // df=27
+    2.048,  // df=28
+    2.045,  // df=29
+];
+
+/// Compute a 95% confidence interval for the sample mean in the requested units. Uses t-distribution for small samples (df=n−1).
 fn compute_ci_95(samples: &[f64], scale: f64) -> Option<(f64, f64)> {
     let n = samples.len();
     if n < 2 {
@@ -319,20 +372,15 @@ fn compute_ci_95(samples: &[f64], scale: f64) -> Option<(f64, f64)> {
     }
     // Safe: sample counts are small (≤1000), well under 2^53.
     let mean: f64 = samples.iter().sum::<f64>() / n as f64;
-    if n < 30 {
-        // Small sample: use t ≈ 2.045 (df=29, 95% CI) as conservative estimate
-        // Safe: n is small (≤1000), well under 2^53.
-        let variance: f64 =
-            samples.iter().map(|s| (s - mean).powi(2)).sum::<f64>() / (n - 1) as f64;
-        let std_err = variance.sqrt() / (n as f64).sqrt();
-        let margin = 2.045 * std_err;
+    let variance: f64 = samples.iter().map(|s| (s - mean).powi(2)).sum::<f64>() / (n - 1) as f64;
+    let std_err = variance.sqrt() / (n as f64).sqrt();
+    if n <= 30 {
+        // Small sample: use exact t-critical for df = n-1
+        let t = T_CRITICAL_95[n - 2];
+        let margin = t * std_err;
         Some(((mean - margin) / scale, (mean + margin) / scale))
     } else {
         // Large sample: use z = 1.96
-        // Safe: n is small (≤1000), well under 2^53.
-        let variance: f64 =
-            samples.iter().map(|s| (s - mean).powi(2)).sum::<f64>() / (n - 1) as f64;
-        let std_err = variance.sqrt() / (n as f64).sqrt();
         let margin = 1.96 * std_err;
         Some(((mean - margin) / scale, (mean + margin) / scale))
     }
@@ -737,6 +785,19 @@ mod tests {
     fn test_stats_service_cv_zero_mean() {
         let stats = DefaultStats::new();
         assert!(stats.coefficient_of_variation(&[0.0, 0.0, 0.0]).is_none());
+    }
+
+    #[test]
+    fn confidence_interval_uses_the_correct_sample_count_boundaries() {
+        assert!(compute_ci_95(&[], 1.0).is_none());
+        assert!(compute_ci_95(&[1.0], 1.0).is_none());
+        for (n, critical) in [(2, 12.706), (30, 2.045), (31, 1.96)] {
+            let mut samples = vec![0.0; n];
+            samples[0] = n as f64;
+            let (low, high) = compute_ci_95(&samples, 1.0).unwrap();
+            assert!((low - (1.0 - critical)).abs() < 1e-12);
+            assert!((high - (1.0 + critical)).abs() < 1e-12);
+        }
     }
 
     #[test]

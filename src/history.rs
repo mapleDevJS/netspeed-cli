@@ -55,14 +55,11 @@ impl From<&TestResult> for Entry {
     }
 }
 
-fn get_history_path() -> Option<PathBuf> {
-    ProjectDirs::from("dev", "vibe", "netspeed-cli").map(|proj_dirs| {
-        let data_dir = proj_dirs.data_dir();
-        if let Err(e) = fs::create_dir_all(data_dir) {
-            eprintln!("Warning: Failed to create data directory: {e}");
-        }
-        data_dir.join("history.json")
-    })
+/// Resolve the local history path without opening or creating files.
+#[must_use]
+pub fn get_history_path() -> Option<PathBuf> {
+    ProjectDirs::from("dev", "vibe", "netspeed-cli")
+        .map(|proj_dirs| proj_dirs.data_dir().join("history.json"))
 }
 
 fn backup_path(path: &Path) -> PathBuf {

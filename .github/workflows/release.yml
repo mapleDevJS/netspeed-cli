@@ -28,6 +28,9 @@ jobs:
   release-context:
     name: Prepare Release Context
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
     outputs:
       version: ${{ steps.context.outputs.version }}
       tag: ${{ steps.context.outputs.tag }}
@@ -64,6 +67,7 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          MATRIX_READ_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           if [[ -z "${GH_TOKEN}" ]]; then
@@ -187,11 +191,11 @@ jobs:
 
       - name: Build release (cross)
         if: matrix.target == 'aarch64-unknown-linux-musl'
-        run: cross build --release --target ${{ matrix.target }}
+        run: cross build --locked --release --target ${{ matrix.target }}
 
       - name: Build release (native)
         if: matrix.target != 'aarch64-unknown-linux-musl'
-        run: cargo build --release --target ${{ matrix.target }}
+        run: cargo build --locked --release --target ${{ matrix.target }}
 
       - name: Prepare artifact
         shell: bash

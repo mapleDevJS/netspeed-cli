@@ -353,6 +353,8 @@ pub async fn select_reachable_server(
 
 /// Run a ping test against the given server, returning (average latency, jitter, `packet_loss`%, `individual_samples`).
 ///
+/// Jitter is the mean absolute difference between consecutive successful pings.
+///
 /// # Errors
 ///
 /// Returns [`Error::NetworkError`] if all ping attempts fail.
@@ -389,25 +391,27 @@ pub async fn ping_test(
     }
 
     // Safe: len() is at most PING_ATTEMPTS (8), well under 2^53.
-    let avg = latencies.iter().sum::<f64>() / latencies.len() as f64;
+    let n = latencies.len() as f64;
+    let avg = latencies.iter().sum::<f64>() / n;
 
-    // Calculate jitter (average of absolute differences between consecutive latencies)
-    let jitter = if latencies.len() > 1 {
-        let mut jitter_sum = 0.0;
-        for i in 1..latencies.len() {
-            jitter_sum += (latencies[i] - latencies[i - 1]).abs();
-        }
-        // Safe: len() is at most PING_ATTEMPTS (8).
-        jitter_sum / (latencies.len() - 1) as f64
-    } else {
-        0.0
-    };
+    let jitter = consecutive_jitter(&latencies);
 
     // Calculate packet loss percentage
     // Safe: both operands are at most PING_ATTEMPTS (8), tiny values.
     let packet_loss = ((ping_attempts - latencies.len()) as f64 / ping_attempts as f64) * 100.0;
 
     Ok((avg, jitter, packet_loss, latencies))
+}
+
+fn consecutive_jitter(latencies: &[f64]) -> f64 {
+    if latencies.len() < 2 {
+        return 0.0;
+    }
+    latencies
+        .windows(2)
+        .map(|pair| (pair[1] - pair[0]).abs())
+        .sum::<f64>()
+        / (latencies.len() - 1) as f64
 }
 
 pub async fn measure_latency_under_load(
@@ -801,6 +805,12 @@ mod tests {
         let best = select_best_server(&servers).unwrap();
         // Should return one of the servers with equal distance
         assert!(best.id == "1" || best.id == "2");
+    }
+
+    #[test]
+    fn jitter_uses_consecutive_successful_pings() {
+        assert!((consecutive_jitter(&[10.0, 30.0, 10.0]) - 20.0).abs() < f64::EPSILON);
+        assert!(consecutive_jitter(&[10.0]).abs() < f64::EPSILON);
     }
 
     #[test]

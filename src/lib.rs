@@ -11,8 +11,9 @@
 //!
 //! The command-line application is the primary interface. For Rust applications,
 //! [`api`] is the only supported embedding interface. Other modules remain public
-//! for compatibility and advanced use, but their APIs are unstable and may
-//! change between releases.
+//! to preserve existing paths, but are unsupported implementation details. New
+//! code should use [`api`]. Any future removal or incompatible change to those
+//! paths will follow the crate's semver policy and include migration guidance.
 //!
 //! # Example
 //!
@@ -38,9 +39,10 @@
 //!
 //! ## Public modules
 //!
-//! [`api`] is the only supported embedding interface. All other modules remain
-//! public for compatibility and advanced use, but are unstable implementation
-//! details.
+//! [`api`] is the only supported embedding interface. Other modules remain
+//! public for source compatibility, but are unsupported implementation details.
+//! The crate does not currently deprecate those paths; any future breaking
+//! restriction will be announced with migration guidance and follow semver.
 //!
 //! - [`api`] — Supported quiet library entry point returning a test report
 //! - [`bandwidth_loop`] — Inner bandwidth measurement loop with live progress

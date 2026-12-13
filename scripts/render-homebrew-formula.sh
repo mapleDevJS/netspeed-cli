@@ -77,5 +77,6 @@ if [[ "${OUTPUT_PATH}" == "-" ]]; then
     cat "${TMP_FILE}"
 else
     mkdir -p "$(dirname "${OUTPUT_PATH}")"
+    chmod 0644 "${TMP_FILE}"
     mv "${TMP_FILE}" "${OUTPUT_PATH}"
 fi

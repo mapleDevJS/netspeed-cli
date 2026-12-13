@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+- Add `--no-history` and `--show-history-path` for local result history.
+- Label latency and transfer phases in static reports, with the grading profile
+  and reasons for skipped measurements.
+- Add optional `ping_ci_95` to CLI JSON and JSONL when at least two ping
+  samples are available. Completed transfers can include a `reason` when some
+  streams fail. Rust callers can use `TestResult::ping_ci_95()`.
+- Remove terminal control sequences and bidirectional formatting controls from
+  displayed server metadata.
+- Require a successful platform matrix for the commit being released and fix
+  the rendered Homebrew formula permissions.
+
 ## [0.11.0] - 2026-11-20
 
 ### 🚀 Features

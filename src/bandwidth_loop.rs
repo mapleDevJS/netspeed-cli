@@ -39,6 +39,8 @@ pub struct LoopState {
 #[derive(Debug)]
 pub struct BandwidthResult {
     pub avg_bps: f64,
+    pub attempted_streams: usize,
+    pub failed_streams: usize,
     pub peak_bps: f64,
     pub total_bytes: u64,
     pub duration_secs: f64,
@@ -130,12 +132,12 @@ impl LoopState {
             .lock()
             .map(|g| g.to_vec())
             .unwrap_or_default();
-        let avg = common::calculate_bandwidth(total, duration);
 
+        let avg = common::calculate_bandwidth(total, duration);
         BandwidthResult {
             avg_bps: avg,
-            // Whole-run throughput is a lower bound on peak throughput, including
-            // bytes in a final interval too short to use for stability statistics.
+            attempted_streams: 0,
+            failed_streams: 0,
             peak_bps: peak.max(avg),
             total_bytes: total,
             duration_secs: duration,
@@ -209,12 +211,13 @@ pub async fn run_concurrent_streams(
     };
 
     // Collect results — log any task panics so failures aren't silently swallowed.
-    let mut any_succeeded = false;
+    let mut failed_streams = 0;
     let mut first_error: Option<Error> = None;
     for (i, outcome) in outcomes.into_iter().enumerate() {
         match outcome {
-            Ok(Ok(())) => any_succeeded = true,
+            Ok(Ok(())) => {}
             Ok(Err(err)) => {
+                failed_streams += 1;
                 let msg = format!("Warning: {label} stream {i} failed: {err}");
                 state.progress.warning(&msg);
                 if first_error.is_none() {
@@ -222,6 +225,7 @@ pub async fn run_concurrent_streams(
                 }
             }
             Err(e) => {
+                failed_streams += 1;
                 let msg = format!("Warning: {label} stream {i} failed: {e}");
                 state.progress.warning(&msg);
                 if first_error.is_none() {
@@ -231,13 +235,15 @@ pub async fn run_concurrent_streams(
         }
     }
 
-    if !any_succeeded {
+    if failed_streams == stream_count {
         return Err(
             first_error.unwrap_or_else(|| Error::context(format!("all {label} streams failed")))
         );
     }
 
-    let result = state.finish();
+    let mut result = state.finish();
+    result.attempted_streams = stream_count;
+    result.failed_streams = failed_streams;
     if result.total_bytes == 0 {
         return Err(first_error.unwrap_or_else(|| match label {
             "download" => {
@@ -664,8 +670,10 @@ mod tests {
             })
             .await;
 
-        assert!(result.is_ok());
-        assert_eq!(result.unwrap().total_bytes, 2_000_000);
+        let result = result.unwrap();
+        assert_eq!(result.total_bytes, 2_000_000);
+        assert_eq!(result.attempted_streams, 4);
+        assert_eq!(result.failed_streams, 2);
     }
 
     #[tokio::test]

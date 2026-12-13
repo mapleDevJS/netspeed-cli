@@ -191,6 +191,8 @@ pub struct OutputConfig {
     pub list: bool,
     /// Suppress all progress output
     pub quiet: bool,
+    /// Suppress writes to local test history.
+    pub no_history: bool,
     /// User profile for customized output
     pub profile: Option<String>,
     /// Color theme for terminal output
@@ -214,6 +216,7 @@ impl Default for OutputConfig {
             json: false,
             list: false,
             quiet: false,
+            no_history: false,
             profile: None,
             theme: Theme::Dark,
             minimal: false,
@@ -254,6 +257,7 @@ impl OutputConfig {
             json: merge_bool(source.json, file_config.json),
             list: source.list,
             quiet: merge_bool(source.quiet, None),
+            no_history: merge_bool(source.no_history, file_config.no_history),
             profile: source.profile.clone().or(file_config.profile.clone()),
             theme,
             minimal: merge_bool(source.minimal, None),

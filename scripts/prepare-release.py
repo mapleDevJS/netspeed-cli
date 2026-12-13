@@ -9,8 +9,8 @@ import subprocess
 import tomllib
 
 
-def run(*args):
-    return subprocess.check_output(args, text=True).strip()
+def run(*args, env=None):
+    return subprocess.check_output(args, text=True, env=env).strip()
 
 
 def git(*args):
@@ -46,6 +46,18 @@ def push_pr(branch, paths, title, body):
 
 def release_checks():
     run("bash", "scripts/release-checks.sh")
+
+
+def require_platform_matrix(commit):
+    repo = os.environ["GITHUB_REPOSITORY"]
+    env = {**os.environ, "GH_TOKEN": os.environ["MATRIX_READ_TOKEN"]}
+    endpoint = f"repos/{repo}/actions/workflows/ci.yml/runs"
+    result = json.loads(run("gh", "api", "--method", "GET", endpoint,
+                            "-f", f"head_sha={commit}", "-f", "event=workflow_dispatch",
+                            "-f", "status=success", "-f", "per_page=1", env=env))
+    if not any(entry["head_sha"] == commit and entry["conclusion"] == "success"
+               and entry["event"] == "workflow_dispatch" for entry in result["workflow_runs"]):
+        raise ValueError(f"Run CI successfully on main at {commit} before tagging")
 
 
 def prepare(version, formula=False):
@@ -87,6 +99,7 @@ def prepare(version, formula=False):
     if requested < version_tuple(current):
         raise ValueError("Version must not be older than main's package version")
     if version == current:
+        require_platform_matrix(main_commit)
         release_checks()
         if git("status", "--porcelain"):
             raise ValueError("Release checks changed tracked files; prepare a PR first")
