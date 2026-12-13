@@ -91,15 +91,15 @@ async fn test_e2e_full_speedtest_flow() {
     let dl_result = download::run(&client, &selected, true, progress.clone())
         .await
         .expect("Download should succeed");
-    let (avg_download, peak_download, total_download_bytes, download_samples) = dl_result;
-    assert!(avg_download > 0.0, "Download speed should be positive");
+    assert!(dl_result.avg_bps > 0.0, "Download speed should be positive");
     assert!(
-        total_download_bytes > 0,
+        dl_result.total_bytes > 0,
         "Should have downloaded some bytes"
     );
-    assert!(!download_samples.is_empty(), "Should have speed samples");
-    // Peak may be similar to average in mock environment (instant responses)
-    let _ = peak_download;
+    assert!(
+        !dl_result.speed_samples.is_empty(),
+        "Should have speed samples"
+    );
 
     // Step 5: Run upload test
     let progress = Arc::new(Tracker::with_target(
@@ -109,11 +109,12 @@ async fn test_e2e_full_speedtest_flow() {
     let ul_result = upload::run(&client, &selected, true, progress.clone())
         .await
         .expect("Upload should succeed");
-    let (avg_upload, peak_upload, total_upload_bytes, upload_samples) = ul_result;
-    assert!(avg_upload > 0.0, "Upload speed should be positive");
-    assert!(total_upload_bytes > 0, "Should have uploaded some bytes");
-    assert!(!upload_samples.is_empty(), "Should have speed samples");
-    let _ = peak_upload;
+    assert!(ul_result.avg_bps > 0.0, "Upload speed should be positive");
+    assert!(ul_result.total_bytes > 0, "Should have uploaded some bytes");
+    assert!(
+        !ul_result.speed_samples.is_empty(),
+        "Should have speed samples"
+    );
 }
 
 #[tokio::test]
@@ -141,10 +142,10 @@ async fn test_e2e_download_only() {
     ));
     let result = download::run(&client, &server, true, progress).await;
     assert!(result.is_ok());
-    let (avg, _peak, bytes, samples) = result.unwrap();
-    assert!(avg > 0.0);
-    assert!(bytes > 0);
-    assert!(!samples.is_empty());
+    let result = result.unwrap();
+    assert!(result.avg_bps > 0.0);
+    assert!(result.total_bytes > 0);
+    assert!(!result.speed_samples.is_empty());
 }
 
 #[tokio::test]
@@ -172,10 +173,10 @@ async fn test_e2e_upload_only() {
     ));
     let result = upload::run(&client, &server, true, progress).await;
     assert!(result.is_ok());
-    let (avg, _peak, bytes, samples) = result.unwrap();
-    assert!(avg > 0.0);
-    assert!(bytes > 0);
-    assert!(!samples.is_empty());
+    let result = result.unwrap();
+    assert!(result.avg_bps > 0.0);
+    assert!(result.total_bytes > 0);
+    assert!(!result.speed_samples.is_empty());
 }
 
 #[test]

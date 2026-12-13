@@ -137,6 +137,17 @@ Full local checks need network access for tools, dependencies, and advisories.
 4. **Run verification**: `just ci-local`
 5. **Submit a PR** against `develop` (or `main` for hotfixes)
 
+### Pull request verification record
+
+Repository YAML workflows do not run automatically for pull requests. Before
+requesting review, record the candidate commit SHA and the result of
+`just ci-local` in the PR description. If the change needs platform-specific
+evidence, record each platform as PASS, FAIL, or NOT RUN; macOS checks do not
+establish Windows acceptance. For a release candidate, also dispatch `ci.yml`
+against the candidate branch and link the successful run only after confirming
+its head SHA matches the PR commit. A local hook or a self-reported pass is not
+hosted enforcement, so reviewers should treat missing evidence as unverified.
+
 ### Branch Strategy
 
 | Branch | Purpose |

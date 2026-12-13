@@ -202,8 +202,6 @@ impl Tracker {
     pub(crate) fn warning(&self, message: &str) {
         if let Some(live) = &self.live {
             live.warning(message);
-        } else {
-            eprintln!("{}", crate::terminal::sanitize_display_text(message, 240));
         }
     }
     pub(crate) fn for_live(label: &str, handle: crate::live::Handle) -> Self {
@@ -216,6 +214,9 @@ impl Tracker {
     pub fn publish(&self, speed_mbps: f64, progress: f64, bytes: u64) {
         if let Some(live) = &self.live {
             live.sample(speed_mbps, bytes);
+            return;
+        }
+        if !self.updates_enabled {
             return;
         }
 

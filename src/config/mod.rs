@@ -180,6 +180,7 @@ impl ServerSelection {
 
 #[derive(Debug, Default, Clone, Deserialize)]
 pub struct File {
+    pub no_history: Option<bool>,
     pub no_download: Option<bool>,
     pub no_upload: Option<bool>,
     pub single: Option<bool>,
@@ -510,6 +511,9 @@ impl Config {
     /// ```
     #[must_use]
     pub fn should_save_history(&self) -> bool {
+        if self.output.no_history {
+            return false;
+        }
         // Machine-readable formats corrupt stdout
         if self.format().is_some_and(|f| f.is_machine_readable()) {
             return false;

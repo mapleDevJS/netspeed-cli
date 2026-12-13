@@ -118,7 +118,7 @@ Measurement limits section.
 | `storage.rs`, `history.rs` | Storage interfaces and file-backed history |
 | `http.rs`, `http_client.rs` | HTTP client settings and abstraction |
 | `types.rs`, `error.rs` | Shared data types and error model |
-| `progress.rs`, `terminal.rs`, `theme.rs` | Terminal feedback and presentation support |
+| `live.rs`, `progress.rs`, `terminal.rs`, `theme.rs` | Scoped live renderer, progress feedback, terminal capabilities, and styling |
 
 ## Key Dependencies
 
@@ -129,6 +129,6 @@ Measurement limits section.
 | `tokio` | Async runtime |
 | `serde`, `serde_json`, `csv`, `quick-xml`, `toml` | Data formats and configuration |
 | `jiff` | Date and time support |
-| `indicatif`, `owo-colors`, `crossterm` | Terminal progress and styling |
+| `indicatif`, `owo-colors`, `console` | Terminal progress, inline rendering, and styling |
 | `thiserror` | Typed error definitions |
 | `wiremock`, `criterion`, `proptest` | Network, performance, and property testing |

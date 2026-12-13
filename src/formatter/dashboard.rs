@@ -404,53 +404,129 @@ fn data_summary(summary: &Summary, nc: bool, theme: Theme, term_w: usize) -> Str
 }
 
 pub fn show(result: &TestResult, summary: &Summary) -> Result<(), Error> {
-    show_with_ascii(result, summary, false)
-}
-
-pub(crate) fn show_ascii(result: &TestResult, summary: &Summary) -> Result<(), Error> {
-    show_with_ascii(result, summary, true)
-}
-
-fn show_with_ascii(result: &TestResult, summary: &Summary, ascii: bool) -> Result<(), Error> {
     use std::io::Write;
     let (width, height) = terminal_size::terminal_size_of(std::io::stderr())
         .map(|(width, height)| (width.0 as usize, height.0 as usize))
         .unwrap_or((90, 24));
-    let report = render(result, summary, width, height);
-    let report = if ascii { ascii_report(&report) } else { report };
-    std::io::stderr().lock().write_all(report.as_bytes())?;
+    std::io::stderr()
+        .lock()
+        .write_all(render(result, summary, width, height).as_bytes())?;
     Ok(())
 }
 
-fn ascii_report(report: &str) -> String {
-    console::strip_ansi_codes(report)
-        .lines()
-        .filter(|line| {
-            let trimmed = line.trim();
-            trimmed.is_empty() || !trimmed.chars().all(|ch| "┌┐└┘─╌".contains(ch))
-        })
-        .map(|line| {
-            line.chars()
-                .map(|ch| match ch {
-                    '↓' => 'v',
-                    '↑' => '^',
-                    '→' => '>',
-                    '—' | '·' => '-',
-                    '◉' | '◈' => '*',
-                    '│' => ' ',
-                    '░' => ' ',
-                    '▁' | '▂' => '.',
-                    '▃' | '▄' => ':',
-                    '▅' | '▆' => '*',
-                    '▇' | '█' => '#',
-                    ch if ch.is_ascii() => ch,
-                    _ => '?',
-                })
-                .collect::<String>()
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
-        + "\n"
+pub(crate) fn show_ascii(result: &TestResult, summary: &Summary) -> Result<(), Error> {
+    use std::io::Write;
+    std::io::stderr()
+        .lock()
+        .write_all(render_plain(result, summary).as_bytes())?;
+    Ok(())
+}
+
+fn render_plain(result: &TestResult, summary: &Summary) -> String {
+    use crate::types::{PhaseResult, PhaseState};
+    use std::fmt::Write;
+    fn text(value: &str) -> String {
+        terminal::sanitize_display_text(value, 120)
+            .chars()
+            .map(|ch| if ch.is_ascii() { ch } else { '?' })
+            .collect()
+    }
+    fn phase_value(phase: &PhaseResult, skipped: bool, value: Option<String>) -> String {
+        if skipped || phase.state == PhaseState::Skipped {
+            return phase.reason.as_deref().map_or_else(
+                || "skipped".into(),
+                |reason| format!("skipped ({})", text(reason)),
+            );
+        }
+        let value = value.unwrap_or_else(|| "unavailable".into());
+        match &phase.reason {
+            Some(reason) => format!("{value} (degraded: {})", text(reason)),
+            None => value,
+        }
+    }
+    let valid = |value: Option<f64>| value.filter(|v| v.is_finite() && *v >= 0.0);
+    let speed = |value| valid(value).map(|v| super::ratings::format_speed_plain(v, summary.bytes));
+    let mut report = String::from("Test results\nMeasured results\n");
+    let _ = writeln!(
+        report,
+        "Ping latency: {}",
+        phase_value(
+            &result.phases.ping,
+            false,
+            valid(result.ping).map(|v| format!("{v:.1} ms"))
+        )
+    );
+    let _ = writeln!(
+        report,
+        "Download speed: {}",
+        phase_value(
+            &result.phases.download,
+            summary.skipped.download,
+            speed(result.download)
+        )
+    );
+    let _ = writeln!(
+        report,
+        "Upload speed: {}",
+        phase_value(
+            &result.phases.upload,
+            summary.skipped.upload,
+            speed(result.upload)
+        )
+    );
+    for (label, value) in [
+        ("Jitter", valid(result.jitter).map(|v| format!("{v:.1} ms"))),
+        (
+            "Packet loss",
+            valid(result.packet_loss).map(|v| format!("{v:.1}%")),
+        ),
+        (
+            "Download peak",
+            speed(result.download_peak).filter(|_| {
+                !summary.skipped.download && result.phases.download.state != PhaseState::Skipped
+            }),
+        ),
+        (
+            "Upload peak",
+            speed(result.upload_peak).filter(|_| {
+                !summary.skipped.upload && result.phases.upload.state != PhaseState::Skipped
+            }),
+        ),
+        (
+            "Download latency under load",
+            valid(result.latency_download).map(|v| format!("{v:.1} ms")),
+        ),
+        (
+            "Upload latency under load",
+            valid(result.latency_upload).map(|v| format!("{v:.1} ms")),
+        ),
+    ] {
+        if let Some(value) = value {
+            let _ = writeln!(report, "{label}: {value}");
+        }
+    }
+    let _ = writeln!(
+        report,
+        "Assessment profile: {} (used for grades and interpretation)",
+        summary.profile.name()
+    );
+    if let Some(grade) = &result.overall_grade {
+        let _ = writeln!(report, "Overall grade: {}", text(grade));
+    }
+    let _ = writeln!(
+        report,
+        "Server: {} ({})",
+        text(&result.server.name),
+        text(&result.server.sponsor)
+    );
+    if let Some(ip) = &result.client_ip {
+        let _ = writeln!(report, "Client IP: {}", text(ip));
+    }
+    let _ = writeln!(report, "Elapsed: {:.1} s", summary.elapsed.as_secs_f64());
+    if let Some(interpretation) = super::profile_interpretation(result, summary.profile) {
+        let _ = writeln!(report, "Profile interpretation: {}", text(&interpretation));
+    }
+    report
 }
 
 fn render(result: &TestResult, summary: &Summary, term_w: usize, term_h: usize) -> String {
@@ -754,16 +830,34 @@ mod tests {
     }
 
     #[test]
-    fn ascii_report_preserves_metrics_and_uses_plain_terminal_characters() {
+    fn plain_report_preserves_metrics_and_uses_plain_terminal_characters() {
         let mut result = TestResult::default();
         result.server.sponsor = "東京 Fixture".into();
         result.download = Some(100_000_000.0);
         result.upload = Some(30_000_000.0);
-        let report = ascii_report(&render(&result, &summary_fixture(), 80, 24));
+        result.phases.upload = crate::types::PhaseResult::skipped("disabled by user");
+        result.phases.download =
+            crate::types::PhaseResult::for_transfer(&crate::task_runner::TestRunResult {
+                attempted_streams: 4,
+                failed_streams: 2,
+                ..Default::default()
+            });
+        let report = render_plain(&result, &summary_fixture());
+        assert!(report.starts_with("Test results\nMeasured results\nPing latency: unavailable\nDownload speed: 100.00 Mb/s (degraded: 2 of 4 streams failed)\nUpload speed: skipped (disabled by user)\n"));
+        result.download = Some(0.0);
+        let zero_report = render_plain(&result, &summary_fixture());
+        assert!(zero_report.contains("Download speed: 0.00 Mb/s"));
+        assert!(
+            zero_report
+                .contains("Assessment profile: power-user (used for grades and interpretation)")
+        );
+        assert!(zero_report.contains("Profile interpretation:"));
+        assert!(zero_report.is_ascii());
+        assert!(!zero_report.contains('\u{1b}'));
         assert!(report.is_ascii());
         assert!(!report.contains('\u{1b}'));
         assert!(report.contains("Download"));
-        assert!(report.contains("100.0 Mb/s"));
+        assert!(report.contains("100.00 Mb/s"));
         assert!(report.contains("Upload"));
         assert!(report.contains("Fixture"));
     }

@@ -44,6 +44,7 @@ class ReleasePreparationTests(unittest.TestCase):
         self.main = self.git("rev-parse", "HEAD")
         self.calls = []
         self.prs = []
+        self.matrix_sha = self.main
         self.check_failure = False
         self.advance_main = False
         self.dirty_checks = False
@@ -51,6 +52,7 @@ class ReleasePreparationTests(unittest.TestCase):
             "GITHUB_REPOSITORY": "test/repo",
             "GITHUB_SHA": self.main,
             "GITHUB_RUN_ID": "12345",
+            "MATRIX_READ_TOKEN": "fixture-token",
         })
         self.env.start()
         self.runner = release.run
@@ -66,10 +68,18 @@ class ReleasePreparationTests(unittest.TestCase):
     def git(self, *args):
         return subprocess.check_output(["git", *args], text=True, stderr=subprocess.PIPE).strip()
 
-    def mock_run(self, *args):
+    def mock_run(self, *args, env=None):
         self.calls.append(args)
         if args[0] == "git":
             return self.runner(*args)
+        if args[:2] == ("gh", "api"):
+            self.assertEqual(env["GH_TOKEN"], "fixture-token")
+            self.assertIn(f"head_sha={self.main}", args)
+            return json.dumps({"workflow_runs": [{
+                "head_sha": self.matrix_sha,
+                "conclusion": "success",
+                "event": "workflow_dispatch",
+            }]})
         if args[:3] == ("gh", "pr", "list"):
             return json.dumps(self.prs)
         if args[:3] == ("gh", "pr", "create"):
@@ -105,6 +115,30 @@ class ReleasePreparationTests(unittest.TestCase):
         self.assertIn('version = "1.2.4"', self.git("show", "HEAD:Cargo.toml"))
         self.assertIn('version = "9.0.0"', self.git("show", "HEAD:Cargo.toml"))
         self.assertTrue(self.git("ls-remote", "origin", "refs/heads/release/netspeed-cli-v1.2.4"))
+        self.assertFalse(any(call[:2] == ("bash", "scripts/release-checks.sh") for call in self.calls))
+
+    def test_version_pr_preserves_authored_release_notes_and_history(self):
+        Path("CHANGELOG.md").write_text(
+            "# Changelog\n\n## [Unreleased]\n\n- Authored note.\n"
+            "\n## [1.2.3] - 2026-01-01\n\n- Earlier note.\n"
+        )
+        self.git("add", "CHANGELOG.md")
+        self.git("commit", "-m", "Add release notes")
+        self.git("push", "origin", "HEAD:refs/heads/fixture-notes")
+        self.git("--git-dir", str(self.remote), "update-ref", "refs/heads/main", "refs/heads/fixture-notes")
+        with patch.dict(os.environ, {"GITHUB_SHA": self.git("rev-parse", "HEAD")}):
+            self.assertEqual(release.prepare("1.2.4")[0], "pr")
+        notes = Path("CHANGELOG.md").read_text()
+        self.assertRegex(notes, r"## \[1\.2\.4\] - \d{4}-\d{2}-\d{2}")
+        self.assertIn("- Authored note.\n", notes)
+        self.assertIn("## [1.2.3] - 2026-01-01\n\n- Earlier note.\n", notes)
+        self.assertFalse(any(call[0] == "git-cliff" for call in self.calls))
+
+    def test_platform_matrix_from_another_commit_cannot_authorize_tagging(self):
+        self.matrix_sha = "0" * 40
+        with self.assertRaisesRegex(ValueError, "Run CI successfully"):
+            release.prepare("1.2.3")
+        self.assertEqual(self.git("ls-remote", "origin", "refs/tags/v1.2.3"), "")
         self.assertFalse(any(call[:2] == ("bash", "scripts/release-checks.sh") for call in self.calls))
 
     def test_approved_main_is_tagged_without_main_push(self):

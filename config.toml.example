@@ -7,6 +7,7 @@
 # Command-line arguments always override config file values.
 
 # Test behavior
+no_history = false           # Set to true to skip saving test results
 no_download = false          # Set to true to skip download test
 no_upload = false            # Set to true to skip upload test
 single = false               # Set to true to use single connection (not multi-stream)

@@ -31,6 +31,18 @@ Describe the tests you ran to verify your changes:
 # Example: cargo clippy -- -D warnings
 ```
 
+## Verification record
+
+- Candidate commit SHA:
+- `just ci-local` result:
+- Manual platform workflow, if needed (run link and matching head SHA):
+- Native/platform checks: PASS / FAIL / NOT RUN (include evidence or reason):
+- Accessibility or participant checks, if applicable: PASS / FAIL / NOT RUN:
+
+Repository YAML workflows are manual-only for pull requests; GitHub default
+CodeQL may run separately. Local hooks are bypassable, and missing verification
+evidence is unverified, not an implicit pass.
+
 ## Screenshots (if applicable)
 
 Add screenshots to help explain your changes.

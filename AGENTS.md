@@ -2,16 +2,6 @@
 
 Rust CLI for testing internet bandwidth via speedtest.net. Published via Homebrew and Cargo.
 
-## Global Skills (Auto-Loaded)
-
-When working on this project, apply these global skills:
-
-| Skill | When to Use |
-|---|---|
-| `test-master` | Unit tests, integration tests, test strategies |
-| `clean-code-octagon` | Code reviews, architecture audits |
-| `release-agent` | Conventional Commits, SemVer, CI enforcement |
-
 ## Key Docs
 
 - `README.md` — Installation and usage

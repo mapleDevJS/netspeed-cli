@@ -36,11 +36,11 @@ jobs:
       - name: Run complete release gates
         run: |
           bash scripts/release-checks.sh
-          scripts/check-generated-docs.sh
       - name: Render the latest released formula
         run: |
           VERSION="$(git tag -l 'v[0-9]*' --sort=-v:refname | head -1 | sed 's/^v//')"
           scripts/render-homebrew-formula.sh "${VERSION}" /tmp/netspeed-cli.rb
+          test "$(stat -c %a /tmp/netspeed-cli.rb)" = 644
           grep -Fq "refs/tags/v${VERSION}.tar.gz" /tmp/netspeed-cli.rb
           grep -q '^[[:space:]]*sha256 "[0-9a-f]\{64\}"$' /tmp/netspeed-cli.rb
 

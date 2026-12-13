@@ -16,8 +16,8 @@ develop --(PR)--> main --(version PR + merge)--> main --(tag)--> publishing
 - `CARGO_REGISTRY_TOKEN` repository secret with crates.io publish access.
 - `RELEASE_TOKEN` repository secret with contents access to create release
   branches, tags, and GitHub Releases, plus pull request write access in
-  `mapleDevJS/netspeed-cli`. Use a PAT or GitHub App token so branch/tag
-  pushes trigger CI and the tag publishing workflow. No protection bypass is needed.
+  `mapleDevJS/netspeed-cli`. Use a PAT or GitHub App token so
+  tag pushes can trigger the publishing workflow. No protection bypass is needed.
 - `HOMEBREW_TAP_TOKEN` repository secret with branch and PR access to
   `mapleDevJS/homebrew-netspeed-cli`.
 - `main` contains the changes intended for release.
@@ -33,7 +33,7 @@ develop --(PR)--> main --(version PR + merge)--> main --(tag)--> publishing
 ```bash
 git checkout develop
 git pull origin develop
-just qa
+just ci-local
 ```
 
 Open and merge the release PR:
@@ -66,10 +66,17 @@ tagging, or publishing.
 
 The first run opens `release/netspeed-cli-v<version>` against `main` with
 Cargo versions, changelog, completions, and man page updates. It stops without
-tagging or publishing. The PR runs the required CI checks; review and merge it.
+tagging or publishing. Check out the version PR head and run `just ci-local`.
+Dispatch the platform matrix explicitly with
+`gh workflow run ci.yml --ref release/netspeed-cli-v<version>` and verify the
+successful run's head SHA matches the PR head before merging. The platform
+matrix checks builds and automated tests. Record native VoiceOver and Windows
+Terminal results separately using the [terminal acceptance checklist](docs/terminal-ui-native-acceptance.md).
 Reruns preserve an existing preparation branch and reuse its open PR.
 
-Run the same command again after the PR merges:
+After the PR merges, dispatch `gh workflow run ci.yml --ref main` and wait for
+the exact merged commit to pass. Tag preparation checks this result before
+running its own release validation. Then run the release command again:
 
 ```bash
 gh workflow run release.yml --ref main -f version=<version>
@@ -123,7 +130,7 @@ default CodeQL is configured separately. Manual readiness checks include:
 - `cargo publish --dry-run --locked` succeeds.
 - The Homebrew formula renderer works with the latest released tag archive.
   Version PRs do not have a tag yet; the new archive is audited after publishing.
-- Scheduled runs detect drift between GitHub, crates.io, and Homebrew.
+- Run `just release-sync` or dispatch `Release Readiness` to check for channel drift.
 
 ## Emergency Hotfix
 

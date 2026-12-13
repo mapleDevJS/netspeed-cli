@@ -20,6 +20,15 @@ fn main() {
         }
     };
 
+    if args.show_history_path {
+        if let Some(path) = netspeed_cli::history::get_history_path() {
+            println!("{}", path.display());
+            return;
+        }
+        eprintln!("No history path available.");
+        std::process::exit(exit_codes::CONFIG_ERROR);
+    }
+
     if args.no_emoji {
         // SAFETY: called before any threads are spawned; set_var is UB only under data races.
         unsafe {
