@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-13
+
 - Add `--no-history` and `--show-history-path` for local result history.
 - Label latency and transfer phases in static reports, with the grading profile
   and reasons for skipped measurements.
