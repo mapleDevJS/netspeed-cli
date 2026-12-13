@@ -216,6 +216,9 @@ impl Tracker {
             live.sample(speed_mbps, bytes);
             return;
         }
+        if !self.updates_enabled {
+            return;
+        }
 
         *self
             .latest_display
