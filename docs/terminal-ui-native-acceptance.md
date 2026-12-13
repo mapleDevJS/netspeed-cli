@@ -9,8 +9,8 @@ behavior, native Windows console behavior, or visual contrast.
 
 Record the date, OS, terminal application/version, shell, Rust version, font,
 theme, terminal dimensions, and whether a screen reader is running. Record the
-commit and working-tree changes: this candidate includes uncommitted changes,
-so a commit identifier alone does not identify the tested source.
+commit and working-tree changes. A commit identifier alone does not identify a
+candidate when the worktree is dirty.
 
 ```sh
 git rev-parse HEAD
@@ -66,11 +66,11 @@ appearance and lifecycle rather than expecting deterministic speed values.
 | Successful completion | Temporary rows clear; exactly one final report remains; prior scrollback is retained. | NOT RUN |
 | Ctrl+C | Interrupt during discovery and during transfer; prompt returns, cursor is visible, no success report appears, exit status is 130. | NOT RUN |
 | Static fallback | Repeat with `--no-live-ui`; output remains readable without animated frames. | NOT RUN |
-| Accessibility | Repeat with `NO_COLOR=1`, `PREFER_REDUCED_MOTION=1`, and monochrome theme; meaning does not depend on color. | NOT RUN |
+| Monochrome and reduced motion | Repeat with `NO_COLOR=1`, `PREFER_REDUCED_MOTION=1`, and monochrome theme; labeled values and states remain visible. | OBSERVED in Warp transcript; no visual screenshot or dimensions recorded. |
 | Themes | Check dark, light, high-contrast, and monochrome; values, labels, and chart remain distinguishable. | NOT RUN |
 | Partial tests | `--no-upload` and `--no-download` clearly identify skipped measurements; no successful zero is substituted. | NOT RUN |
 | Units | `--bytes` consistently changes live and final rate units. | NOT RUN |
-| Screen reader | With live rendering disabled, phases and final results can be read in a useful order; record exact reader and settings. | NOT RUN |
+| VoiceOver | Deferred by scope decision. The project makes no VoiceOver support claim; the report remains ordinary plain terminal text. | DEFERRED; no native acceptance claimed. |
 | Windows console | Native Windows Terminal completes and interrupts safely; terminal state and prompt remain usable. | NOT RUN |
 
 Check exit status immediately after interruption using `echo $?` in a POSIX shell
@@ -97,6 +97,17 @@ An unavailable platform remains NOT RUN. Do not translate unobserved cases into
 passes or use cross-compilation as proof of native terminal behavior. No commit,
 push, package publication, or release is part of this checklist.
 
+## Owner handoff
+
+The static report now uses explicit metric labels and names the profile behind
+grades and interpretation. VoiceOver acceptance is deferred for now; keep the
+plain report behavior and make no VoiceOver support claim. Run the native Windows
+Terminal rows on Windows. Run the formative participant protocol only after
+recruiting participants and obtaining the consent described in
+[terminal-ui-usability-study.md](terminal-ui-usability-study.md). Keep these
+Windows and participant items NOT RUN until their evidence is recorded; automated formatter and
+PTY results do not satisfy them.
+
 ## Execution record: 2026-11-20
 
 The available host was macOS 27.2.1 (build 26B131), ARM64. Kernel PTY execution
@@ -110,7 +121,7 @@ above therefore remains NOT RUN; the following results are automated evidence.
 | macOS PTY lifecycle suite | PASS: 7 tests, including resizing, failure cleanup, interruption, and static-mode controls. |
 | Formatter suite before capture correction | PASS: 209 tests; capture inspection nevertheless exposed a narrow-header defect. |
 | Corrected header regression | PASS: 1,144 combinations of 11 grades, 13 widths, 4 themes, and styled/plain branches; boxed rows must have equal widths and retain the grade. |
-| Final full test suite after correction | PASS: 975 library tests, integration suites including all 7 PTY tests, and 79 doc tests; existing ignored tests remain ignored. |
+| Final full test suite after correction | PASS: 975 library tests, integration suites including all 7 PTY tests, and 79 doc tests; existing ignored tests remain ignored. The verification summary records a discrepant count of 976 for the same date. |
 | Final strict Clippy, release build, locked Rust 1.86 check | PASS. |
 | Fixture transcript captures | PASS: 40x24, 60x24, 80x24, 120x24, 80x4, and 40x8; each exited 0 and retained exactly one final report. |
 
@@ -166,3 +177,80 @@ osascript -e 'with timeout of 10 seconds' \
 
 A successful version-only query is insufficient. Window access and actual native
 captures must succeed before any GUI acceptance row is marked PASS.
+
+### Follow-up verification: 2026-11-21
+
+After the terminal metadata and bounded-history refinements, `cargo test --locked`
+passed with 979 library tests, all integration suites (including 7 PTY tests),
+and 79 doc tests. The latest run also covers C1 and ESC-prefixed CSI/OSC/DCS/SOS/
+PM/APC terminal sequences. The first sandboxed attempt could not bind local mock sockets;
+the PTY suite and full suite passed when rerun with loopback access. Strict Clippy,
+format checking, optimized build, Rust 1.86 production check, and offline package
+verification also passed. `cargo deny --locked check` passed advisories, bans,
+licenses, and sources with existing duplicate-dependency warnings.
+
+The repository `just qa` recipe's tests, strict lint, docs, local fixture suites,
+and Python checks passed. Its packaging step rejects a dirty checkout by design;
+`cargo package --locked --offline --allow-dirty` then verified the 135-file
+package, and an isolated `cargo install --path . --locked --offline` smoke test
+reported version 0.10.4 and rendered help successfully. Crates.io registry parity
+remains unverified.
+
+The ignored optimized renderer-evidence test measured frame construction and
+hidden/live/contended publication without terminal I/O. These measurements are
+recorded in [terminal UI verification](terminal-ui-verification.md); they do not
+replace native terminal observation. macOS GUI capture, screen-reader use, native
+Windows Terminal interaction, and profile-specific participant sessions remain
+NOT RUN.
+
+The explicitly ignored local fixture groups also passed with loopback access: 5 socket regressions, 2 mock-network tests, 5 upload/fetch tests, and 3 e2e tests.
+
+### Live invocation observation: 2026-11-21
+
+The current release binary was rebuilt from the latest checkout and run in the
+available macOS PTY. The default invocation displayed server discovery, selected
+server context, latency, changing download rates, collected samples, transferred
+bytes, and the upload phase. The selected server's upload endpoint then failed
+with a network error; the CLI exited 69 and did not present a successful final
+report. This does not establish why upload failed or whether rendering affects
+measurement values.
+
+A second invocation with `--no-upload` completed the download and displayed the
+persistent final report, with upload explicitly marked skipped. The report
+included connection diagnostics and profile interpretation. The terminal
+dimensions and process exit status were not captured. The normal client-IP field
+was present in the report; its value is intentionally omitted from this record.
+
+`--no-download --no-upload --no-live-ui` then completed with exit status 0. It
+displayed a static report with both transfer phases clearly marked skipped and
+the selected server context. The normal client-IP field was present in the
+report; its value is intentionally omitted from this record. Terminal
+dimensions were not captured. No screenshot, window resize, or screen-reader
+observation was included in the submitted Warp run.
+
+The user also ran the monochrome reduced-motion command in Warp with VoiceOver
+enabled, `NO_COLOR=1`, `PREFER_REDUCED_MOTION=1`, `--theme monochrome`, and
+`--no-emoji --no-download --no-upload`. The transcript showed static output,
+both transfer phases marked skipped, server context, and the final report. Warp
+version and terminal dimensions were not reported. The spoken reading order and
+whether VoiceOver clearly announced skipped phases were not reported, so this
+does not yet count as screen-reader acceptance.
+
+When asked whether VoiceOver read the report in a useful order and clearly
+announced the skipped phases, the user answered no. Record the screen-reader
+acceptance criterion as FAIL; the exact missing or confusing announcements are
+not yet described, so do not infer a specific cause.
+
+The user then ran `cargo build --release --locked &&
+./target/release/netspeed-cli --no-upload` in Warp on macOS and provided the
+resulting transcript. The release build completed, and the final
+report showed the measured download and diagnostics, upload marked skipped,
+server context, and a profile interpretation. The client address was masked in
+the shared transcript. This confirms one native final-report presentation; the
+terminal dimensions, resize behavior, and live frames were not included.
+
+The bounded GUI access probe was retried on 2026-11-21. `osascript` failed with
+`Can’t get application "Terminal"` (-1728) after an Apple Events service
+connection error, and `open -Ra Terminal` reported that the application could
+not be found. No GUI window was opened, no privacy setting was changed, and no
+screenshot or accessibility observation was possible in this environment.

@@ -44,6 +44,8 @@ pub struct OutputSource {
     pub list: bool,
     /// Suppress all progress output
     pub quiet: Option<bool>,
+    /// Suppress writes to local test history.
+    pub no_history: Option<bool>,
     /// Minimal ASCII-only output
     pub minimal: Option<bool>,
     /// User profile for customized output
@@ -65,6 +67,7 @@ impl Default for OutputSource {
             json: None,
             list: false,
             quiet: None,
+            no_history: None,
             minimal: None,
             profile: None,
             theme: "dark".to_string(),
@@ -229,6 +232,7 @@ impl ConfigSource {
                 json: args.json,
                 list: args.list,
                 quiet: args.quiet,
+                no_history: args.no_history,
                 minimal: args.minimal,
                 profile: args.profile.clone(),
                 theme: args.theme.clone(),

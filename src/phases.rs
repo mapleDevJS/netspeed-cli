@@ -706,12 +706,12 @@ pub(crate) fn run_result<'a>(
             download: if config.no_download() {
                 crate::types::PhaseResult::skipped("disabled by user")
             } else {
-                crate::types::PhaseResult::completed()
+                crate::types::PhaseResult::for_transfer(&dl_result)
             },
             upload: if config.no_upload() {
                 crate::types::PhaseResult::skipped("disabled by user")
             } else {
-                crate::types::PhaseResult::completed()
+                crate::types::PhaseResult::for_transfer(&ul_result)
             },
         };
 
@@ -792,6 +792,56 @@ mod tests {
         async fn discover_ip(&self) -> Result<String, Error> {
             Ok("127.0.0.1".into())
         }
+    }
+
+    #[tokio::test]
+    async fn no_history_keeps_primary_and_backup_untouched() {
+        use clap::Parser;
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("history.json");
+        let backup = path.with_extension("json.bak");
+        let mut seed = crate::types::TestResult::default();
+        seed.server.distance = 1.0;
+        crate::history::save_result_to_path(&seed, &path).unwrap();
+        seed.server.name = "next result".into();
+        crate::history::save_result_to_path(&seed, &path).unwrap();
+        let primary_before = std::fs::read(&path).unwrap();
+        let backup_before = std::fs::read(&backup).unwrap();
+
+        let args = crate::cli::Args::parse_from([
+            "netspeed-cli",
+            "--no-history",
+            "--no-upload",
+            "--no-download",
+            "--minimal",
+        ]);
+        let config = crate::config::Config::from_source_with_file(
+            &crate::config::ConfigSource::from_args(&args),
+            None,
+        );
+        let orch = Orchestrator::from_config_with_storage(
+            config,
+            crate::orchestrator::EarlyExitFlags::from_args(&args),
+            crate::orchestrator::StorageBuilder::new()
+                .with_saver(crate::storage::FileStorage::with_path(path.clone())),
+        )
+        .unwrap();
+        let mut context = PhaseContext::new(orch.services_arc()).with_server(Server {
+            id: "fixture".into(),
+            url: String::new(),
+            name: "fixture".into(),
+            sponsor: String::new(),
+            country: String::new(),
+            lat: 0.0,
+            lon: 0.0,
+            distance: 0.0,
+        });
+        assert!(matches!(
+            run_result(&orch, &mut context).await,
+            PhaseOutcome::PhaseCompleted
+        ));
+        assert_eq!(std::fs::read(path).unwrap(), primary_before);
+        assert_eq!(std::fs::read(backup).unwrap(), backup_before);
     }
 
     #[tokio::test]

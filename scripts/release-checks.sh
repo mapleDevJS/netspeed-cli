@@ -10,5 +10,6 @@ cargo test --locked --test mock_network_test --test integration_upload_fetch_tes
 RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps --workspace
 python3 -m unittest discover -s scripts -p 'test_*.py'
 cargo deny check
+bash scripts/check-generated-docs.sh
 cargo package --locked --allow-dirty
 cargo publish --dry-run --locked --allow-dirty

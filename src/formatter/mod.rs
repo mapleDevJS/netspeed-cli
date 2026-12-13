@@ -705,15 +705,27 @@ pub fn format_json(result: &TestResult) -> Result<(), Error> {
     write_json(result, is_tty, std::io::stdout().lock())
 }
 
+#[derive(serde::Serialize)]
+struct JsonReport<'a> {
+    #[serde(flatten)]
+    result: &'a TestResult,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    ping_ci_95: Option<(f64, f64)>,
+}
+
 fn write_json(
     result: &TestResult,
     pretty: bool,
     mut writer: impl std::io::Write,
 ) -> Result<(), Error> {
+    let report = JsonReport {
+        result,
+        ping_ci_95: result.ping_ci_95(),
+    };
     let output = if pretty {
-        serde_json::to_string_pretty(result)?
+        serde_json::to_string_pretty(&report)?
     } else {
-        serde_json::to_string(result)?
+        serde_json::to_string(&report)?
     };
     writeln!(writer, "{output}")?;
     Ok(())
@@ -974,7 +986,12 @@ mod tests {
 
     #[test]
     fn machine_json_and_jsonl_preserve_the_complete_fixture_contract() {
-        let result = make_test_result();
+        let mut result = make_test_result();
+        result.phases.download = PhaseResult::for_transfer(&crate::task_runner::TestRunResult {
+            attempted_streams: 4,
+            failed_streams: 2,
+            ..Default::default()
+        });
         let expected = serde_json::json!({
             "status": "ok", "version": env!("CARGO_PKG_VERSION"),
             "server": {"id":"1", "name":"Test", "sponsor":"Test ISP", "country":"US", "distance":10.0},
@@ -982,14 +999,14 @@ mod tests {
             "download":100000000.0, "download_peak":120000000.0,
             "upload":50000000.0, "upload_peak":60000000.0,
             "download_cv":0.05, "upload_cv":0.04,
-            "download_ci_95":[140.0,160.0], "upload_ci_95":[45.0,55.0],
+            "download_ci_95":[140.0,160.0], "upload_ci_95":[45.0,55.0], "ping_ci_95":result.ping_ci_95(),
             "latency_download":20.0, "latency_upload":18.0,
             "download_samples":[95000000.0,100000000.0,105000000.0],
             "upload_samples":[48000000.0,50000000.0,52000000.0],
             "ping_samples":[12.0,15.0,18.0], "timestamp":"2026-01-01T00:00:00Z",
             "client_ip":"192.168.1.100", "overall_grade":null, "download_grade":null,
             "upload_grade":null, "connection_rating":null,
-            "phases":{"ping":{"state":"completed"},"download":{"state":"completed"},"upload":{"state":"completed"}}
+            "phases":{"ping":{"state":"completed"},"download":{"state":"completed","reason":"2 of 4 streams failed"},"upload":{"state":"completed"}}
         });
         for pretty in [false, true] {
             let mut output = Vec::new();

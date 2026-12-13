@@ -7,17 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
+- Add `--no-history` and `--show-history-path` for local result history.
+- Label latency and transfer phases in static reports, with the grading profile
+  and reasons for skipped measurements.
+- Add optional `ping_ci_95` to CLI JSON and JSONL when at least two ping
+  samples are available. Completed transfers can include a `reason` when some
+  streams fail. Rust callers can use `TestResult::ping_ci_95()`.
+- Remove terminal control sequences and bidirectional formatting controls from
+  displayed server metadata.
+- Require a successful platform matrix for the commit being released and fix
+  the rendered Homebrew formula permissions.
+
+## [0.11.0] - 2026-11-20
+
+### 🚀 Features
 
 - Automatic inline live dashboard with responsive layouts, real throughput samples, and an explicit `--no-live-ui` override.
 - Persistent final report with measured connection diagnostics and deterministic profile-aware interpretations.
 - Supported Rust API for configured, result-returning speed tests.
 
-### Fixed
+### 🐛 Bug Fixes
 
 - Byte-mode formatting, skipped and unavailable measurement presentation, and narrow-terminal header alignment.
 - Unicode display width, terminal metadata sanitization, and renderer cleanup on interruption and failure.
 - Clarified the existing TLS domain restriction option without changing its behavior.
+- *(homebrew)* Update canonical tap formula path (#85)
+
+### ⚙️ Miscellaneous Tasks
+
+- *(release)* Update Homebrew formula for v0.10.4 (#84)
 
 ## [0.10.4] - 2026-11-19
 
@@ -37,6 +55,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - *(deps)* Bump the github-actions group with 2 updates (#71)
 - *(deps)* Bump Swatinem/rust-cache (#74)
 - *(release)* Promote develop to main (#82)
+- *(release)* Bump to v0.10.4 (#83)
 ## [0.10.3] - 2026-04-30
 
 ### ⚙️ Miscellaneous Tasks

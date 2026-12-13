@@ -366,7 +366,32 @@ impl Orchestrator {
 
         if !self.library_api {
             let format = self.cfg().format();
-            if !format.is_some_and(crate::config::Format::is_machine_readable) {
+            use crate::formatter::OutputFormat;
+            if !matches!(
+                output_format,
+                OutputFormat::Json
+                    | OutputFormat::Jsonl
+                    | OutputFormat::Detailed { minimal: true, .. }
+            ) {
+                for (label, phase) in [
+                    ("Download", &result.phases.download),
+                    ("Upload", &result.phases.upload),
+                ] {
+                    if phase.state != crate::types::PhaseState::Completed {
+                        continue;
+                    }
+                    if let Some(reason) = &phase.reason {
+                        eprintln!(
+                            "{label} degraded: {}",
+                            terminal::sanitize_display_text(reason, 120)
+                        );
+                    }
+                }
+            }
+            if !matches!(
+                output_format,
+                OutputFormat::Json | OutputFormat::Jsonl | OutputFormat::Csv { .. }
+            ) {
                 eprintln!("Profile: {}", profile.name());
             }
             if format == Some(crate::config::Format::Minimal) {

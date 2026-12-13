@@ -49,6 +49,8 @@ fn test_output_strategy_resolver() {
         avg_bps: 0.0,
         peak_bps: 0.0,
         total_bytes: 0,
+        attempted_streams: 0,
+        failed_streams: 0,
         duration_secs: 0.0,
         speed_samples: vec![],
         latency_under_load: None,

@@ -32,6 +32,8 @@ zsh\t''
 fish\t''
 powershell\t''
 elvish\t''"
+complete -c netspeed-cli -l no-history -d 'Run without saving the result to history' -r -f -a "true\t''
+false\t''"
 complete -c netspeed-cli -l quiet -d 'Suppress all progress output (JSON/CSV still go to stdout)' -r -f -a "true\t''
 false\t''"
 complete -c netspeed-cli -l minimal -d 'Use ASCII/plain output; this is separate from --format minimal' -r -f -a "true\t''
@@ -46,6 +48,7 @@ complete -c netspeed-cli -l restrict-tls-domains -l pin-certs -d 'Restrict TLS c
 false\t''"
 complete -c netspeed-cli -l list -d 'Display a list of speedtest.net servers sorted by distance'
 complete -c netspeed-cli -l history -d 'Display test history'
+complete -c netspeed-cli -l show-history-path -d 'Print the history file path and exit'
 complete -c netspeed-cli -l no-live-ui -d 'Disable live progress rendering in interactive terminals'
 complete -c netspeed-cli -l dry-run -d 'Validate configuration and exit without running tests'
 complete -c netspeed-cli -l no-emoji -d 'Disable emoji output (for environments where emojis don\'t render well)'

@@ -35,7 +35,7 @@ use futures_util::StreamExt;
 
 /// Run download bandwidth test against the given server.
 ///
-/// Returns `(avg_speed_bps, peak_speed_bps, total_bytes_downloaded, speed_samples)`.
+/// Returns a [`crate::bandwidth_loop::BandwidthResult`] with detailed metrics.
 ///
 /// # Errors
 ///
@@ -46,7 +46,7 @@ pub async fn run(
     server: &Server,
     single: bool,
     progress: Arc<Tracker>,
-) -> Result<(f64, f64, u64, Vec<f64>), Error> {
+) -> Result<crate::bandwidth_loop::BandwidthResult, Error> {
     run_with_config(client, server, single, progress, &DownloadConfig::default()).await
 }
 
@@ -80,7 +80,7 @@ pub async fn run_with_config(
     single: bool,
     progress: Arc<Tracker>,
     config: &DownloadConfig,
-) -> Result<(f64, f64, u64, Vec<f64>), Error> {
+) -> Result<crate::bandwidth_loop::BandwidthResult, Error> {
     let streams = TestConfig::stream_count_for(single);
     if config.duration.is_zero() || config.measurement_bytes < streams as u64 {
         return Err(Error::DownloadFailure(
@@ -115,12 +115,7 @@ pub async fn run_with_config(
         },
     )
     .await?;
-    Ok((
-        result.avg_bps,
-        result.peak_bps,
-        result.total_bytes,
-        result.speed_samples,
-    ))
+    Ok(result)
 }
 
 async fn download_stream(
@@ -235,7 +230,7 @@ mod tests {
             warmup_bytes: 1024,
             measurement_bytes: 4096,
         };
-        let (_, _, measured, _) = run_with_config(
+        let result = run_with_config(
             &Client::new(),
             &local_server(&mock.uri()),
             true,
@@ -244,14 +239,14 @@ mod tests {
         )
         .await
         .unwrap();
-        assert_eq!(measured, 4096);
+        assert_eq!(result.total_bytes, 4096);
         assert_eq!(mock.received_requests().await.unwrap().len(), 2);
         let config = DownloadConfig {
             warmup: Duration::ZERO,
             measurement_bytes: 10_003,
             ..config
         };
-        let (_, _, measured, _) = run_with_config(
+        let result = run_with_config(
             &Client::new(),
             &local_server(&mock.uri()),
             false,
@@ -260,7 +255,7 @@ mod tests {
         )
         .await
         .unwrap();
-        assert_eq!(measured, 10_000);
+        assert_eq!(result.total_bytes, 10_000);
     }
 
     #[tokio::test]
@@ -284,7 +279,7 @@ mod tests {
             measurement_bytes: 1_000_000,
         };
         let started = std::time::Instant::now();
-        let (_, _, measured, samples) = run_with_config(
+        let result = run_with_config(
             &Client::new(),
             &local_server(&mock.uri()),
             true,
@@ -293,6 +288,8 @@ mod tests {
         )
         .await
         .unwrap();
+        let measured = result.total_bytes;
+        let samples = result.speed_samples;
         assert!(measured > 0 && measured < config.measurement_bytes);
         assert!(!samples.is_empty());
         assert!(started.elapsed() < Duration::from_secs(2));

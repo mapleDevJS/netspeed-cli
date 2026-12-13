@@ -47,12 +47,14 @@ status 130 after cancelling the active operation.
 - [Building from source](#building-from-source)
 - [Privacy](#privacy)
 - [Verification](#verification)
+- [Terminal UI scorecard](docs/terminal-ui-scorecard.md)
+- [Terminal UI usability study](docs/terminal-ui-usability-study.md)
 - [Security](#security)
 - [License](#license)
 
 ## Overview
 
-netspeed-cli is a Rust-based command line tool for testing your internet bandwidth using speedtest.net servers. It provides fast, accurate speed testing with detailed metrics including latency under load, peak speeds, jitter, per-metric letter grades, and an overall connection quality rating.
+netspeed-cli is a Rust-based command line tool for estimating internet bandwidth using speedtest.net servers. It reports measured latency, throughput, jitter, and related diagnostics, plus profile-based grades and interpretations. Results describe a short test against selected third-party servers; they are not a certification of sustained service performance.
 
 Runtime behavior highlights:
 - CLI configuration precedence is `CLI flags > config file > built-in defaults`.
@@ -62,9 +64,9 @@ Runtime behavior highlights:
 
 ### Measurement limits
 
-Download and upload each warm connections for up to one second (16 MiB total), then measures for up to five seconds (256 MiB total). Upload payloads adapt from 200 KB to 2 MB to reduce request overhead. These caps apply across all streams, including `--single`; hitting a data cap ends the phase early. Download bytes are capped as response chunks arrive. Warm-up is excluded from measured bytes and samples. Upload bytes are counted as HTTP consumes request-body chunks, excluding warm-up traffic; at least one request must complete successfully. Slow requests are cancelled at the phase deadline.
+Download and upload each warm connections for up to one second (16 MiB total), then measure for up to five seconds (256 MiB total). Upload payloads adapt from 200 KB to 2 MB to reduce request overhead. These caps apply across all streams, including `--single`; hitting a data cap ends the phase early. Download bytes are capped as response chunks arrive. Warm-up is excluded from measured bytes and samples. Upload bytes are counted as HTTP consumes request-body chunks, excluding warm-up traffic; at least one request must complete successfully. Slow requests are cancelled at the phase deadline.
 
-Peak speed and stability use interval throughput samples, including zero-throughput stalls. Very short or capped runs provide less evidence about sustained speed. Latency under load is measured concurrently with each transfer, and reported durations include setup and upload warm-up.
+Peak speed and stability use interval throughput samples, including zero-throughput stalls. Very short or capped runs provide less evidence about sustained speed. Latency under load is measured concurrently with each transfer, and reported durations include setup and upload warm-up. Speeds, ping, jitter, and transfer diagnostics are measurements from this run; grades, ratings, and the short conclusion are calculations that depend on the selected profile and are not provider-certified service grades.
 
 ## Installation
 
@@ -112,7 +114,7 @@ cargo build --release
 | **Network** | Internet access to speedtest.net servers |
 | **Architecture** | x86_64, aarch64 (Apple Silicon, ARM Linux) |
 
-> **Note:** The CLI uses Unicode box-drawing characters and emoji indicators (set `NO_COLOR=1` or `--no-emoji` for plain-text fallback compatible with screen readers and limited terminals).
+> **Note:** The human-readable UI uses Unicode box-drawing characters and optional emoji. Use `NO_COLOR=1`, `--no-emoji`, `--minimal`, or `--no-live-ui` for less decorated output. `--minimal --no-live-ui` prints a linear, ASCII report with labeled measurements and profile-based assessment; native screen-reader behavior still needs owner verification in the [terminal UI acceptance checklist](docs/terminal-ui-native-acceptance.md).
 
 ## Usage
 
@@ -201,6 +203,8 @@ netspeed-cli --show-config-path
 | `--tls-version VERSION` | Minimum TLS version: `1.2` or `1.3` |
 | `--restrict-tls-domains` (`--pin-certs` alias) | Allow TLS connections only to speedtest.net and ookla.com domains, with normal certificate validation; does not restrict plain HTTP |
 | `--history` | Show test history with sparkline trends |
+| `--show-history-path` | Print the path to the local history file and exit |
+| `--no-history` | Run the test without saving its result |
 | `--dry-run` | Show test configuration without running the test |
 | `--show-config-path` | Print the config file path and exit |
 | `--strict-config` | Fail when configuration validation reports errors; warnings remain nonfatal and are reported |
@@ -304,9 +308,22 @@ time, and completion timestamp. Ping, jitter, packet loss, latency under load,
 bufferbloat, and throughput variation appear when measured.
 
 A short deterministic conclusion uses the selected profile and existing grades
-to summarize the available results. It makes no additional network requests.
+to summarize the available measured results. The grade and conclusion are
+profile-based interpretations, not additional measurements or provider-certified
+service ratings. The plain report names the selected profile; the dashboard
+labels its profile-specific conclusion as an interpretation when available. The
+conclusion makes no additional network requests.
 Missing and skipped measurements remain distinct from successful zero throughput.
-Use `--bytes` for byte-based speed units or `--minimal` for an ASCII/plain report.
+Jitter is the mean absolute difference between consecutive successful pings.
+When two or more pings succeed, the Rust report and JSON/JSONL include
+`ping_ci_95`, a 95% confidence interval for the mean latency in milliseconds.
+A completed transfer with a `reason` in its phase report used fewer streams
+successfully than were started. The CLI retains the measured speed, prints the
+degradation in human reports, and reports it on stderr for CSV.
+Use `--bytes` for byte-based speed units or `--minimal` for a linear ASCII/plain
+report. It labels measured fields and identifies the profile used for grades and
+interpretation. VoiceOver-specific acceptance is deferred; the project makes no
+claim that this report is supported by VoiceOver.
 
 Actual fixture output and verification limits are recorded in
 [terminal UI verification](docs/terminal-ui-verification.md).
@@ -365,7 +382,7 @@ An overall rating combining all metrics:
 
 | Rating | Score | Description |
 |--------|-------|-------------|
-| Excellent | 90+ | Fiber-grade connection |
+| Excellent | 90+ | Meets the highest profile targets |
 | Great | 75-89 | Very good performance |
 | Good | 55-74 | Solid everyday connection |
 | Fair | 40-54 | Acceptable, some limitations |
@@ -375,6 +392,10 @@ An overall rating combining all metrics:
 ### Letter Grades (A+ to F)
 
 Each metric receives a letter grade based on profile-aware thresholds. For example, the `gamer` profile requires lower latency for an A+ than the `casual` profile.
+
+Grades and the overall rating are heuristics based on this project's targets and
+the selected profile. They summarize measured results; they are not an ISP
+service-level assessment or an Ookla-certified rating.
 
 | Grade | Score Range |
 |-------|-------------|
@@ -425,7 +446,7 @@ Results are automatically saved after a successful test (up to 100 entries). Vie
 - **Atomic writes**: temp file written first, then renamed; previous valid file rotated to `history.json.bak`
 - **Corruption recovery**: corrupt primary file is preserved as `history.json.corrupt` before recovery from backup
 
-**To disable history**: machine-readable formats (`--format json`, `--format jsonl`, `--format csv`) skip history saving automatically.
+**To disable history**: use `--no-history` for one run or set `no_history = true` in the configuration file. Machine-readable formats (`--format json`, `--format jsonl`, `--format csv`) skip history saving automatically.
 
 ### Usage Estimates
 
@@ -446,10 +467,11 @@ cargo test
 ## Library API
 
 The command-line application is the primary interface. For Rust applications,
-`api::run_speed_test` is the supported embedding entry point. Lower-level
-modules remain public for advanced use but are implementation details and may
-change between releases. Only the `api` module is intended as the supported
-embedding interface.
+`api::run_speed_test` is the supported embedding entry point. Other module paths
+remain public for source compatibility, but are unsupported implementation
+details. New consumers should use `api`. The crate does not currently deprecate
+these paths; any future breaking restriction will follow semver and include
+migration guidance.
 
 To run a complete test from an async application, use `TestOptions` and
 `run_speed_test`. The function returns the report without printing or saving
@@ -472,7 +494,7 @@ netspeed-cli stores test results locally for historical comparison. The followin
 - **Test metrics**: ping, jitter, packet loss, download/upload speeds and peaks, latency under load (download/upload), timestamps
 - **Client network details**: public IP address and approximate location, discovered through speedtest.net
 
-**Storage location**: Platform-specific data directory (via the `directories` crate). Use `--show-config-path` to display the exact path. On Unix systems, the history file is created with `0o600` permissions (owner-only access).
+**Storage location**: Platform-specific data directory (via the `directories` crate). Use `--show-history-path` to display the history file path. On Unix systems, the history file is created with `0o600` permissions (owner-only access).
 
 **Network requests:** Discovery requests go to speedtest.net for the server list,
 client IP address, and approximate location. The measurement then connects to
@@ -480,7 +502,8 @@ the selected speedtest servers, which may be operated by third parties. These
 requests reveal your network address to those services. The CLI includes no
 analytics, telemetry, or crash reporting.
 
-**To disable history:** Machine-readable formats (`--format json`,
+**To disable history:** Use `--no-history` or set `no_history = true` in TOML.
+Use `--no-history=false` to override that setting for one run. Machine-readable formats (`--format json`,
 `--format jsonl`, `--format csv`) skip history saving automatically. The
 library API also does not persist history.
 

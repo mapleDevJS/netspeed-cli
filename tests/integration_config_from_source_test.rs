@@ -155,6 +155,7 @@ fn test_config_from_source_fully_custom() {
             json: None,
             list: false,
             quiet: Some(true),
+            no_history: None,
             minimal: None,
             profile: Some("streamer".to_string()),
             theme: "light".to_string(),
@@ -297,4 +298,33 @@ fn test_config_source_composes_sub_sources() {
     assert_eq!(source.network.timeout, 20);
     assert_eq!(source.servers.server_ids, vec!["99".to_string()]);
     assert!(source.strict_config.is_none());
+}
+
+#[test]
+fn no_history_respects_cli_and_file_precedence() {
+    use netspeed_cli::config::{Config, File};
+
+    for (cli_value, format, no_history, saves) in [
+        (None, None, true, false),
+        (Some(false), None, true, true),
+        (Some(true), None, false, false),
+        (Some(false), Some(Format::Json), true, false),
+    ] {
+        let source = ConfigSource {
+            output: OutputSource {
+                no_history: cli_value,
+                format,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let (config, _) = Config::from_args_with_file(
+            &source,
+            Some(File {
+                no_history: Some(no_history),
+                ..Default::default()
+            }),
+        );
+        assert_eq!(config.should_save_history(), saves);
+    }
 }

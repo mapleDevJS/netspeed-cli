@@ -1,4 +1,5 @@
 //! Scoped inline dashboard for a CLI run.
+use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -150,7 +151,7 @@ struct Model {
     download: TransferState,
     upload: TransferState,
     rate: Option<f64>,
-    samples: Vec<(u64, Instant, f64)>,
+    samples: VecDeque<(u64, Instant, f64)>,
     bytes: u64,
     context: String,
     warnings: Vec<String>,
@@ -165,7 +166,7 @@ impl Handle {
                 download: TransferState::Pending,
                 upload: TransferState::Pending,
                 rate: None,
-                samples: Vec::with_capacity(48),
+                samples: VecDeque::with_capacity(48),
                 bytes: 0,
                 context: String::new(),
                 warnings: Vec::new(),
@@ -234,9 +235,9 @@ impl Handle {
             model.rate = Some(rate);
             model.bytes = bytes;
             if model.samples.len() == 48 {
-                model.samples.remove(0);
+                model.samples.pop_front();
             }
-            model.samples.push((sequence, Instant::now(), rate));
+            model.samples.push_back((sequence, Instant::now(), rate));
         }
     }
 }
@@ -514,11 +515,11 @@ mod tests {
             download: TransferState::Running,
             upload: TransferState::Pending,
             rate: Some(80.0),
-            samples: vec![
+            samples: VecDeque::from([
                 (1, Instant::now(), 80.0),
                 (2, Instant::now(), 0.0),
                 (4, Instant::now(), 40.0),
-            ],
+            ]),
             bytes: 1_000_000,
             context: "東京 Test Server".into(),
             warnings: Vec::new(),
@@ -557,31 +558,63 @@ mod tests {
         for i in 0..1000 {
             handle.sample(i as f64, i);
         }
-        assert_eq!(handle.0.lock().unwrap().samples.len(), 48);
+        let samples = &handle.0.lock().unwrap().samples;
+        assert_eq!(samples.len(), 48);
+        assert_eq!(samples.front().unwrap().0, 953);
+        assert_eq!(samples.back().unwrap().0, 1000);
     }
 
     #[test]
     #[ignore = "manual deterministic visual and performance evidence"]
     fn render_evidence() {
-        let fixture = fixture();
+        let model_fixture = fixture();
         println!(
             "Minimal fixture\n{}",
-            render(&fixture, 80, 4, Duration::from_secs(1), false).join("\n")
+            render(&model_fixture, 80, 4, Duration::from_secs(1), false).join("\n")
         );
         println!(
             "Diagnostic fixture\n{}",
-            render(&fixture, 80, 24, Duration::from_secs(1), false).join("\n")
+            render(&model_fixture, 80, 24, Duration::from_secs(1), false).join("\n")
         );
         let start = Instant::now();
         for _ in 0..10_000 {
-            std::hint::black_box(render(&fixture, 80, 24, Duration::from_secs(1), false));
+            std::hint::black_box(render(
+                &model_fixture,
+                80,
+                24,
+                Duration::from_secs(1),
+                false,
+            ));
         }
         println!("10000 frame builds took {:?}", start.elapsed());
-        let handle = Handle(Arc::new(Mutex::new(fixture)), Arc::new(AtomicU64::new(0)));
+        let handle = Handle(
+            Arc::new(Mutex::new(model_fixture)),
+            Arc::new(AtomicU64::new(0)),
+        );
         let start = Instant::now();
         for index in 0..100_000 {
             handle.sample(std::hint::black_box(100.0), index);
         }
-        println!("100000 live publications took {:?}", start.elapsed());
+        let live_publication = start.elapsed();
+
+        let hidden_tracker = crate::progress::Tracker::hidden("Download");
+        let start = Instant::now();
+        for index in 0..100_000 {
+            hidden_tracker.publish(std::hint::black_box(100.0), 0.5, index);
+        }
+        let hidden_publication = start.elapsed();
+        println!("100000 hidden publications took {hidden_publication:?}");
+        println!("100000 live publications took {live_publication:?}");
+
+        let contended = Handle(Arc::new(Mutex::new(fixture())), Arc::new(AtomicU64::new(0)));
+        let guard = contended.0.lock().unwrap();
+        let start = Instant::now();
+        for index in 0..100_000 {
+            contended.sample(std::hint::black_box(100.0), index);
+        }
+        let contended_publication = start.elapsed();
+        drop(guard);
+        assert_eq!(contended.0.lock().unwrap().samples.len(), 3);
+        println!("100000 contended publications took {contended_publication:?}");
     }
 }

@@ -48,7 +48,7 @@ fn generate_upload_data(size: usize) -> Vec<u8> {
 
 /// Run upload bandwidth test against the given server.
 ///
-/// Returns `(avg_speed_bps, peak_speed_bps, total_bytes_uploaded, speed_samples)`.
+/// Returns a [`crate::bandwidth_loop::BandwidthResult`] with detailed metrics.
 ///
 /// # Errors
 ///
@@ -58,7 +58,7 @@ pub async fn run(
     server: &Server,
     single: bool,
     progress: Arc<Tracker>,
-) -> Result<(f64, f64, u64, Vec<f64>), Error> {
+) -> Result<crate::bandwidth_loop::BandwidthResult, Error> {
     run_with_config(client, server, single, progress, &UploadConfig::default()).await
 }
 
@@ -94,7 +94,7 @@ pub async fn run_with_config(
     single: bool,
     progress: Arc<Tracker>,
     config: &UploadConfig,
-) -> Result<(f64, f64, u64, Vec<f64>), Error> {
+) -> Result<crate::bandwidth_loop::BandwidthResult, Error> {
     let streams = TestConfig::stream_count_for(single);
     if config.duration.is_zero()
         || config.measurement_bytes < streams as u64
@@ -147,12 +147,7 @@ pub async fn run_with_config(
         },
     )
     .await?;
-    Ok((
-        result.avg_bps,
-        result.peak_bps,
-        result.total_bytes,
-        result.speed_samples,
-    ))
+    Ok(result)
 }
 
 /// Adapt toward roughly 200 ms per request, keeping RTT overhead small without

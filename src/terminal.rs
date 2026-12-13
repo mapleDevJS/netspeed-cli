@@ -81,9 +81,78 @@ pub fn supports_live_updates(is_terminal: bool) -> bool {
 /// Remove terminal control sequences and bound untrusted display text by columns.
 #[must_use]
 pub fn sanitize_display_text(text: &str, max_width: usize) -> String {
-    let plain = console::strip_ansi_codes(text);
-    let safe: String = plain.chars().filter(|ch| !ch.is_control()).collect();
+    let plain = strip_terminal_sequences(text);
+    let safe: String = plain
+        .chars()
+        .filter(|ch| !is_unsafe_display_character(*ch))
+        .collect();
     console::truncate_str(&safe, max_width, "…").into_owned()
+}
+
+fn strip_terminal_sequences(text: &str) -> String {
+    let mut plain = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    while let Some(ch) = chars.next() {
+        match ch {
+            '\u{001b}' => skip_escape_sequence(&mut chars),
+            '\u{009b}' => skip_csi_sequence(&mut chars),
+            '\u{0090}' | '\u{0098}' | '\u{009d}' | '\u{009e}' | '\u{009f}' => {
+                skip_string_control_sequence(&mut chars, ch == '\u{009d}');
+            }
+            '\u{009c}' => {}
+            other => plain.push(other),
+        }
+    }
+    plain
+}
+
+fn skip_escape_sequence(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) {
+    let Some(kind) = chars.next() else {
+        return;
+    };
+    match kind {
+        '[' => skip_csi_sequence(chars),
+        ']' | 'P' | 'X' | '^' | '_' => skip_string_control_sequence(chars, kind == ']'),
+        intermediate if (' '..='/').contains(&intermediate) => {
+            while chars.peek().is_some_and(|ch| (' '..='/').contains(ch)) {
+                chars.next();
+            }
+            if chars.peek().is_some_and(|ch| ('0'..='~').contains(ch)) {
+                chars.next();
+            }
+        }
+        _ => {}
+    }
+}
+
+fn skip_csi_sequence(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) {
+    for ch in chars {
+        if ('@'..='~').contains(&ch) {
+            break;
+        }
+    }
+}
+
+fn skip_string_control_sequence(
+    chars: &mut std::iter::Peekable<std::str::Chars<'_>>,
+    allow_bel: bool,
+) {
+    while let Some(ch) = chars.next() {
+        if ch == '\u{009c}' || (allow_bel && ch == '\u{0007}') {
+            break;
+        }
+        if ch == '\u{001b}' && chars.next_if_eq(&'\\').is_some() {
+            break;
+        }
+    }
+}
+
+fn is_unsafe_display_character(ch: char) -> bool {
+    ch.is_control()
+        || matches!(
+            ch as u32,
+            0x061c | 0x200e | 0x200f | 0x2028 | 0x2029 | 0x202a..=0x202e | 0x2066..=0x2069 | 0xfeff
+        )
 }
 
 /// Trait for terminal display capabilities.
@@ -186,6 +255,54 @@ mod tests {
         assert!(!text.contains('\u{1b}'));
         assert!(!text.contains('\n'));
         assert!(console::measure_text_width(&text) <= 4);
+    }
+
+    #[test]
+    fn sanitize_display_text_removes_bidi_and_unicode_line_controls() {
+        let controls = [
+            0x061c, 0x200e, 0x200f, 0x2028, 0x2029, 0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066,
+            0x2067, 0x2068, 0x2069, 0xfeff,
+        ];
+        let hostile = controls
+            .into_iter()
+            .filter_map(char::from_u32)
+            .collect::<String>();
+        assert_eq!(sanitize_display_text(&hostile, 120), "");
+
+        let text = sanitize_display_text(
+            "server\u{202e}txt\u{2066}hidden\u{2069}\u{2028}next\u{feff}",
+            120,
+        );
+        assert_eq!(text, "servertxthiddennext");
+    }
+
+    #[test]
+    fn sanitize_display_text_removes_c1_controls_and_ansi_osc_sequences() {
+        let text = sanitize_display_text(
+            "name\u{009b}2J\u{009d}8;;https://bad.invalid\u{0007}\u{0090}dcs\u{009c}\u{0098}sos\u{009c}\u{009e}pm\u{009c}\u{009f}apc\u{009c}safe",
+            120,
+        );
+        assert!(!text.contains('\u{009b}'));
+        assert!(!text.contains('\u{009d}'));
+        assert!(!text.contains('\u{0007}'));
+        assert_eq!(text, "namesafe");
+
+        let text = sanitize_display_text(
+            "start\u{001b}[2J\u{001b}]8;;https://bad.invalid\u{0007}\u{001b}Pprivate\u{001b}\\\u{001b}Xsos\u{001b}\\\u{001b}^pm\u{001b}\\\u{001b}_apc\u{001b}\\end",
+            120,
+        );
+        assert_eq!(text, "startend");
+
+        let text = sanitize_display_text("before\u{009d}unterminated payload", 120);
+        assert_eq!(text, "before");
+    }
+
+    #[test]
+    fn sanitize_display_text_respects_wide_and_combining_character_widths() {
+        let text = sanitize_display_text("A界e\u{301}Z", 4);
+        assert!(console::measure_text_width(&text) <= 4);
+        assert!(text.starts_with('A'));
+        assert!(text.contains('界'));
     }
 
     #[test]

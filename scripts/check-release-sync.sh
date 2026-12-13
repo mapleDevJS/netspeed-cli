@@ -23,7 +23,22 @@ version_from_formula() {
 
 local_version="$(sed -n 's/^version = "\([^"]*\)".*/\1/p' "${PROJECT_DIR}/Cargo.toml" | head -1)"
 github_version="$(gh release view --repo "${REPO}" --json tagName --jq '.tagName' | sed 's/^v//')"
-crates_version="$(cargo search netspeed-cli --limit 1 | sed -n 's/^netspeed-cli = "\([^"]*\)".*/\1/p' | head -1)"
+crates_metadata="$(curl -fsSL --retry 3 --retry-delay 1 \
+    -H 'User-Agent: netspeed-cli-release-sync (https://github.com/mapleDevJS/netspeed-cli)' \
+    https://crates.io/api/v1/crates/netspeed-cli || true)"
+crates_version="$(printf '%s' "${crates_metadata}" | python3 -c '
+import json
+import sys
+
+try:
+    payload = json.load(sys.stdin)
+except (json.JSONDecodeError, AttributeError):
+    payload = {}
+
+crate = payload.get("crate", {}) if isinstance(payload, dict) else {}
+version = crate.get("max_stable_version") if isinstance(crate, dict) else None
+print(version or "")
+')"
 local_formula_version="$(version_from_formula "${FORMULA_PATH}")"
 
 tap_formula_url="https://raw.githubusercontent.com/${TAP_REPO}/main/Formula/netspeed-cli.rb"

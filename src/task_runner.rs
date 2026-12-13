@@ -31,10 +31,14 @@ pub trait TestMetrics: Send + Sync {
 pub struct TestRunResult {
     /// Average speed in bits per second
     pub avg_bps: f64,
-    /// Peak speed in bits per second
+    /// Peak speed in bits per second (single interval max)
     pub peak_bps: f64,
     /// Total bytes transferred
     pub total_bytes: u64,
+    /// Number of measurement streams started.
+    pub attempted_streams: usize,
+    /// Number of measurement streams that returned an error or failed to join.
+    pub failed_streams: usize,
     /// Duration of the test in seconds
     pub duration_secs: f64,
     /// Speed samples over time
@@ -49,6 +53,8 @@ impl Default for TestRunResult {
             avg_bps: 0.0,
             peak_bps: 0.0,
             total_bytes: 0,
+            attempted_streams: 0,
+            failed_streams: 0,
             duration_secs: 0.0,
             speed_samples: Vec::new(),
             latency_under_load: None,
@@ -110,7 +116,7 @@ pub async fn run_bandwidth_test<F, Fut>(
 ) -> Result<TestRunResult, Error>
 where
     F: FnOnce(Arc<Tracker>) -> Fut,
-    Fut: std::future::Future<Output = Result<(f64, f64, u64, Vec<f64>), Error>>,
+    Fut: std::future::Future<Output = Result<crate::bandwidth_loop::BandwidthResult, Error>>,
 {
     run_bandwidth_test_with_display(
         client,
@@ -135,7 +141,7 @@ pub async fn run_bandwidth_test_with_display<F, Fut>(
 ) -> Result<TestRunResult, Error>
 where
     F: FnOnce(Arc<Tracker>) -> Fut,
-    Fut: std::future::Future<Output = Result<(f64, f64, u64, Vec<f64>), Error>>,
+    Fut: std::future::Future<Output = Result<crate::bandwidth_loop::BandwidthResult, Error>>,
 {
     run_bandwidth_test_presented(
         client,
@@ -163,7 +169,7 @@ pub(crate) async fn run_bandwidth_test_presented<F, Fut>(
 ) -> Result<TestRunResult, Error>
 where
     F: FnOnce(Arc<Tracker>) -> Fut,
-    Fut: std::future::Future<Output = Result<(f64, f64, u64, Vec<f64>), Error>>,
+    Fut: std::future::Future<Output = Result<crate::bandwidth_loop::BandwidthResult, Error>>,
 {
     let progress = Arc::new(if let Some(live) = live {
         Tracker::for_live(test_label, live)
@@ -200,8 +206,12 @@ where
     stop_signal.store(true, std::sync::atomic::Ordering::Release);
     let duration = test_start.elapsed().as_secs_f64();
     drop(display_worker);
-    let (avg, peak, total_bytes, speed_samples) = outcome?;
-    progress.finish(avg / 1_000_000.0, total_bytes, theme);
+    let bw_result = outcome?;
+    progress.finish(
+        bw_result.avg_bps / 1_000_000.0,
+        bw_result.total_bytes,
+        theme,
+    );
 
     // Calculate average latency under load
     let latency_under_load = {
@@ -217,11 +227,13 @@ where
     };
 
     Ok(TestRunResult {
-        avg_bps: avg,
-        peak_bps: peak,
-        total_bytes,
+        avg_bps: bw_result.avg_bps,
+        peak_bps: bw_result.peak_bps,
+        total_bytes: bw_result.total_bytes,
+        attempted_streams: bw_result.attempted_streams,
+        failed_streams: bw_result.failed_streams,
         duration_secs: duration,
-        speed_samples,
+        speed_samples: bw_result.speed_samples,
         latency_under_load,
     })
 }
@@ -281,6 +293,8 @@ mod tests {
             avg_bps: 100_000_000.0,
             peak_bps: 120_000_000.0,
             total_bytes: 10_000_000,
+            attempted_streams: 0,
+            failed_streams: 0,
             duration_secs: 1.0,
             speed_samples: vec![100_000_000.0],
             latency_under_load: Some(15.0),
@@ -306,6 +320,8 @@ mod tests {
             avg_bps: 0.0,
             peak_bps: 0.0,
             total_bytes: 0,
+            attempted_streams: 0,
+            failed_streams: 0,
             duration_secs: 0.0,
             speed_samples: Vec::new(),
             latency_under_load: None,
@@ -320,6 +336,8 @@ mod tests {
             avg_bps: 75_000_000.0,
             peak_bps: 100_000_000.0,
             total_bytes: 5_000_000,
+            attempted_streams: 0,
+            failed_streams: 0,
             duration_secs: 0.5,
             speed_samples: samples.clone(),
             latency_under_load: Some(12.0),
@@ -334,6 +352,8 @@ mod tests {
             avg_bps: 100_000_000.0,
             peak_bps: 150_000_000.0,
             total_bytes: 8_000_000,
+            attempted_streams: 0,
+            failed_streams: 0,
             duration_secs: 0.8,
             speed_samples: vec![100_000_000.0],
             latency_under_load: None,
@@ -347,6 +367,8 @@ mod tests {
             avg_bps: 75_000_000.0,
             peak_bps: 100_000_000.0,
             total_bytes: 5_000_000,
+            attempted_streams: 0,
+            failed_streams: 0,
             duration_secs: 0.5,
             speed_samples: vec![50_000_000.0, 75_000_000.0, 100_000_000.0],
             latency_under_load: Some(12.0),

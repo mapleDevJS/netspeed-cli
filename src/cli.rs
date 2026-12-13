@@ -158,6 +158,14 @@ pub struct Args {
     )]
     pub history: bool,
 
+    /// Print the history file path and exit
+    #[arg(long)]
+    pub show_history_path: bool,
+
+    /// Run without saving the result to history
+    #[arg(long, action = ArgAction::Set, default_missing_value = "true", num_args = 0..=1)]
+    pub no_history: Option<bool>,
+
     /// Suppress all progress output (JSON/CSV still go to stdout)
     #[arg(
         long,

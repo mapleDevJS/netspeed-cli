@@ -55,11 +55,11 @@ async fn test_upload_mocked_success() {
     )
     .await;
     assert!(result.is_ok());
-    let (avg, peak, total_bytes, samples) = result.unwrap();
-    assert!(avg > 0.0);
-    assert!(peak >= 0.0);
-    assert!(total_bytes > 0);
-    assert!(!samples.is_empty());
+    let result = result.unwrap();
+    assert!(result.avg_bps > 0.0);
+    assert!(result.peak_bps >= 0.0);
+    assert!(result.total_bytes > 0);
+    assert!(!result.speed_samples.is_empty());
 }
 
 #[tokio::test]
@@ -266,11 +266,12 @@ async fn upload_limits_warmup_adaptation_and_deadline() {
             indicatif::ProgressDrawTarget::hidden(),
         ))
     };
-    let (_, _, measured, _) = run_with_config(&Client::new(), &server, true, tracker(), &config)
+    let result = run_with_config(&Client::new(), &server, true, tracker(), &config)
         .await
         .unwrap();
     let requests = mock.received_requests().await.unwrap();
     let sizes: Vec<_> = requests.iter().map(|r| r.body.len()).collect();
+    let measured = result.total_bytes;
     assert_eq!(measured, 12_000);
     assert_eq!(sizes.iter().sum::<usize>(), 15_000);
     assert_eq!(&sizes[..3], &[1_000, 2_000, 4_000]);
@@ -379,7 +380,7 @@ async fn upload_acknowledgement_size_boundary_is_enforced() {
         ));
         let result = run_with_config(&Client::new(), &server, true, tracker, &config).await;
         if size == 64 * 1024 {
-            assert_eq!(result.unwrap().2, 200_000);
+            assert_eq!(result.unwrap().total_bytes, 200_000);
         } else {
             let error = result.unwrap_err();
             assert!(matches!(

@@ -37,6 +37,7 @@ dashboard\:"Rich terminal dashboard with capability matrix"))' \
 '--source=[Source IP address to bind to (IPv4 or IPv6)]:SOURCE:_default' \
 '--timeout=[HTTP timeout in seconds (default\: 10)]:TIMEOUT:_default' \
 '--generate-completion=[Generate shell completion script]:GENERATE_COMPLETION:(bash zsh fish powershell elvish)' \
+'--no-history=[Run without saving the result to history]::NO_HISTORY:(true false)' \
 '--quiet=[Suppress all progress output (JSON/CSV still go to stdout)]::QUIET:(true false)' \
 '--minimal=[Use ASCII/plain output; this is separate from --format minimal]::MINIMAL:(true false)' \
 '--profile=[User profile for customized output (gamer, streamer, remote-worker, power-user, casual)]:PROFILE:_default' \
@@ -48,6 +49,7 @@ dashboard\:"Rich terminal dashboard with capability matrix"))' \
 '--pin-certs=[Restrict TLS connections to speedtest.net and ookla.com domains]::PIN_CERTS:(true false)' \
 '--list[Display a list of speedtest.net servers sorted by distance]' \
 '--history[Display test history]' \
+'--show-history-path[Print the history file path and exit]' \
 '--no-live-ui[Disable live progress rendering in interactive terminals]' \
 '--dry-run[Validate configuration and exit without running tests]' \
 '--no-emoji[Disable emoji output (for environments where emojis don'\''t render well)]' \
