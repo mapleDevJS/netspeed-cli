@@ -26,7 +26,7 @@ assign a number when the required evidence has not been collected.
 | Documentation | 9.0 | Keep usage, limitations, acceptance steps, and release guidance aligned with actual behavior. |
 | VoiceOver compatibility | DEFERRED / NOT SCORED | VoiceOver acceptance is paused by scope decision; the project makes no VoiceOver support claim. |
 | Participant usability | NOT SCORED | Complete the protocol in [terminal UI usability study](terminal-ui-usability-study.md). |
-| Installation and release channels | NOT REASSESSED | GitHub latest release is v0.11.0; this checkout's Cargo manifest says 0.10.4. Homebrew and crates.io parity were not verified in this review, so do not infer that this dirty checkout matches the published artifacts. |
+| Installation and release channels | 9.0 | Keep the exact-version release-channel check green and repeat it after each publication. |
 
 The numeric values are review estimates, not measured user outcomes. A score
 below 9 is a work item only when a concrete failure or acceptance gap is found.
@@ -34,11 +34,12 @@ For unscored categories, record PASS, FAIL, or NOT RUN evidence before assigning
 a score. Re-score each category independently; do not use an aggregate average
 to conceal a weak or unverified area.
 
-Distribution evidence refreshed 2026-12-13: [GitHub latest release](https://github.com/mapleDevJS/netspeed-cli/releases/latest)
-identifies v0.11.0. The current checkout's Cargo manifest remains at 0.10.4.
-The Homebrew formula and crates.io version were not independently verified by
-the available review tools; verify all channels and the candidate manifest
-before a release or installation-parity claim.
+Distribution evidence refreshed 2026-12-13 for candidate commit `b8d8edc`:
+[GitHub latest release](https://github.com/mapleDevJS/netspeed-cli/releases/latest),
+`Cargo.toml`, crates.io, the repository formula, and the Homebrew tap all resolve
+to v0.11.0. The [release channel check](https://github.com/mapleDevJS/netspeed-cli/actions/runs/49120107629)
+passed, and the v0.12.0 package passed `cargo publish --dry-run --locked` during
+the candidate rehearsal. The v0.12.0 release itself remains unpublished.
 
 ## Review cadence
 
