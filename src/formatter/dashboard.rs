@@ -644,7 +644,11 @@ fn render(result: &TestResult, summary: &Summary, term_w: usize, term_h: usize) 
             "{}",
             speed_block(
                 "↓",
-                "Download",
+                if result.download_sustained_bps.is_some() {
+                    "Download (sustained P90 of P30-P90 band)"
+                } else {
+                    "Download"
+                },
                 summary.dl_mbps,
                 Some(summary.dl_peak_mbps),
                 gauge_max,
@@ -656,6 +660,12 @@ fn render(result: &TestResult, summary: &Summary, term_w: usize, term_h: usize) 
                 summary.bytes,
             )
         );
+    }
+    if result.download_confidence == Some(crate::task_runner::Confidence::Low)
+        && result.download_termination_reason == Some(crate::transport::TerminationReason::MaxBytes)
+        && !skipped.download
+    {
+        eprintln!("Warning: Download byte cap limited the measurement; confidence is low.");
     }
     if !compact_height {
         eprintln!();
@@ -688,7 +698,11 @@ fn render(result: &TestResult, summary: &Summary, term_w: usize, term_h: usize) 
             "{}",
             speed_block(
                 "↑",
-                "Upload",
+                if result.upload_sustained_bps.is_some() {
+                    "Upload (sustained P90 of P30-P90 band)"
+                } else {
+                    "Upload"
+                },
                 summary.ul_mbps,
                 Some(summary.ul_peak_mbps),
                 gauge_max,
@@ -700,6 +714,12 @@ fn render(result: &TestResult, summary: &Summary, term_w: usize, term_h: usize) 
                 summary.bytes,
             )
         );
+    }
+    if result.upload_confidence == Some(crate::task_runner::Confidence::Low)
+        && result.upload_termination_reason == Some(crate::transport::TerminationReason::MaxBytes)
+        && !skipped.upload
+    {
+        eprintln!("Warning: Upload byte cap limited the measurement; confidence is low.");
     }
     if !compact_height {
         eprintln!();

@@ -12,9 +12,23 @@
 use crate::error::Error;
 use crate::progress::Tracker;
 use crate::types::Server;
+use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::AtomicBool;
+
+/// Confidence level for the sustained throughput measurement.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Confidence {
+    /// High confidence: sufficient samples and no artificial caps hit
+    High,
+    /// Low confidence: too few samples or measurement was capped
+    Low,
+}
+
+/// Why the measurement phase terminated (see [`crate::transport::TerminationReason`]).
+pub use crate::transport::TerminationReason;
 
 /// Trait for bandwidth test results - enables dependency injection and mocking.
 pub trait TestMetrics: Send + Sync {
@@ -24,10 +38,16 @@ pub trait TestMetrics: Send + Sync {
     fn duration_secs(&self) -> f64;
     fn speed_samples(&self) -> &[f64];
     fn latency_under_load(&self) -> Option<f64>;
+    fn median_bps(&self) -> f64;
+    fn p90_bps(&self) -> f64;
+    fn sustained_bps(&self) -> f64;
+    fn sample_count(&self) -> usize;
+    fn confidence(&self) -> Confidence;
+    fn termination_reason(&self) -> TerminationReason;
 }
 
 /// Result from a bandwidth test (download or upload).
-#[derive(PartialEq, Debug, Clone)]
+#[derive(PartialEq, Debug, Clone, Serialize, Deserialize)]
 pub struct TestRunResult {
     /// Average speed in bits per second
     pub avg_bps: f64,
@@ -45,6 +65,20 @@ pub struct TestRunResult {
     pub speed_samples: Vec<f64>,
     /// Average latency under load (ms), if measured
     pub latency_under_load: Option<f64>,
+    /// Median speed in bits per second
+    pub median_bps: f64,
+    /// 90th percentile speed in bits per second
+    pub p90_bps: f64,
+    /// Sustained throughput (P30-P90 trimmed 90th percentile) - headline value
+    pub sustained_bps: f64,
+    /// Number of valid interval samples
+    pub sample_count: usize,
+    /// Confidence level of the sustained measurement
+    pub confidence: Confidence,
+    /// Reason the phase terminated
+    pub termination_reason: TerminationReason,
+    /// Transport used (`"http"` or `"raw_tcp"`)
+    pub transport: String,
 }
 
 impl Default for TestRunResult {
@@ -58,6 +92,13 @@ impl Default for TestRunResult {
             duration_secs: 0.0,
             speed_samples: Vec::new(),
             latency_under_load: None,
+            median_bps: 0.0,
+            p90_bps: 0.0,
+            sustained_bps: 0.0,
+            sample_count: 0,
+            confidence: Confidence::Low,
+            termination_reason: TerminationReason::MaxBytes,
+            transport: "http".to_string(),
         }
     }
 }
@@ -85,6 +126,30 @@ impl TestMetrics for TestRunResult {
 
     fn latency_under_load(&self) -> Option<f64> {
         self.latency_under_load
+    }
+
+    fn median_bps(&self) -> f64 {
+        self.median_bps
+    }
+
+    fn p90_bps(&self) -> f64 {
+        self.p90_bps
+    }
+
+    fn sustained_bps(&self) -> f64 {
+        self.sustained_bps
+    }
+
+    fn sample_count(&self) -> usize {
+        self.sample_count
+    }
+
+    fn confidence(&self) -> Confidence {
+        self.confidence
+    }
+
+    fn termination_reason(&self) -> TerminationReason {
+        self.termination_reason
     }
 }
 
@@ -226,6 +291,11 @@ where
         }
     };
 
+    // Calculate percentile-based metrics from speed samples. Warm-up bytes
+    // are never recorded, so speed_samples contains measurement intervals only.
+    let (median_bps, p90_bps, sustained_bps, sample_count, confidence) =
+        calculate_percentile_metrics(&bw_result.speed_samples, bw_result.termination_reason);
+
     Ok(TestRunResult {
         avg_bps: bw_result.avg_bps,
         peak_bps: bw_result.peak_bps,
@@ -235,7 +305,72 @@ where
         duration_secs: duration,
         speed_samples: bw_result.speed_samples,
         latency_under_load,
+        median_bps,
+        p90_bps,
+        sustained_bps,
+        sample_count,
+        confidence,
+        termination_reason: bw_result.termination_reason,
+        transport: bw_result.transport.to_string(),
     })
+}
+
+/// Calculate percentile-based throughput metrics from interval samples.
+///
+/// Methodology (see README "Measurement methodology"):
+/// 1. Warm-up samples are excluded by the caller: `speed_samples` only
+///    contains measurement-phase intervals.
+/// 2. All measurement samples are kept, including zero-throughput stalls;
+///    stalls fall in the trimmed bottom band unless they exceed 30% of samples.
+/// 3. Sort samples, discard the bottom 30% (slow-start / congestion dips)
+///    and top 10% (burst-credit spikes), then take the 90th percentile of
+///    the remaining middle band as the sustained throughput.
+/// 4. Fewer than 5 samples cannot support trimming: sustained falls back to
+///    the median and confidence is Low. Confidence is also Low when the byte
+///    cap ended the phase (`MaxBytes`) or fewer than 10 samples are available.
+fn calculate_percentile_metrics(
+    samples: &[f64],
+    termination_reason: TerminationReason,
+) -> (f64, f64, f64, usize, Confidence) {
+    let sample_count = samples.len();
+    if sample_count == 0 {
+        return (0.0, 0.0, 0.0, 0, Confidence::Low);
+    }
+
+    let mut sorted: Vec<f64> = samples.to_vec();
+    sorted.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+
+    let median_bps = percentile(&sorted, 0.5);
+    let p90_bps = percentile(&sorted, 0.9);
+
+    let sustained_bps = if sample_count >= 5 {
+        let lower_idx = ((sample_count as f64 * 0.3).ceil() as usize).min(sample_count - 1);
+        let upper_idx = ((sample_count as f64 * 0.9).floor() as usize).min(sample_count - 1);
+        if lower_idx < upper_idx {
+            percentile(&sorted[lower_idx..=upper_idx], 0.9)
+        } else {
+            median_bps
+        }
+    } else {
+        median_bps
+    };
+
+    let confidence = if sample_count >= 10 && termination_reason != TerminationReason::MaxBytes {
+        Confidence::High
+    } else {
+        Confidence::Low
+    };
+
+    (median_bps, p90_bps, sustained_bps, sample_count, confidence)
+}
+
+/// Calculate the p-th percentile (0.0 to 1.0) of a sorted slice.
+fn percentile(sorted: &[f64], p: f64) -> f64 {
+    if sorted.is_empty() {
+        return 0.0;
+    }
+    let idx = (p * (sorted.len() - 1) as f64).round() as usize;
+    sorted[idx.min(sorted.len() - 1)]
 }
 
 struct DisplayWorker {
@@ -298,6 +433,7 @@ mod tests {
             duration_secs: 1.0,
             speed_samples: vec![100_000_000.0],
             latency_under_load: Some(15.0),
+            ..Default::default()
         };
         assert!((result.avg_bps - 100_000_000.0).abs() < f64::EPSILON);
         assert!((result.peak_bps - 120_000_000.0).abs() < f64::EPSILON);
@@ -325,6 +461,7 @@ mod tests {
             duration_secs: 0.0,
             speed_samples: Vec::new(),
             latency_under_load: None,
+            ..Default::default()
         };
         assert_eq!(result, TestRunResult::default());
     }
@@ -341,6 +478,7 @@ mod tests {
             duration_secs: 0.5,
             speed_samples: samples.clone(),
             latency_under_load: Some(12.0),
+            ..Default::default()
         };
         assert_eq!(result.speed_samples, samples);
         assert_eq!(result.speed_samples.len(), 3);
@@ -357,6 +495,7 @@ mod tests {
             duration_secs: 0.8,
             speed_samples: vec![100_000_000.0],
             latency_under_load: None,
+            ..Default::default()
         };
         assert!(result.peak_bps > result.avg_bps);
     }
@@ -372,6 +511,7 @@ mod tests {
             duration_secs: 0.5,
             speed_samples: vec![50_000_000.0, 75_000_000.0, 100_000_000.0],
             latency_under_load: Some(12.0),
+            ..Default::default()
         };
         assert!((result.avg_bps() - 75_000_000.0).abs() < f64::EPSILON);
         assert!((result.peak_bps() - 100_000_000.0).abs() < f64::EPSILON);
@@ -390,5 +530,73 @@ mod tests {
         assert!(result.duration_secs().abs() < f64::EPSILON);
         assert!(result.speed_samples().is_empty());
         assert!(result.latency_under_load().is_none());
+    }
+
+    #[test]
+    fn percentile_metrics_empty_samples() {
+        let (median, p90, sustained, count, confidence) =
+            calculate_percentile_metrics(&[], TerminationReason::Duration);
+        assert_eq!((median, p90, sustained, count), (0.0, 0.0, 0.0, 0));
+        assert_eq!(confidence, Confidence::Low);
+    }
+
+    #[test]
+    fn percentile_metrics_all_zero_samples() {
+        let (median, p90, sustained, count, confidence) = calculate_percentile_metrics(
+            &[0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+            TerminationReason::Duration,
+        );
+        assert_eq!((median, p90, sustained), (0.0, 0.0, 0.0));
+        assert_eq!(count, 6);
+        assert_eq!(confidence, Confidence::Low);
+    }
+
+    #[test]
+    fn percentile_metrics_fewer_than_five_falls_back_to_median() {
+        let samples = [10.0, 20.0, 30.0, 40.0];
+        let (median, _p90, sustained, count, confidence) =
+            calculate_percentile_metrics(&samples, TerminationReason::Duration);
+        assert_eq!(median, 30.0);
+        assert_eq!(sustained, median);
+        assert_eq!(count, 4);
+        assert_eq!(confidence, Confidence::Low);
+    }
+
+    #[test]
+    fn percentile_metrics_capped_run_has_low_confidence() {
+        let samples: Vec<f64> = (0..20).map(|i| 100.0 + i as f64).collect();
+        let (_median, _p90, _sustained, count, confidence) =
+            calculate_percentile_metrics(&samples, TerminationReason::MaxBytes);
+        assert_eq!(count, 20);
+        assert_eq!(confidence, Confidence::Low);
+    }
+
+    #[test]
+    fn percentile_metrics_trims_bottom_and_top_bands() {
+        // 10 samples 10..=100 step 10: median 50, raw P90 90.
+        // Middle band after trimming bottom 30% / top 10% is indices 3..=9
+        // (40..=100); its P90 (rounded nearest-rank) is index 8 -> 90.
+        // The sustained value must ignore the bottom stalls and the max spike.
+        let mut samples: Vec<f64> = (1..=10).map(|i| i as f64 * 10.0).collect();
+        samples[9] = 10_000.0; // burst spike in top band
+        let (median, p90, sustained, _count, confidence) =
+            calculate_percentile_metrics(&samples, TerminationReason::Duration);
+        assert_eq!(median, 60.0);
+        assert_eq!(p90, 90.0);
+        assert!((80.0..=90.0).contains(&sustained), "sustained={sustained}");
+        assert_eq!(confidence, Confidence::High);
+    }
+
+    #[test]
+    fn percentile_metrics_include_stalls_in_sample_count() {
+        let samples = [
+            0.0, 0.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0,
+        ];
+        let (median, p90, sustained, count, _confidence) =
+            calculate_percentile_metrics(&samples, TerminationReason::Duration);
+        assert_eq!(count, 10);
+        assert_eq!(median, 100.0);
+        assert_eq!(p90, 100.0);
+        assert_eq!(sustained, 100.0);
     }
 }

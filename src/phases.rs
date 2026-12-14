@@ -544,6 +544,7 @@ pub(crate) fn run_download<'a>(
 ) -> BoxFuture<'a, PhaseOutcome> {
     let single = orch.config().single();
     let show_progress = false;
+    let protocol = orch.config().protocol();
 
     Box::pin(async move {
         if orch.config().no_download() {
@@ -566,6 +567,20 @@ pub(crate) fn run_download<'a>(
             live.handle().phase(crate::live::Phase::TestingDownload);
         }
         let client = orch.http_client();
+        let transport = crate::transport::create_transport(protocol, client.clone());
+        if protocol == crate::cli::TransportType::Raw {
+            if let Err(e) = transport.check_availability(&server).await {
+                return PhaseOutcome::PhaseError(crate::error::Error::context(format!(
+                    "raw TCP transport unavailable: {e}"
+                )));
+            }
+        }
+        let transfer_config = crate::transport::TransferConfig::from_policy(
+            crate::test_config::TestConfig::stream_count_for(single),
+            orch.config().termination_policy(),
+        );
+        let sample_interval_ms = crate::test_config::TestConfig::default().sample_interval_ms;
+
         match crate::task_runner::run_bandwidth_test_presented(
             client.clone(),
             &server,
@@ -574,7 +589,7 @@ pub(crate) fn run_download<'a>(
             orch.config().theme(),
             orch.config().bytes(),
             ctx.live.as_ref().map(|live| live.handle()),
-            |progress| crate::download::run(client, &server, single, progress),
+            |progress| transport.download(&server, &transfer_config, progress, sample_interval_ms),
         )
         .await
         {
@@ -599,6 +614,7 @@ pub(crate) fn run_upload<'a>(
 ) -> BoxFuture<'a, PhaseOutcome> {
     let single = orch.config().single();
     let show_progress = false;
+    let protocol = orch.config().protocol();
 
     Box::pin(async move {
         if orch.config().no_upload() {
@@ -621,6 +637,20 @@ pub(crate) fn run_upload<'a>(
             live.handle().phase(crate::live::Phase::TestingUpload);
         }
         let client = orch.http_client();
+        let transport = crate::transport::create_transport(protocol, client.clone());
+        if protocol == crate::cli::TransportType::Raw {
+            if let Err(e) = transport.check_availability(&server).await {
+                return PhaseOutcome::PhaseError(crate::error::Error::context(format!(
+                    "raw TCP transport unavailable: {e}"
+                )));
+            }
+        }
+        let transfer_config = crate::transport::TransferConfig::from_policy(
+            crate::test_config::TestConfig::stream_count_for(single),
+            orch.config().termination_policy(),
+        );
+        let sample_interval_ms = crate::test_config::TestConfig::default().sample_interval_ms;
+
         match crate::task_runner::run_bandwidth_test_presented(
             client.clone(),
             &server,
@@ -629,7 +659,7 @@ pub(crate) fn run_upload<'a>(
             orch.config().theme(),
             orch.config().bytes(),
             ctx.live.as_ref().map(|live| live.handle()),
-            |progress| crate::upload::run(client, &server, single, progress),
+            |progress| transport.upload(&server, &transfer_config, progress, sample_interval_ms),
         )
         .await
         {

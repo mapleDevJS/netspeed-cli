@@ -89,6 +89,54 @@ pub struct TestResult {
     pub upload_cv: Option<f64>, // coefficient of variation (0-1) for variance
     pub download_ci_95: Option<(f64, f64)>, // (lower, upper) 95% CI in Mbps
     pub upload_ci_95: Option<(f64, f64)>, // (lower, upper) 95% CI in Mbps
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ping_ci_95: Option<(f64, f64)>, // (lower, upper) 95% CI in ms
+    /// Transport used for the transfer phases (`"http"` or `"raw_tcp"`).
+    #[serde(default = "default_transport")]
+    pub transport: String,
+    /// Arithmetic-mean download throughput (bps); `download` mirrors this for
+    /// backward compatibility. Prefer `download_sustained_bps` as the headline.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub download_avg_bps: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub upload_avg_bps: Option<f64>,
+    /// Sustained (trimmed percentile) download throughput in bps — headline value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub download_sustained_bps: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub upload_sustained_bps: Option<f64>,
+    /// Bare-name alias of `download_sustained_bps` (present when download ran).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sustained_bps: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub download_median_bps: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub upload_median_bps: Option<f64>,
+    /// Bare-name alias of `download_median_bps`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub median_bps: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub download_p90_bps: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub upload_p90_bps: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub download_sample_count: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub upload_sample_count: Option<usize>,
+    /// Bare-name alias of `download_sample_count`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sample_count: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub download_confidence: Option<crate::task_runner::Confidence>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub upload_confidence: Option<crate::task_runner::Confidence>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub download_termination_reason: Option<crate::transport::TerminationReason>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub upload_termination_reason: Option<crate::transport::TerminationReason>,
+    /// Download termination reason alias for simple consumers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub termination_reason: Option<crate::transport::TerminationReason>,
     pub latency_download: Option<f64>,
     pub latency_upload: Option<f64>,
     pub download_samples: Option<Vec<f64>>,
@@ -104,6 +152,11 @@ pub struct TestResult {
     pub upload_grade: Option<String>,
     pub connection_rating: Option<String>,
     pub phases: TestPhases,
+}
+
+/// Transport value assumed for results persisted before `--protocol` existed.
+fn default_transport() -> String {
+    "http".to_string()
 }
 
 /// Builder for constructing `TestResult` — separates construction from data types (SRP).
@@ -124,6 +177,9 @@ pub struct TestResultBuilder {
     upload_peak_bps: f64,
     upload_samples: Vec<f64>,
     upload_latency: Option<f64>,
+    download_metrics: Option<crate::task_runner::TestRunResult>,
+    upload_metrics: Option<crate::task_runner::TestRunResult>,
+    transport: String,
     client_ip: Option<String>,
     client_location: Option<ClientLocation>,
 }
@@ -144,6 +200,9 @@ impl TestResultBuilder {
             upload_peak_bps: 0.0,
             upload_samples: Vec::new(),
             upload_latency: None,
+            download_metrics: None,
+            upload_metrics: None,
+            transport: default_transport(),
             client_ip: None,
             client_location: None,
         }
@@ -197,6 +256,25 @@ impl TestResultBuilder {
         self
     }
 
+    /// Attach the full download run so sustained/median/P90 metrics,
+    /// confidence, termination reason, and transport are reported.
+    pub fn download_metrics(mut self, run: &crate::task_runner::TestRunResult) -> Self {
+        self.download_metrics = Some(run.clone());
+        self
+    }
+
+    /// Attach the full upload run (see [`Self::download_metrics`]).
+    pub fn upload_metrics(mut self, run: &crate::task_runner::TestRunResult) -> Self {
+        self.upload_metrics = Some(run.clone());
+        self
+    }
+
+    /// Set the transport identifier (`"http"` or `"raw_tcp"`).
+    pub fn transport(mut self, transport: impl Into<String>) -> Self {
+        self.transport = transport.into();
+        self
+    }
+
     pub fn client_ip(mut self, ip: impl Into<String>) -> Self {
         self.client_ip = Some(ip.into());
         self
@@ -216,6 +294,16 @@ impl TestResultBuilder {
             if v > 0.0 { Some(v) } else { None }
         }
 
+        fn opt_metric(run: &Option<crate::task_runner::TestRunResult>, value: f64) -> Option<f64> {
+            run.as_ref()
+                .filter(|r| r.avg_bps > 0.0 || r.total_bytes > 0)
+                .map(|_| value)
+                .filter(|v| *v > 0.0)
+        }
+
+        let dl = &self.download_metrics;
+        let ul = &self.upload_metrics;
+
         TestResult {
             status: "ok".to_string(),
             version: env!("CARGO_PKG_VERSION").to_string(),
@@ -232,6 +320,50 @@ impl TestResultBuilder {
             upload_cv: stats.coefficient_of_variation(&self.upload_samples),
             download_ci_95: stats.confidence_interval_95(&self.download_samples, 1_000_000.0),
             upload_ci_95: stats.confidence_interval_95(&self.upload_samples, 1_000_000.0),
+            ping_ci_95: stats.confidence_interval_95(&self.ping_samples, 1.0),
+            transport: self.transport.clone(),
+            download_avg_bps: opt_positive(self.download_avg_bps),
+            upload_avg_bps: opt_positive(self.upload_avg_bps),
+            download_sustained_bps: dl.as_ref().and_then(|r| opt_metric(dl, r.sustained_bps)),
+            upload_sustained_bps: ul.as_ref().and_then(|r| opt_metric(ul, r.sustained_bps)),
+            sustained_bps: dl.as_ref().and_then(|r| opt_metric(dl, r.sustained_bps)),
+            download_median_bps: dl.as_ref().and_then(|r| opt_metric(dl, r.median_bps)),
+            upload_median_bps: ul.as_ref().and_then(|r| opt_metric(ul, r.median_bps)),
+            median_bps: dl.as_ref().and_then(|r| opt_metric(dl, r.median_bps)),
+            download_p90_bps: dl.as_ref().and_then(|r| opt_metric(dl, r.p90_bps)),
+            upload_p90_bps: ul.as_ref().and_then(|r| opt_metric(ul, r.p90_bps)),
+            download_sample_count: dl
+                .as_ref()
+                .filter(|r| r.avg_bps > 0.0 || r.total_bytes > 0)
+                .map(|r| r.sample_count),
+            upload_sample_count: ul
+                .as_ref()
+                .filter(|r| r.avg_bps > 0.0 || r.total_bytes > 0)
+                .map(|r| r.sample_count),
+            sample_count: dl
+                .as_ref()
+                .filter(|r| r.avg_bps > 0.0 || r.total_bytes > 0)
+                .map(|r| r.sample_count),
+            download_confidence: dl
+                .as_ref()
+                .filter(|r| r.avg_bps > 0.0 || r.total_bytes > 0)
+                .map(|r| r.confidence),
+            upload_confidence: ul
+                .as_ref()
+                .filter(|r| r.avg_bps > 0.0 || r.total_bytes > 0)
+                .map(|r| r.confidence),
+            download_termination_reason: dl
+                .as_ref()
+                .filter(|r| r.avg_bps > 0.0 || r.total_bytes > 0)
+                .map(|r| r.termination_reason),
+            upload_termination_reason: ul
+                .as_ref()
+                .filter(|r| r.avg_bps > 0.0 || r.total_bytes > 0)
+                .map(|r| r.termination_reason),
+            termination_reason: dl
+                .as_ref()
+                .filter(|r| r.avg_bps > 0.0 || r.total_bytes > 0)
+                .map(|r| r.termination_reason),
             latency_download: self.download_latency,
             latency_upload: self.upload_latency,
             download_samples: opt_samples(&self.download_samples),
@@ -290,7 +422,16 @@ impl TestResult {
                 ul.peak_bps,
                 &ul.speed_samples,
                 ul.latency_under_load,
-            );
+            )
+            .download_metrics(dl)
+            .upload_metrics(ul)
+            .transport(if dl.avg_bps > 0.0 || dl.total_bytes > 0 {
+                dl.transport.clone()
+            } else if ul.avg_bps > 0.0 || ul.total_bytes > 0 {
+                ul.transport.clone()
+            } else {
+                dl.transport.clone()
+            });
 
         if let Some(p) = ping {
             builder = builder.ping(p);
@@ -549,6 +690,7 @@ mod tests {
             upload_cv: None,
             download_ci_95: None,
             upload_ci_95: None,
+            ping_ci_95: None,
             overall_grade: None,
             download_grade: None,
             upload_grade: None,
@@ -558,6 +700,25 @@ mod tests {
                 download: PhaseResult::completed(),
                 upload: PhaseResult::completed(),
             },
+            transport: "http".to_string(),
+            download_avg_bps: None,
+            upload_avg_bps: None,
+            download_sustained_bps: None,
+            upload_sustained_bps: None,
+            sustained_bps: None,
+            download_median_bps: None,
+            upload_median_bps: None,
+            median_bps: None,
+            download_p90_bps: None,
+            upload_p90_bps: None,
+            download_sample_count: None,
+            upload_sample_count: None,
+            sample_count: None,
+            download_confidence: None,
+            upload_confidence: None,
+            download_termination_reason: None,
+            upload_termination_reason: None,
+            termination_reason: None,
         };
 
         let json = serde_json::to_string(&result).unwrap();

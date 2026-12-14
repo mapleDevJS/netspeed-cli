@@ -76,6 +76,7 @@
 //! - [`terminal`] — Terminal capability detection (color, animation, width)
 //! - [`test_config`] — Per-test configuration (retries, stream count)
 //! - [`theme`] — Color theming (Dark, Light, HighContrast, Monochrome)
+//! - [`transport`] — Transport abstraction (HTTP, Raw TCP, Auto)
 //! - [`types`] — Shared data structures (Server, TestResult, etc.)
 //! - [`upload`] — Multi-stream upload bandwidth measurement
 
@@ -121,6 +122,7 @@ pub mod task_runner;
 pub mod terminal;
 pub mod test_config;
 pub mod theme;
+pub mod transport;
 pub mod types;
 pub mod upload;
 

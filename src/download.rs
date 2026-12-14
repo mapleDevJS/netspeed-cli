@@ -12,6 +12,7 @@ use crate::endpoints::ServerEndpoints;
 use crate::error::Error;
 use crate::progress::Tracker;
 use crate::test_config::TestConfig;
+use crate::transport::TransferConfig;
 use crate::types::Server;
 use reqwest::Client;
 use std::sync::Arc;
@@ -81,13 +82,45 @@ pub async fn run_with_config(
     progress: Arc<Tracker>,
     config: &DownloadConfig,
 ) -> Result<crate::bandwidth_loop::BandwidthResult, Error> {
-    let streams = TestConfig::stream_count_for(single);
-    if config.duration.is_zero() || config.measurement_bytes < streams as u64 {
+    let transfer = TransferConfig::with_limits(
+        TestConfig::stream_count_for(single),
+        crate::transport::TerminationPolicy::MaxBytes(config.measurement_bytes),
+        config.duration,
+        config.measurement_bytes,
+        config.warmup,
+        config.warmup_bytes,
+    );
+    run_with_transport(
+        client,
+        server,
+        single,
+        progress,
+        &transfer,
+        TestConfig::default().sample_interval_ms,
+    )
+    .await
+}
+
+/// Run download with explicit transport config.
+///
+/// # Errors
+/// Returns a download error for invalid limits, failed requests, or no data.
+pub async fn run_with_transport(
+    client: &Client,
+    server: &Server,
+    _single: bool,
+    progress: Arc<Tracker>,
+    config: &TransferConfig,
+    _sample_interval_ms: u64,
+) -> Result<crate::bandwidth_loop::BandwidthResult, Error> {
+    let streams = config.streams;
+    if config.measurement_duration.is_zero() || config.measurement_bytes < streams as u64 {
         return Err(Error::DownloadFailure(
             "invalid download measurement limits".into(),
         ));
     }
-    let warmup_deadline = tokio::time::Instant::now() + config.warmup;
+
+    let warmup_deadline = tokio::time::Instant::now() + config.warmup_duration;
     futures::future::try_join_all((0..streams).map(|i| {
         download_stream(
             client,
@@ -99,7 +132,8 @@ pub async fn run_with_config(
         )
     }))
     .await?;
-    let deadline = tokio::time::Instant::now() + config.duration;
+
+    let deadline = tokio::time::Instant::now() + config.measurement_duration;
     let result = run_concurrent_streams(
         config.measurement_bytes,
         streams,
@@ -115,6 +149,9 @@ pub async fn run_with_config(
         },
     )
     .await?;
+    let mut result = result;
+    result.transport = "http";
+    result.termination_reason = config.termination_reason(&result);
     Ok(result)
 }
 

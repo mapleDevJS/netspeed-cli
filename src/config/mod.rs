@@ -102,6 +102,12 @@ pub struct NetworkConfig {
     pub tls_version: Option<String>,
     /// Restrict TLS connections to speedtest.net and ookla.com domains.
     pub pin_certs: bool,
+    /// Transport protocol for data transfer (http, raw, auto)
+    pub protocol: crate::cli::TransportType,
+    /// Run each measurement phase for a fixed duration
+    pub duration: Option<std::time::Duration>,
+    /// Remove the byte cap entirely
+    pub unlimited_bytes: bool,
 }
 
 impl Default for NetworkConfig {
@@ -112,6 +118,9 @@ impl Default for NetworkConfig {
             ca_cert: None,
             tls_version: None,
             pin_certs: false,
+            protocol: crate::cli::TransportType::Http,
+            duration: None,
+            unlimited_bytes: false,
         }
     }
 }
@@ -125,6 +134,9 @@ impl NetworkConfig {
         merge_bool: impl Fn(Option<bool>, Option<bool>) -> bool,
         merge_u64: impl Fn(u64, Option<u64>, u64) -> u64,
     ) -> Self {
+        let protocol = source
+            .protocol
+            .unwrap_or(file_config.protocol.unwrap_or_default());
         Self {
             source: source.source.clone(),
             timeout: merge_u64(source.timeout, file_config.timeout, 10),
@@ -134,6 +146,12 @@ impl NetworkConfig {
                 .clone()
                 .or(file_config.tls_version.clone()),
             pin_certs: merge_bool(source.pin_certs, file_config.pin_certs),
+            protocol,
+            duration: source.duration.or(file_config.duration),
+            unlimited_bytes: source
+                .unlimited_bytes
+                .or(file_config.unlimited_bytes)
+                .unwrap_or(false),
         }
     }
 }
@@ -203,6 +221,51 @@ pub struct File {
     pub tls_version: Option<String>,
     /// Restrict TLS connections to speedtest.net and ookla.com domains.
     pub pin_certs: Option<bool>,
+    /// Transport protocol for data transfer (http, raw, auto).
+    #[serde(default, deserialize_with = "de_transport_type")]
+    pub protocol: Option<crate::cli::TransportType>,
+    /// Duration for each measurement phase (e.g., "30s").
+    #[serde(default, deserialize_with = "de_duration")]
+    pub duration: Option<std::time::Duration>,
+    /// Remove the byte cap entirely.
+    pub unlimited_bytes: Option<bool>,
+}
+
+/// Deserialize an optional phase duration (`"30s"`, `"2m"`, …) from a
+/// config file string using the same parser as `--duration`.
+fn de_duration<'de, D>(deserializer: D) -> Result<Option<std::time::Duration>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::Deserialize as _;
+    let value = Option::<String>::deserialize(deserializer)?;
+    value
+        .map(|s| {
+            crate::cli::parse_duration_value(&s)
+                .map_err(|e| serde::de::Error::custom(format!("invalid duration '{s}': {e}")))
+        })
+        .transpose()
+}
+
+/// Deserialize a `--protocol` value (`http`, `raw`/`tcp`, `auto`) from a
+/// config file string. `TransportType` only derives clap's `ValueEnum`
+/// (it is included by `build.rs`), so TOML values are parsed here.
+fn de_transport_type<'de, D>(deserializer: D) -> Result<Option<crate::cli::TransportType>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::Deserialize as _;
+    let value = Option::<String>::deserialize(deserializer)?;
+    value
+        .map(|s| match s.to_ascii_lowercase().as_str() {
+            "http" => Ok(crate::cli::TransportType::Http),
+            "raw" | "tcp" => Ok(crate::cli::TransportType::Raw),
+            "auto" => Ok(crate::cli::TransportType::Auto),
+            other => Err(serde::de::Error::custom(format!(
+                "invalid protocol '{other}': expected http, raw, tcp, or auto"
+            ))),
+        })
+        .transpose()
 }
 
 /// Main configuration struct composed of semantic sub-structs.
@@ -673,6 +736,42 @@ impl Config {
     #[must_use]
     pub fn pin_certs(&self) -> bool {
         self.network.pin_certs
+    }
+
+    /// Transport protocol for data transfer.
+    #[must_use]
+    pub fn protocol(&self) -> crate::cli::TransportType {
+        self.network.protocol
+    }
+
+    /// Duration for each measurement phase (overrides byte cap).
+    #[must_use]
+    pub fn duration(&self) -> Option<std::time::Duration> {
+        self.network.duration
+    }
+
+    /// Whether byte cap is removed entirely.
+    #[must_use]
+    pub fn unlimited_bytes(&self) -> bool {
+        self.network.unlimited_bytes
+    }
+
+    /// Measurement termination policy implied by `--duration`/`--unlimited-bytes`.
+    ///
+    /// `--duration` takes precedence (a fixed-duration phase is inherently
+    /// uncapped); otherwise `--unlimited-bytes`, otherwise the default
+    /// 256 MiB byte cap.
+    #[must_use]
+    pub fn termination_policy(&self) -> crate::transport::TerminationPolicy {
+        if let Some(duration) = self.network.duration {
+            crate::transport::TerminationPolicy::Duration(duration)
+        } else if self.network.unlimited_bytes {
+            crate::transport::TerminationPolicy::Unlimited
+        } else {
+            crate::transport::TerminationPolicy::MaxBytes(
+                crate::transport::DEFAULT_MEASUREMENT_BYTES,
+            )
+        }
     }
 
     // ========================================================================

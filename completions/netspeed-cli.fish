@@ -46,6 +46,12 @@ complete -c netspeed-cli -l ca-cert -d 'Path to a custom CA certificate file (PE
 complete -c netspeed-cli -l tls-version -d 'Minimum TLS version to use (1.2 or 1.3)' -r
 complete -c netspeed-cli -l restrict-tls-domains -l pin-certs -d 'Restrict TLS connections to speedtest.net and ookla.com domains' -r -f -a "true\t''
 false\t''"
+complete -c netspeed-cli -l protocol -d 'Transport protocol for data transfer' -r -f -a "http\t'Standard HTTP/HTTPS (default, compatible with all servers)'
+raw\t'Raw TCP socket protocol on port 8080 (for gigabit+ testing)'
+auto\t'Try raw first, fall back to HTTP with warning'"
+complete -c netspeed-cli -l duration -d 'Run each measurement phase for a fixed duration (e.g., 10s, 30s, 60s)' -r
+complete -c netspeed-cli -l unlimited-bytes -d 'Remove the byte cap entirely (no 256 MiB limit)' -r -f -a "true\t''
+false\t''"
 complete -c netspeed-cli -l list -d 'Display a list of speedtest.net servers sorted by distance'
 complete -c netspeed-cli -l history -d 'Display test history'
 complete -c netspeed-cli -l show-history-path -d 'Print the history file path and exit'

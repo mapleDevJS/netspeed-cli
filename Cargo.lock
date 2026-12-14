@@ -1245,6 +1245,7 @@ dependencies = [
  "thiserror",
  "tokio",
  "toml",
+ "url",
  "webpki-roots",
  "wiremock",
 ]
