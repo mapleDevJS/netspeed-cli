@@ -269,8 +269,8 @@ async fn anonymized_report_leaks_no_identity() {
     };
     let (outcome, _) = share(&config, &fixed_result()).await;
     let html = std::fs::read_to_string(outcome.unwrap().path.unwrap()).unwrap();
-    for secret in ["203.0.113.9", "Example ISP", "speedtest.example.net"] {
-        assert!(!html.contains(secret), "{secret} leaked");
+    for identifier in ["203.0.113.9", "Example ISP", "speedtest.example.net"] {
+        assert!(!html.contains(identifier), "{identifier} leaked");
     }
     assert!(html.contains("250.00 Mbit/s") || html.contains("260.00 Mbit/s"));
 }

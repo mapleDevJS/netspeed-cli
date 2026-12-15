@@ -394,8 +394,8 @@ mod tests {
         let mut result = sample();
         result.client_ip = Some("203.0.113.9".into());
         let html = render(&result, true, None);
-        for secret in ["203.0.113.9", "Example ISP", "host.example"] {
-            assert!(!html.contains(secret), "{secret} leaked");
+        for identifier in ["203.0.113.9", "Example ISP", "host.example"] {
+            assert!(!html.contains(identifier), "{identifier} leaked");
         }
         assert!(html.contains("redacted"));
         assert!(html.contains("<strong>anonymized</strong>"));

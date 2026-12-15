@@ -145,7 +145,7 @@ mod tests {
         assert_eq!(payload["result"]["download_sustained_bps"], 260_000_000.0);
 
         let text = serde_json::to_string(&payload).unwrap();
-        for secret in [
+        for identifier in [
             "203.0.113.9",
             "Example ISP",
             "speedtest.example.net",
@@ -153,8 +153,8 @@ mod tests {
             "37.4",
         ] {
             assert!(
-                !text.contains(secret),
-                "{secret} leaked into anonymized payload"
+                !text.contains(identifier),
+                "{identifier} leaked into anonymized payload"
             );
         }
     }
