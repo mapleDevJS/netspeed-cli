@@ -218,6 +218,8 @@ changelog-tag tag:
 install-hooks:
 	mkdir -p .githooks
 	cp scripts/pre-push.sh .githooks/pre-push
-	chmod +x .githooks/pre-push
+	cp scripts/check-commit-identity.sh .githooks/pre-commit
+	cp scripts/check-commit-identity.sh .githooks/pre-merge-commit
+	chmod +x .githooks/pre-push .githooks/pre-commit .githooks/pre-merge-commit
 	git config core.hooksPath .githooks
-	@echo "Pre-push hook installed: checks a clean candidate with just ci-local."
+	@echo "Hooks installed: pre-push runs just ci-local on a clean candidate; pre-commit and pre-merge-commit reject .invalid identities."
