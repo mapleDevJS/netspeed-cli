@@ -1,8 +1,8 @@
 class NetspeedCli < Formula
   desc "Command-line interface for testing internet bandwidth using speedtest.net"
   homepage "https://github.com/mapleDevJS/netspeed-cli"
-  url "https://github.com/mapleDevJS/netspeed-cli/archive/refs/tags/v0.13.0.tar.gz"
-  sha256 "a0dcf658e14bd62098cb6dd6579a5fc89785a1a5901b31b565eddc63157a6eac"
+  url "https://github.com/mapleDevJS/netspeed-cli/archive/refs/tags/v0.14.0.tar.gz"
+  sha256 "3cb2aae59f361d27a6718db0a1ef79935929bbdc268da18990b646fdf921cbbd"
 
   license "MIT"
 

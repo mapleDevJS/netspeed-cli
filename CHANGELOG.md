@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-15
+
 - Adopt a Contributor License Agreement (`CLA.md`) for **future** contributions,
   collected by the CLA Assistant bot on pull requests. The CLI remains
   **MIT-licensed and free**, and every existing release remains MIT forever; the
