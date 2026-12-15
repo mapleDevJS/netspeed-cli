@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Adopt a Contributor License Agreement (`CLA.md`) for **future** contributions,
+  collected by the CLA Assistant bot on pull requests. The CLI remains
+  **MIT-licensed and free**, and every existing release remains MIT forever; the
+  `LICENSE` file is unchanged. Contributors keep their copyright and grant the
+  maintainer a license that includes sublicensing and relicensing. The aim is to
+  keep the project able to sustain itself through a future hosted or commercial
+  tier without restricting end users. Using netspeed-cli requires signing
+  nothing.
 - Add `docs/METHODOLOGY.md`, a versioned statement of how each metric is
   measured (latency, jitter, packet loss, transfers, sustained throughput,
   bufferbloat), how grades are computed, the known limitations, and where the

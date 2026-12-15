@@ -51,7 +51,7 @@ status 130 after cancelling the active operation.
 - [Terminal UI scorecard](docs/terminal-ui-scorecard.md)
 - [Terminal UI usability study](docs/terminal-ui-usability-study.md)
 - [Security](#security)
-- [License](#license)
+- [License and contributions](#license-and-contributions)
 
 ## Overview
 
@@ -582,6 +582,13 @@ For security-related documentation and audit procedures, see [docs/security-audi
 
 To report a security vulnerability, please follow our [Security Policy](SECURITY.md#reporting-a-vulnerability).
 
-## License
+## License and contributions
 
-MIT License - see [LICENSE](LICENSE) for details.
+netspeed-cli is licensed under the MIT License - see [LICENSE](LICENSE). Every
+existing release remains MIT forever.
+
+Using the CLI requires no signature and no agreement beyond the MIT License. If you
+want to contribute code, documentation or other changes, you must agree to the
+[Contributor License Agreement](CLA.md) first (a bot prompts you on your first pull
+request). You keep your copyright; the CLA only lets the maintainer also offer the
+code under other terms in the future. See [CONTRIBUTING.md](CONTRIBUTING.md).
