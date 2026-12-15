@@ -219,6 +219,10 @@ impl Orchestrator {
 
         // Fail before a long measurement if `--share` cannot work.
         crate::share::preflight(config.share())?;
+        if let Some(url) = config.server_url() {
+            crate::servers::server_from_url(url)?;
+        }
+
         let http_settings = http::Settings::from(&config);
         let client = http::create_client(&http_settings)?;
 

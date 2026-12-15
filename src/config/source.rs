@@ -136,6 +136,8 @@ pub struct NetworkSource {
     pub duration: Option<std::time::Duration>,
     /// Remove the byte cap entirely
     pub unlimited_bytes: Option<bool>,
+    /// Measure this server instead of discovering one (benchmarks and tests)
+    pub server_url: Option<String>,
 }
 
 impl Default for NetworkSource {
@@ -149,6 +151,7 @@ impl Default for NetworkSource {
             protocol: None,
             duration: None,
             unlimited_bytes: None,
+            server_url: None,
         }
     }
 }
@@ -288,6 +291,7 @@ impl ConfigSource {
                 protocol: Some(args.protocol),
                 duration: args.duration,
                 unlimited_bytes: args.unlimited_bytes,
+                server_url: args.server_url.clone(),
             },
             servers: ServerSource {
                 server_ids: args.server.clone(),

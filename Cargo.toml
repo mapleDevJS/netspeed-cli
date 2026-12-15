@@ -20,6 +20,8 @@ exclude = [
     "/.secrets.baseline",
     "/AGENTS.md",
     "/Cargo.toml.orig",
+    "/benchmarks/results/",
+    "/benchmarks/published/",
     "/graphify-out/",
     "/opencode.json",
     "/tarpaulin-report.*",

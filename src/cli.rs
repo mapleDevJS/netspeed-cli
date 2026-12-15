@@ -367,6 +367,15 @@ resulting path or URL are printed to stderr."
     )]
     pub share_sign_key: Option<std::path::PathBuf>,
 
+    /// Measure one explicit server instead of discovering speedtest.net servers
+    ///
+    /// For benchmarks and tests against a controlled host (see benchmarks/README.md).
+    /// Skips speedtest.net discovery and client IP lookup, so no result is tied to a
+    /// real speedtest.net server. With `--protocol raw` the raw TCP port is the
+    /// URL's port, or 8080 when the URL has none.
+    #[arg(long, value_name = "URL", value_hint = clap::ValueHint::Url, hide = true, conflicts_with = "list")]
+    pub server_url: Option<String>,
+
     /// Remove the byte cap entirely (no 256 MiB limit)
     ///
     /// Intended for controlled environments where data usage is not a concern.
@@ -592,6 +601,26 @@ mod tests {
         // The endpoint and key may come from the config file, so they stand alone.
         assert!(
             Args::try_parse_from(["netspeed-cli", "--share-endpoint", "https://x.example"]).is_ok()
+        );
+    }
+
+    #[test]
+    fn server_url_is_hidden_and_cannot_be_combined_with_list() {
+        use clap::CommandFactory as _;
+        let args = Args::parse_from(["netspeed-cli", "--server-url", "http://127.0.0.1:8080"]);
+        assert_eq!(args.server_url.as_deref(), Some("http://127.0.0.1:8080"));
+        assert!(
+            Args::try_parse_from(["netspeed-cli", "--server-url", "http://x", "--list"]).is_err()
+        );
+
+        let command = Args::command();
+        let arg = command
+            .get_arguments()
+            .find(|a| a.get_id() == "server_url")
+            .expect("server_url argument");
+        assert!(
+            arg.is_hide_set(),
+            "--server-url is for benchmarks and tests only"
         );
     }
 

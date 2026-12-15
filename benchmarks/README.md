@@ -1,0 +1,194 @@
+# Benchmark suite: netspeed-cli vs iperf3
+
+This suite checks netspeed-cli's throughput numbers against `iperf3` on a link you
+control. `iperf3` is the baseline because it is open source, widely trusted, and
+measures raw TCP goodput without HTTP overhead. It exists so claims about
+netspeed-cli can be reproduced and challenged, not to produce a flattering number.
+
+The measurement definitions being validated are in
+[`docs/METHODOLOGY.md`](../docs/METHODOLOGY.md). Results, including the cases where
+netspeed-cli loses, are in [`RESULTS.md`](RESULTS.md).
+
+> These are not the `cargo bench` micro-benchmarks. Those are in
+> [`BENCHMARK.md`](../BENCHMARK.md) and measure CPU cost of internal functions.
+
+## What is compared
+
+Per run, never concurrently, against the **same host**:
+
+| Step | Command |
+|---|---|
+| iperf3 download | `iperf3 -c HOST -t 30 -R -J` (server sends, client receives) |
+| iperf3 upload | `iperf3 -c HOST -t 30 -J` (client sends, server receives) |
+| netspeed-cli | `netspeed-cli --server-url http://HOST:PORT --protocol raw --duration 30s --format json --no-history` |
+
+iperf3's **receiver-side** `bits_per_second` is used for both directions, since that
+is what netspeed-cli counts (bytes that arrived). netspeed-cli's headline *sustained*
+value, its median and its plain average are all reported, because sustained is a
+trimmed percentile and can read above the average (see the methodology).
+
+Each configuration runs **at least 3 times**; the summary reports median, min, max and
+spread (`(max - min) / median`).
+
+### How netspeed-cli reaches the same host
+
+netspeed-cli normally discovers speedtest.net servers, so it cannot be pointed at an
+iperf3 host. For benchmarks it has a hidden `--server-url` option that skips
+discovery and measures one explicit server (it also skips the client-IP lookup, so no
+third-party requests are made). This repository ships a small speedtest-compatible
+server for that purpose, `examples/bench_server.rs`. It serves HTTP and the raw TCP
+socket protocol on one port, with the standard library only.
+
+`bench_server` is a **benchmark fixture**: no TLS, no authentication, one thread per
+connection. It is not a production server and a result obtained against it says
+nothing about speedtest.net servers. What it validates is netspeed-cli's *client-side*
+measurement and transport against a known-good reference on a known link.
+
+## Requirements
+
+| Needs | For |
+|---|---|
+| `iperf3` (3.x) | the baseline |
+| `cargo` / Rust (see `rust-toolchain.toml`) | building netspeed-cli and `bench_server` |
+| `python3` (3.9+) | `compare.py` and environment capture; standard library only |
+| Linux or macOS, `bash` | `run.sh` (written for bash 3.2+) |
+
+Linux is the supported platform for published numbers. On macOS the script runs, but
+loopback behavior and NIC detection differ.
+
+## Run it
+
+```sh
+# Loopback: starts iperf3 and bench_server for you. About 7 minutes.
+LINK_DESC="loopback, same host" benchmarks/run.sh
+
+# Shorter smoke test (not a result):
+RUNS=1 DURATION=5 LINK_DESC="smoke test" benchmarks/run.sh
+```
+
+For a real link, run the servers on the **other** end and point the client at it:
+
+```sh
+# on the server machine
+iperf3 -s -p 5201 &
+cargo run --release --example bench_server -- 0.0.0.0:8080
+# bench_server has no authentication: use a private network or firewall it.
+
+# on the client machine
+HOST=192.0.2.10 \
+LINK_DESC="1GbE LAN, Cat6, one switch" \
+LINK_SPEED_MBPS=1000 \
+benchmarks/run.sh
+```
+
+`START_SERVERS` defaults to `1` for a local `HOST` and `0` otherwise. Other knobs
+(`RUNS`, `DURATION`, `IPERF_PORT`, `NS_PORT`, `IPERF_OMIT`, `NIC`, `MTU`, `SHAPING`,
+`BUILD`, `RESULTS_ROOT`) are documented at the top of `run.sh`.
+
+**Expected runtime:** about `RUNS x (4 x DURATION + 20)` seconds: with the defaults
+(3 runs, 30 s) roughly 7 to 8 minutes. Build time is extra.
+
+### Output
+
+Everything lands in `benchmarks/results/<UTC timestamp>/`:
+
+| File | Content |
+|---|---|
+| `iperf3-download-N.json`, `iperf3-upload-N.json` | raw iperf3 output per run |
+| `netspeed-N.json` | raw netspeed-cli JSON per run (download and upload) |
+| `*.err`, `*-server.log` | stderr and server logs |
+| `meta.json` | host, kernel, CPU, NIC, MTU, link speed, shaping, versions, git commit, exact commands |
+| `summary.json` | machine-readable comparison (`netspeed-benchmark-summary/1`) |
+| `summary.md` | the comparison table and findings |
+
+`benchmarks/results/` is git-ignored. To publish a run, copy its directory to
+`benchmarks/published/<UTC timestamp>/` and add it to [`RESULTS.md`](RESULTS.md)
+(see [Publishing a result](#publishing-a-result)). The summary can be regenerated from
+the raw files at any time: `python3 benchmarks/compare.py <run directory>`.
+
+## Controlled link requirements
+
+A comparison is only as good as the link description. Record all of:
+
+- **Link:** loopback, LAN (speed, cable, number of switches), or WAN (provider, plan).
+- **Link speed**, **NIC** (driver and model) and **MTU** on both ends where possible.
+  `run.sh` detects these on Linux and macOS and records "unknown" otherwise, in which
+  case fill them in by hand.
+- **Shaping:** any `tc qdisc`, rate limit, or ISP traffic management. `run.sh` records
+  the `tc qdisc` on Linux; add `SHAPING="tc tbf rate 500mbit"` for anything else.
+- **Other traffic** on the link during the run.
+- **Client and server CPU model.** At several Gbit/s the client can be the bottleneck.
+
+Recommended environments, in order of value:
+
+1. **Loopback.** Isolates client CPU and software overhead, not the network.
+   Numbers are far above any real link; useful for "does the client keep up", not for
+   "is the number right for a 1 Gbit/s line".
+2. **LAN gigabit (or faster).** A real link with known capacity. The best test of
+   whether netspeed-cli reports what the link carries.
+3. **A WAN link with a server you control** (a VPS running `iperf3 -s` and
+   `bench_server`). Shows behavior under latency and loss. Results vary with the path,
+   so repeat at different times.
+
+## Where netspeed-cli is expected to underperform iperf3
+
+Stated up front, and the suite will surface it if it holds:
+
+- **Default HTTP transport.** The default `--protocol http` adds HTTP/TLS framing and
+  per-request overhead. This suite measures `--protocol raw`, which is the closest
+  netspeed-cli gets to iperf3. Expect HTTP to read lower, especially above 1 Gbit/s.
+  Re-run with `NS_PROTOCOL=http benchmarks/run.sh` to quantify it.
+- **The 256 MiB default cap.** Without `--duration` or `--unlimited-bytes`, a fast link
+  finishes on `max_bytes` after only a few samples and reports low confidence. The
+  suite uses `--duration`, so it does not show this; the default policy does.
+- **Client-side limits.** netspeed-cli is one process with a Tokio runtime; iperf3 is
+  tuned C. At multi-gigabit speeds expect netspeed-cli to be CPU-bound earlier.
+- **Server effects.** `bench_server` uses one thread per connection and the standard
+  library. It can bottleneck before the link does at very high speeds, which would
+  lower netspeed-cli's number and not iperf3's. Compare against a faster server before
+  blaming the client.
+- **Sustained reads high.** Trimming the bottom 30% and taking P90 means sustained can
+  exceed the plain average (and iperf3's average) on a link with dips. `summary.md`
+  flags a result above iperf3 as suspicious instead of calling it a win.
+
+## Publishing a result
+
+1. Run with `RUNS>=3`, a real `LINK_DESC`, and `DURATION` of at least 30.
+2. Check `summary.md` and `meta.json`: no failed runs, link details filled in,
+   `git_tree_dirty` is `false`.
+3. Copy the directory to `benchmarks/published/<UTC timestamp>/`. **Keep every raw file**:
+   publish the data, not only the summary.
+4. Add a section to [`RESULTS.md`](RESULTS.md) with the table, the link description,
+   an interpretation, and **every finding that is unfavorable to netspeed-cli**.
+5. Do not edit numbers by hand. If something is wrong, rerun.
+
+## Optional: Ookla Speedtest CLI
+
+`benchmarks/ookla.sh` can run the official Ookla `speedtest` binary next to
+netspeed-cli.
+
+> **Non-commercial research use only.** The Ookla Speedtest CLI is licensed by Ookla
+> under its own EULA and terms, which restrict commercial use and redistribution.
+> This repository does not include, bundle or redistribute it. Do not publish Ookla
+> output as part of any commercial artifact, package, release, or marketing. The
+> script is disabled unless you set `OOKLA_RESEARCH=1`, writes to
+> `benchmarks/results/ookla/` (git-ignored and excluded from the published crate), and
+> drops a `NOTICE.txt` into every run.
+
+It is **not** part of `run.sh` and its output is not comparable with the loopback or
+LAN iperf3 run: Ookla measures the Internet path to a server it chooses. Use it only to
+compare netspeed-cli and Ookla against a real server on the same WAN link at the same
+time, and treat any gap as a question, not a conclusion. Nothing in this repository
+claims that netspeed-cli matches Ookla; that would require a published, reproducible
+benchmark here, and there is none.
+
+## Tests
+
+`compare.py` has unit tests that use synthetic numbers to check the arithmetic and the
+findings (they are never published as results):
+
+```sh
+python3 -m unittest scripts.test_bench_compare
+```
+
+`run.sh` and `ookla.sh` are checked with `shellcheck` in CI.

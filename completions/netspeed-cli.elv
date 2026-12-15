@@ -49,6 +49,7 @@ set edit:completion:arg-completer[netspeed-cli] = {|@words|
             cand --share-endpoint 'Base URL of a result service for --share (also `share_endpoint` in config)'
             cand --share-out 'Where --share=local writes the report (file or directory)'
             cand --share-sign-key 'Ed25519 private key (PKCS#8 PEM) used to sign the shared result'
+            cand --server-url 'Measure one explicit server instead of discovering speedtest.net servers'
             cand --unlimited-bytes 'Remove the byte cap entirely (no 256 MiB limit)'
             cand --list 'Display a list of speedtest.net servers sorted by distance'
             cand --history 'Display test history'

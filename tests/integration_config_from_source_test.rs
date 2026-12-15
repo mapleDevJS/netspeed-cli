@@ -87,6 +87,7 @@ fn test_config_from_source_only_network() {
             protocol: None,
             duration: None,
             unlimited_bytes: None,
+            server_url: None,
         },
         ..Default::default()
     };
@@ -178,6 +179,7 @@ fn test_config_from_source_fully_custom() {
             protocol: None,
             duration: None,
             unlimited_bytes: None,
+            server_url: None,
         },
         servers: ServerSource {
             server_ids: vec!["42".to_string()],

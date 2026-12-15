@@ -112,6 +112,8 @@ pub struct NetworkConfig {
     pub duration: Option<std::time::Duration>,
     /// Remove the byte cap entirely
     pub unlimited_bytes: bool,
+    /// Measure this server instead of discovering one (benchmarks and tests)
+    pub server_url: Option<String>,
 }
 
 impl Default for NetworkConfig {
@@ -125,6 +127,7 @@ impl Default for NetworkConfig {
             protocol: crate::cli::TransportType::Http,
             duration: None,
             unlimited_bytes: false,
+            server_url: None,
         }
     }
 }
@@ -156,6 +159,7 @@ impl NetworkConfig {
                 .unlimited_bytes
                 .or(file_config.unlimited_bytes)
                 .unwrap_or(false),
+            server_url: source.server_url.clone(),
         }
     }
 }
@@ -750,6 +754,12 @@ impl Config {
     #[must_use]
     pub fn pin_certs(&self) -> bool {
         self.network.pin_certs
+    }
+
+    /// Explicit server URL that replaces server discovery (benchmarks and tests).
+    #[must_use]
+    pub fn server_url(&self) -> Option<&str> {
+        self.network.server_url.as_deref()
     }
 
     /// Result sharing settings (`--share`).

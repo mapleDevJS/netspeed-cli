@@ -387,6 +387,19 @@ pub(crate) fn run_server_discovery<'a>(
                 eprintln!("{}", crate::terminal::sanitize_display_text(message, 240));
             }
         };
+        // An explicit server replaces discovery entirely: no speedtest.net requests.
+        if let Some(url) = orch.config().server_url() {
+            return match crate::servers::server_from_url(url) {
+                Ok(server) => {
+                    if let Some(live) = &ctx.live {
+                        live.handle().context(server.name.clone());
+                    }
+                    ctx.set_server(server);
+                    PhaseOutcome::PhaseCompleted
+                }
+                Err(e) => PhaseOutcome::PhaseError(e),
+            };
+        }
         let result = ctx
             .services()
             .server_service()
@@ -469,6 +482,10 @@ pub(crate) fn run_ip_discovery<'a>(
     ctx: &'a mut PhaseContext,
 ) -> BoxFuture<'a, PhaseOutcome> {
     Box::pin(async move {
+        // `--server-url` runs against a controlled host and makes no third-party requests.
+        if orch.config().server_url().is_some() {
+            return PhaseOutcome::PhaseCompleted;
+        }
         let is_verbose = orch.is_verbose();
         let result = ctx.services().ip_service().discover_ip().await;
         match result {

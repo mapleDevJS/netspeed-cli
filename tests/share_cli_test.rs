@@ -1,9 +1,11 @@
 //! Binary-level tests for `--methodology` and `--share`.
 //!
-//! None of these tests need the network.
+//! The first group needs no network. The last test starts the `bench_server`
+//! example on loopback and is ignored by default like the other socket tests
+//! (`just test-socket`).
 
-use std::path::Path;
-use std::process::{Command, Output};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Output, Stdio};
 
 const CONFIG_ERROR: i32 = 65;
 const USAGE_ERROR: i32 = 64;
@@ -123,5 +125,101 @@ fn help_documents_every_share_flag_and_hides_the_benchmark_override() {
     assert!(
         !help.contains("--server-url"),
         "--server-url must stay hidden"
+    );
+}
+
+fn bench_server_binary() -> Option<PathBuf> {
+    // <target>/<profile>/deps/<this test> -> <target>/<profile>/examples/bench_server
+    let exe = std::env::current_exe().ok()?;
+    let profile_dir = exe.parent()?.parent()?;
+    let candidate = profile_dir
+        .join("examples")
+        .join(format!("bench_server{}", std::env::consts::EXE_SUFFIX));
+    candidate.exists().then_some(candidate)
+}
+
+struct Server(Child);
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+fn start_bench_server() -> Option<(Server, String)> {
+    let binary = bench_server_binary()?;
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .ok()?
+        .local_addr()
+        .ok()?
+        .port();
+    let addr = format!("127.0.0.1:{port}");
+    let child = Command::new(binary)
+        .arg(&addr)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let server = Server(child);
+    for _ in 0..100 {
+        if std::net::TcpStream::connect(&addr).is_ok() {
+            return Some((server, format!("http://{addr}")));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    None
+}
+
+#[test]
+#[ignore = "requires local socket binding"]
+fn share_local_end_to_end_against_the_bench_server() {
+    let Some((_server, url)) = start_bench_server() else {
+        panic!("bench_server example is not built; run `cargo build --examples`");
+    };
+    let home = tempfile::tempdir().unwrap();
+    let out = tempfile::tempdir().unwrap();
+    let common = [
+        "--server-url",
+        url.as_str(),
+        "--duration",
+        "1s",
+        "--no-history",
+        "--no-live-ui",
+        "--format",
+        "json",
+    ];
+
+    // Without --share: no report is written and the JSON carries the version.
+    let plain = netspeed(home.path(), &common);
+    assert_eq!(plain.status.code(), Some(0), "{}", stderr(&plain));
+    let json: serde_json::Value = serde_json::from_slice(&plain.stdout).unwrap();
+    assert_eq!(
+        json["methodology_version"],
+        netspeed_cli::methodology::METHODOLOGY_VERSION
+    );
+    assert!(!stderr(&plain).contains("Local report"));
+
+    // With --share=local: a report with a verifiable hash, stdout still pure JSON.
+    let mut args = common.to_vec();
+    args.extend(["--share=local", "--share-out", out.path().to_str().unwrap()]);
+    let shared = netspeed(home.path(), &args);
+    assert_eq!(shared.status.code(), Some(0), "{}", stderr(&shared));
+    assert!(serde_json::from_slice::<serde_json::Value>(&shared.stdout).is_ok());
+    assert!(stderr(&shared).contains("Local report written to"));
+
+    let report = std::fs::read_dir(out.path())
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .find(|p| p.extension().is_some_and(|e| e == "html"))
+        .expect("an html report");
+    let html = std::fs::read_to_string(report).unwrap();
+    let marker = "id=\"netspeed-result\">";
+    let start = html.find(marker).unwrap() + marker.len();
+    let end = html[start..].find("</script>").unwrap() + start;
+    let hash = netspeed_cli::share::canonical::sha256_hex(html[start..end].as_bytes());
+    assert!(
+        html.contains(&hash),
+        "embedded payload must hash to the shown hash"
     );
 }
