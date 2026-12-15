@@ -16,24 +16,65 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-/// Root element for the Speedtest.net servers XML response
-/// XML structure: <settings><servers><server .../></servers></settings>
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename = "settings")]
-struct ServerConfig {
-    #[serde(rename = "servers")]
-    servers_wrapper: ServersWrapper,
+/// One entry of the speedtest.net server list API (`api/js/servers`).
+///
+/// Coordinates are strings in the API response; they are parsed leniently so a
+/// malformed entry gets infinite distance instead of failing the whole list.
+#[derive(Debug, Deserialize)]
+struct ApiServer {
+    id: String,
+    url: String,
+    name: String,
+    sponsor: String,
+    country: String,
+    #[serde(default, deserialize_with = "lenient_coordinate")]
+    lat: f64,
+    #[serde(default, deserialize_with = "lenient_coordinate")]
+    lon: f64,
 }
 
-/// Wrapper for the list of servers (maps to <servers> element)
-#[derive(Debug, Clone, Deserialize)]
-struct ServersWrapper {
-    #[serde(rename = "server", default)]
-    servers: Vec<Server>,
+fn lenient_coordinate<'de, D>(deserializer: D) -> Result<f64, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Raw {
+        Number(f64),
+        Text(String),
+    }
+    Ok(match Raw::deserialize(deserializer)? {
+        Raw::Number(value) => value,
+        Raw::Text(text) => text.trim().parse().unwrap_or(f64::NAN),
+    })
 }
 
-const SPEEDTEST_SERVERS_URL: &str = "https://www.speedtest.net/speedtest-servers-static.php";
-const SPEEDTEST_CONFIG_URL: &str = "https://www.speedtest.net/api/ios-config.php";
+impl From<ApiServer> for Server {
+    fn from(api: ApiServer) -> Self {
+        Self {
+            id: api.id,
+            url: api.url,
+            name: api.name,
+            sponsor: api.sponsor,
+            country: api.country,
+            lat: api.lat,
+            lon: api.lon,
+            distance: f64::INFINITY,
+        }
+    }
+}
+
+fn parse_servers(json: &str) -> Result<Vec<Server>, Error> {
+    let servers: Vec<ApiServer> = serde_json::from_str(json)?;
+    Ok(servers.into_iter().map(Server::from).collect())
+}
+
+// The legacy `speedtest-servers-static.php` feed is now a 10-server Brazil-only
+// stub. This API returns the servers nearest the requester's IP (85 at most).
+const SPEEDTEST_SERVERS_URL: &str = "https://www.speedtest.net/api/js/servers?engine=js&limit=85";
+// The iOS config endpoint stopped returning coordinates; the classic config
+// still includes the client's lat/lon/isp/country.
+const SPEEDTEST_CONFIG_URL: &str = "https://www.speedtest.net/speedtest-config.php";
 
 /// Calculate distance between two geographic points using Haversine formula.
 ///
@@ -89,12 +130,12 @@ struct ClientInfo {
 /// Fetch client location from speedtest.net config API.
 ///
 /// Returns a [`crate::types::ClientLocation`] with coordinates and optional
-/// city/country information from the speedtest.net iOS config endpoint.
+/// city/country information from the speedtest.net config endpoint.
 ///
 /// # Errors
 ///
 /// Returns [`Error::Context`] if the response cannot be parsed or coordinates
-/// are missing.
+/// are missing or out of range.
 pub async fn fetch_client_location(client: &Client) -> Result<crate::types::ClientLocation, Error> {
     fetch_client_location_from_url(client, SPEEDTEST_CONFIG_URL).await
 }
@@ -118,7 +159,11 @@ async fn fetch_client_location_from_url(
         .text()
         .await?;
 
-    let config: ClientConfig = from_str(&response)?;
+    parse_client_location(&response)
+}
+
+fn parse_client_location(xml: &str) -> Result<crate::types::ClientLocation, Error> {
+    let config: ClientConfig = from_str(xml)?;
 
     match (config.client.lat, config.client.lon) {
         (Some(lat), Some(lon)) if valid_coordinates(lat, lon) => Ok(crate::types::ClientLocation {
@@ -128,10 +173,10 @@ async fn fetch_client_location_from_url(
             country: config.client.country,
             isp: config.client.isp,
         }),
-        _ => Err(Error::Context {
-            msg: "Could not parse client location from config".to_string(),
-            source: None,
-        }),
+        (Some(_), Some(_)) => Err(Error::context(
+            "Client coordinates in config response are out of range",
+        )),
+        _ => Err(Error::context("Config response has no client coordinates")),
     }
 }
 
@@ -179,7 +224,7 @@ pub fn server_from_url(url: &str) -> Result<Server, Error> {
 /// # Errors
 ///
 /// Returns [`Error::NetworkError`] if fetching the server list fails.
-/// Returns [`Error::DeserializeXml`] if the XML response cannot be parsed.
+/// Returns [`Error::ParseJson`] if the server list response cannot be parsed.
 pub async fn fetch(
     client: &Client,
 ) -> Result<(Vec<Server>, Option<crate::types::ClientLocation>), Error> {
@@ -228,9 +273,7 @@ async fn fetch_from_urls_with_warnings(
         .text()
         .await?;
 
-    let server_config: ServerConfig = from_str(&response)?;
-
-    let mut servers = server_config.servers_wrapper.servers;
+    let mut servers = parse_servers(&response)?;
     for server in &mut servers {
         server.distance = client_location
             .as_ref()
@@ -484,6 +527,31 @@ pub async fn measure_latency_under_load(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn parse_client_location_reads_classic_config() {
+        let xml = r#"<settings><client ip="1.2.3.4" lat="43.4855" lon="-79.9831" isp="Rogers Cable" country="CA" /></settings>"#;
+        let loc = parse_client_location(xml).unwrap();
+        assert_eq!(loc.lat, 43.4855);
+        assert_eq!(loc.lon, -79.9831);
+        assert_eq!(loc.isp.as_deref(), Some("Rogers Cable"));
+        assert_eq!(loc.country.as_deref(), Some("CA"));
+        assert!(loc.city.is_none());
+    }
+
+    #[test]
+    fn parse_client_location_rejects_config_without_coordinates() {
+        let xml = r#"<settings><client ip="1.2.3.4" carriername="Rogers"></client></settings>"#;
+        let err = parse_client_location(xml).unwrap_err();
+        assert!(err.to_string().contains("no client coordinates"), "{err}");
+    }
+
+    #[test]
+    fn parse_client_location_rejects_out_of_range_coordinates() {
+        let xml = r#"<settings><client lat="100" lon="0"/></settings>"#;
+        let err = parse_client_location(xml).unwrap_err();
+        assert!(err.to_string().contains("out of range"), "{err}");
+    }
+
     use super::*;
 
     #[test]
@@ -647,7 +715,7 @@ mod tests {
             .mount(&mock)
             .await;
         let xml = format!(
-            r#"<settings><servers><server id="1" url="{0}/bad/upload.php" name="bad" sponsor="test" country="US" lat="0" lon="0"/><server id="2" url="{0}/good/upload.php" name="good" sponsor="test" country="US" lat="50" lon="50"/></servers></settings>"#,
+            r#"[{{"id":"1","url":"{0}/bad/upload.php","name":"bad","sponsor":"test","country":"US","lat":"0","lon":"0"}},{{"id":"2","url":"{0}/good/upload.php","name":"good","sponsor":"test","country":"US","lat":"50","lon":"50"}}]"#,
             mock.uri()
         );
         Mock::given(path("/servers"))
@@ -744,7 +812,7 @@ mod tests {
             )
             .mount(&mock)
             .await;
-        Mock::given(path("/valid-servers")).respond_with(ResponseTemplate::new(200).set_body_string(format!(r#"<settings><servers><server id="1" url="{}/upload.php" name="test" sponsor="test" country="US" lat="0" lon="1"/></servers></settings>"#, mock.uri()))).mount(&mock).await;
+        Mock::given(path("/valid-servers")).respond_with(ResponseTemplate::new(200).set_body_string(format!(r#"[{{"id":"1","url":"{}/upload.php","name":"test","sponsor":"test","country":"US","lat":"0","lon":"1"}}]"#, mock.uri()))).mount(&mock).await;
         let (servers, location) = fetch_from_urls(
             &Client::new(),
             &format!("{}/valid-config", mock.uri()),
@@ -960,18 +1028,44 @@ mod tests {
     }
 
     #[test]
-    fn test_server_config_deserialization() {
-        let xml = r#"<?xml version="1.0"?>
-<settings>
-    <servers>
-        <server url="http://server1.com/speedtest/upload.php" name="Server 1" sponsor="ISP 1" country="US" id="1" lat="40.0" lon="-74.0" />
-        <server url="http://server2.com/speedtest/upload.php" name="Server 2" sponsor="ISP 2" country="CA" id="2" lat="43.0" lon="-79.0" />
-    </servers>
-</settings>"#;
-        let config: ServerConfig = from_str(xml).unwrap();
-        assert_eq!(config.servers_wrapper.servers.len(), 2);
-        assert_eq!(config.servers_wrapper.servers[0].id, "1");
-        assert_eq!(config.servers_wrapper.servers[1].country, "CA");
+    fn parse_servers_reads_api_response() {
+        let json = r#"[{"url":"http:\/\/s1.example.com:8080\/speedtest\/upload.php","lat":"43.8828","lon":"-79.4403","distance":2,"name":"Richmond Hill, ON","country":"Canada","cc":"CA","sponsor":"Rogers","id":"46145","preferred":0,"https_functional":1,"host":"s1.example.com:8080"}]"#;
+        let servers = parse_servers(json).unwrap();
+        assert_eq!(servers.len(), 1);
+        assert_eq!(servers[0].id, "46145");
+        assert_eq!(
+            servers[0].url,
+            "http://s1.example.com:8080/speedtest/upload.php"
+        );
+        assert_eq!(servers[0].country, "Canada");
+        assert_eq!(servers[0].lat, 43.8828);
+        assert_eq!(servers[0].lon, -79.4403);
+    }
+
+    #[test]
+    fn parse_servers_accepts_numeric_coordinates() {
+        let json = r#"[{"id":"1","url":"http://s/upload.php","name":"n","sponsor":"s","country":"US","lat":40.5,"lon":-74}]"#;
+        let servers = parse_servers(json).unwrap();
+        assert_eq!((servers[0].lat, servers[0].lon), (40.5, -74.0));
+    }
+
+    #[test]
+    fn parse_servers_keeps_entries_with_bad_coordinates_unranked() {
+        let json = r#"[{"id":"1","url":"http://s/upload.php","name":"n","sponsor":"s","country":"US","lat":"x","lon":"1"}]"#;
+        let servers = parse_servers(json).unwrap();
+        assert_eq!(servers.len(), 1);
+        assert!(!valid_coordinates(servers[0].lat, servers[0].lon));
+    }
+
+    #[test]
+    fn parse_servers_rejects_non_list_and_malformed_json() {
+        assert!(parse_servers("{}").is_err());
+        assert!(parse_servers("<settings/>").is_err());
+    }
+
+    #[test]
+    fn parse_servers_empty_list_is_empty() {
+        assert!(parse_servers("[]").unwrap().is_empty());
     }
 
     #[test]
@@ -1002,16 +1096,5 @@ mod tests {
 
         let best = select_best_server(&servers).unwrap();
         assert_eq!(best.id, "2"); // Northern is closer
-    }
-
-    #[test]
-    fn test_servers_wrapper_empty_deserialization() {
-        let xml = r#"<?xml version="1.0"?>
-<settings>
-    <servers>
-    </servers>
-</settings>"#;
-        let config: ServerConfig = from_str(xml).unwrap();
-        assert!(config.servers_wrapper.servers.is_empty());
     }
 }

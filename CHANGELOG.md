@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Client location lookup now uses `speedtest-config.php`; the iOS config endpoint no
+  longer returns coordinates, which caused a "could not determine client location"
+  warning on every run and disabled distance-based server ranking.
+- Server list now comes from the `api/js/servers` JSON API (nearest 85). The legacy
+  `speedtest-servers-static.php` feed returns only 10 Brazil servers, so the CLI
+  ranked and tested servers thousands of kilometres away.
+
 ## [0.14.0] - 2026-12-15
 
 - Adopt a Contributor License Agreement (`CLA.md`) for **future** contributions,
