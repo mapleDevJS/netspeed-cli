@@ -29,6 +29,11 @@ fn main() {
         std::process::exit(exit_codes::CONFIG_ERROR);
     }
 
+    if args.methodology {
+        println!("{}", netspeed_cli::methodology::describe());
+        return;
+    }
+
     if args.no_emoji {
         // SAFETY: called before any threads are spawned; set_var is UB only under data races.
         unsafe {

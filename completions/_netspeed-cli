@@ -59,6 +59,7 @@ auto\:"Try raw first, fall back to HTTP with warning"))' \
 '--dry-run[Validate configuration and exit without running tests]' \
 '--no-emoji[Disable emoji output (for environments where emojis don'\''t render well)]' \
 '--show-config-path[Show the configuration file path and exit]' \
+'--methodology[Print the measurement methodology version and document location, then exit]' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 '-V[Print version]' \

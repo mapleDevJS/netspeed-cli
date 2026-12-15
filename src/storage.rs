@@ -282,6 +282,7 @@ mod tests {
         TestResult {
             status: "ok".to_string(),
             version: "0.0.0".to_string(),
+            methodology_version: crate::methodology::METHODOLOGY_VERSION.to_string(),
             test_id: Some(id.to_string()),
             server: crate::types::ServerInfo {
                 id: id.to_string(),

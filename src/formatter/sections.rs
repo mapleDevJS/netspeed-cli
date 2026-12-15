@@ -523,13 +523,16 @@ pub fn build_footer(timestamp: &str, nc: bool, theme: Theme) -> String {
             format!("{date}  {time} UTC")
         }
     };
+    let methodology = format!("v{}", crate::methodology::METHODOLOGY_VERSION);
     if nc {
-        format!("\n  Completed at: {human_ts}")
+        format!("\n  Completed at: {human_ts}\n  Methodology: {methodology}")
     } else {
         format!(
-            "\n  {} {}",
+            "\n  {} {}\n  {} {}",
             "Completed at:".dimmed(),
             Colors::muted(&human_ts, theme),
+            "Methodology:".dimmed(),
+            Colors::muted(&methodology, theme),
         )
     }
 }

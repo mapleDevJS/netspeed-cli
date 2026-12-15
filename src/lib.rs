@@ -60,6 +60,7 @@
 //! - [`http`] — HTTP client creation and IP discovery
 //! - [`http_client`] — Typed HTTP client abstraction
 //! - [`logging`] — Structured JSON logging
+//! - [`methodology`] — Measurement methodology version (`methodology_version`)
 //! - [`orchestrator`] — Top-level test orchestration and service wiring
 //! - [`output`] — Output dispatch and rendering
 //! - [`output_strategy`] — Format resolution from config and flags
@@ -106,6 +107,7 @@ pub mod http_client;
 #[doc(hidden)]
 pub mod interrupt;
 pub mod logging;
+pub mod methodology;
 pub mod orchestrator;
 pub mod output;
 pub mod output_strategy;

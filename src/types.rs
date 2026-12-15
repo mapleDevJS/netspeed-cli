@@ -75,6 +75,9 @@ pub struct Server {
 pub struct TestResult {
     pub status: String,
     pub version: String, // CLI version for API compatibility
+    /// Version of `docs/METHODOLOGY.md` the metrics were produced under.
+    #[serde(default = "crate::methodology::default_methodology_version")]
+    pub methodology_version: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub test_id: Option<String>, // Unique identifier for this test run
     pub server: ServerInfo,
@@ -307,6 +310,7 @@ impl TestResultBuilder {
         TestResult {
             status: "ok".to_string(),
             version: env!("CARGO_PKG_VERSION").to_string(),
+            methodology_version: crate::methodology::METHODOLOGY_VERSION.to_string(),
             test_id: Some(uuid_v4()),
             server: self.server,
             ping: self.ping,
@@ -615,6 +619,7 @@ pub struct CsvOutput {
     pub upload: f64,
     pub upload_peak: f64,
     pub ip_address: String,
+    pub methodology_version: String,
 }
 
 #[cfg(test)]
@@ -663,6 +668,7 @@ mod tests {
         let result = TestResult {
             status: "ok".to_string(),
             version: env!("CARGO_PKG_VERSION").to_string(),
+            methodology_version: crate::methodology::METHODOLOGY_VERSION.to_string(),
             test_id: None,
             server: ServerInfo {
                 id: "1234".to_string(),
@@ -745,6 +751,7 @@ mod tests {
             upload: 50_000_000.0,
             upload_peak: 60_000_000.0,
             ip_address: "192.168.1.1".to_string(),
+            methodology_version: "1.0.0".to_string(),
         };
 
         let json = serde_json::to_string(&csv).unwrap();

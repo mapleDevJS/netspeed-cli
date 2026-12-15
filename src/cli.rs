@@ -56,6 +56,7 @@ Measurement methodology:
   after trimming the lowest 30% and highest 10%; fewer than 5 samples fall back
   to the median. A low-confidence warning marks measurements limited by the
   default byte cap. JSON/JSONL also include transport and termination reason.
+  Every result carries `methodology_version`; run --methodology for the document.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 )]
 #[derive(Default)]
@@ -234,6 +235,13 @@ pub struct Args {
     /// Show the configuration file path and exit
     #[arg(long)]
     pub show_config_path: bool,
+
+    /// Print the measurement methodology version and document location, then exit
+    #[arg(
+        long,
+        long_help = "Print the measurement methodology version and where to read it, then exit.\nEvery JSON, JSONL and CSV result carries the same version as `methodology_version`.\nDoes not run a bandwidth test."
+    )]
+    pub methodology: bool,
 
     /// Fail on invalid configuration (warnings remain nonfatal)
     #[arg(long, action = ArgAction::Set, default_missing_value = "true", num_args = 0..=1, long_help = "Enable strict configuration validation. Validation errors cause failure; warnings are reported and remain nonfatal. Use --strict-config=false to disable strict validation.")]
@@ -450,6 +458,12 @@ mod tests {
 
         let args = Args::parse_from(["netspeed-cli", "--no-upload=false"]);
         assert_eq!(args.no_upload, Some(false));
+    }
+
+    #[test]
+    fn methodology_flag_parses() {
+        assert!(Args::parse_from(["netspeed-cli", "--methodology"]).methodology);
+        assert!(!Args::parse_from(["netspeed-cli"]).methodology);
     }
 
     #[test]

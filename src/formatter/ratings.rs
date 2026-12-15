@@ -302,6 +302,7 @@ mod tests {
         TestResult {
             status: "ok".to_string(),
             version: env!("CARGO_PKG_VERSION").to_string(),
+            methodology_version: crate::methodology::METHODOLOGY_VERSION.to_string(),
             test_id: None,
             server: ServerInfo {
                 id: "1".to_string(),

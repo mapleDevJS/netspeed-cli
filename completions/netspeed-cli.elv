@@ -53,6 +53,7 @@ set edit:completion:arg-completer[netspeed-cli] = {|@words|
             cand --dry-run 'Validate configuration and exit without running tests'
             cand --no-emoji 'Disable emoji output (for environments where emojis don''t render well)'
             cand --show-config-path 'Show the configuration file path and exit'
+            cand --methodology 'Print the measurement methodology version and document location, then exit'
             cand -h 'Print help (see more with ''--help'')'
             cand --help 'Print help (see more with ''--help'')'
             cand -V 'Print version'
