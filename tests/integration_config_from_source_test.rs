@@ -87,6 +87,7 @@ fn test_config_from_source_only_network() {
             protocol: None,
             duration: None,
             unlimited_bytes: None,
+            server_url: None,
         },
         ..Default::default()
     };
@@ -178,11 +179,13 @@ fn test_config_from_source_fully_custom() {
             protocol: None,
             duration: None,
             unlimited_bytes: None,
+            server_url: None,
         },
         servers: ServerSource {
             server_ids: vec!["42".to_string()],
             exclude_ids: Vec::new(),
         },
+        share: Default::default(),
         strict_config: Some(true),
     };
     let config = netspeed_cli::config::Config::from_source(&source);
@@ -296,6 +299,7 @@ fn test_config_source_composes_sub_sources() {
             server_ids: vec!["99".to_string()],
             ..Default::default()
         },
+        share: Default::default(),
         strict_config: None,
     };
 

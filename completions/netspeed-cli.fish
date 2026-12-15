@@ -50,6 +50,13 @@ complete -c netspeed-cli -l protocol -d 'Transport protocol for data transfer' -
 raw\t'Raw TCP socket protocol on port 8080 (for gigabit+ testing)'
 auto\t'Try raw first, fall back to HTTP with warning'"
 complete -c netspeed-cli -l duration -d 'Run each measurement phase for a fixed duration (e.g., 10s, 30s, 60s)' -r
+complete -c netspeed-cli -l share -d 'Share the result: permalink or self-contained report (auto, local, url)' -r -f -a "auto\t'Upload when an endpoint is configured; otherwise write a local report'
+local\t'Always write a self-contained HTML report with a content hash'
+url\t'Upload to the share endpoint and fail if that is not possible'"
+complete -c netspeed-cli -l share-endpoint -d 'Base URL of a result service for --share (also `share_endpoint` in config)' -r -f
+complete -c netspeed-cli -l share-out -d 'Where --share=local writes the report (file or directory)' -r -F
+complete -c netspeed-cli -l share-sign-key -d 'Ed25519 private key (PKCS#8 PEM) used to sign the shared result' -r -F
+complete -c netspeed-cli -l server-url -d 'Measure one explicit server instead of discovering speedtest.net servers' -r -f
 complete -c netspeed-cli -l unlimited-bytes -d 'Remove the byte cap entirely (no 256 MiB limit)' -r -f -a "true\t''
 false\t''"
 complete -c netspeed-cli -l list -d 'Display a list of speedtest.net servers sorted by distance'
@@ -59,5 +66,7 @@ complete -c netspeed-cli -l no-live-ui -d 'Disable live progress rendering in in
 complete -c netspeed-cli -l dry-run -d 'Validate configuration and exit without running tests'
 complete -c netspeed-cli -l no-emoji -d 'Disable emoji output (for environments where emojis don\'t render well)'
 complete -c netspeed-cli -l show-config-path -d 'Show the configuration file path and exit'
+complete -c netspeed-cli -l methodology -d 'Print the measurement methodology version and document location, then exit'
+complete -c netspeed-cli -l share-anonymize -d 'Redact IP, ISP, location, server host and server distance from the shared result'
 complete -c netspeed-cli -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c netspeed-cli -s V -l version -d 'Print version'

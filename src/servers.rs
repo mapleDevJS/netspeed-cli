@@ -82,6 +82,8 @@ struct ClientInfo {
     city: Option<String>,
     #[serde(rename = "@country", default)]
     country: Option<String>,
+    #[serde(rename = "@isp", default)]
+    isp: Option<String>,
 }
 
 /// Fetch client location from speedtest.net config API.
@@ -124,12 +126,49 @@ async fn fetch_client_location_from_url(
             lon,
             city: config.client.city,
             country: config.client.country,
+            isp: config.client.isp,
         }),
         _ => Err(Error::Context {
             msg: "Could not parse client location from config".to_string(),
             source: None,
         }),
     }
+}
+
+/// Build the single server used with `--server-url`.
+///
+/// The URL is the server base (for example `http://127.0.0.1:8080`); the
+/// speedtest asset paths (`latency.txt`, `random*.jpg`, `upload.php`) are derived
+/// from it exactly as for feed servers.
+///
+/// # Errors
+///
+/// Returns [`Error::Context`] unless `url` is an `http` or `https` URL with a host.
+pub fn server_from_url(url: &str) -> Result<Server, Error> {
+    let parsed = url::Url::parse(url.trim())
+        .map_err(|e| Error::context(format!("Invalid --server-url '{url}': {e}")))?;
+    if parsed.host_str().is_none() || !matches!(parsed.scheme(), "http" | "https") {
+        return Err(Error::context(format!(
+            "Invalid --server-url '{url}': expected an http or https URL with a host"
+        )));
+    }
+    if !parsed.username().is_empty() || parsed.password().is_some() {
+        return Err(Error::context(
+            "Invalid --server-url: credentials in the URL are not supported",
+        ));
+    }
+    Ok(Server {
+        id: "explicit".to_string(),
+        url: parsed.as_str().trim_end_matches('/').to_string(),
+        // Deliberately not the host: names are shown in shared reports, and
+        // `--share-anonymize` must be able to redact the host completely.
+        name: "--server-url".to_string(),
+        sponsor: "Explicit server (--server-url)".to_string(),
+        country: String::new(),
+        lat: 0.0,
+        lon: 0.0,
+        distance: 0.0,
+    })
 }
 
 /// Fetch the list of available speedtest servers, sorted by distance.
@@ -446,6 +485,40 @@ pub async fn measure_latency_under_load(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn server_from_url_derives_speedtest_endpoints_from_the_base_url() {
+        let server = server_from_url(" http://127.0.0.1:8080/ ").unwrap();
+        assert_eq!(server.url, "http://127.0.0.1:8080");
+        let endpoints = ServerEndpoints::from_server_url(&server.url);
+        assert_eq!(endpoints.latency(), "http://127.0.0.1:8080/latency.txt");
+        assert_eq!(endpoints.upload(), "http://127.0.0.1:8080/upload.php");
+        assert_eq!(
+            crate::transport::raw_endpoint_from_url(&server.url).unwrap(),
+            ("127.0.0.1".to_string(), 8080)
+        );
+    }
+
+    #[test]
+    fn server_from_url_never_puts_the_host_in_display_fields() {
+        let server = server_from_url("https://bench.internal.example:9443/base").unwrap();
+        for field in [&server.id, &server.name, &server.sponsor, &server.country] {
+            assert!(!field.contains("bench.internal.example"), "{field}");
+        }
+    }
+
+    #[test]
+    fn server_from_url_rejects_unusable_urls() {
+        for bad in [
+            "",
+            "not a url",
+            "ftp://host.example",
+            "file:///etc/passwd",
+            "http://user:secret@host.example",
+        ] {
+            assert!(server_from_url(bad).is_err(), "{bad} should be rejected");
+        }
+    }
 
     fn candidate(id: usize, distance: f64) -> Server {
         Server {

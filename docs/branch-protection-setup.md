@@ -52,6 +52,32 @@ git push origin test/pr-flow
 # Wait for CI to pass, then merge
 ```
 
+## CLA Assistant (owner-only setup)
+
+The project requires a signed [CLA](../CLA.md) before a PR is merged, collected by the
+hosted [CLA Assistant](https://cla-assistant.io) GitHub App. It adds no workflow YAML,
+so the manual-only workflow policy is unchanged. Do this once, before merging any
+external PR and before tagging v0.14.0:
+
+1. Sign in at cla-assistant.io with the repository owner account and link
+   `mapleDevJS/netspeed-cli`.
+2. Point it at the agreement text in `CLA.md` (a gist or file URL it accepts) and
+   require a signature from every contributor.
+3. Add the maintainer account and bots (`dependabot[bot]`, `github-actions[bot]`) to
+   its allowlist so they are not prompted.
+4. Under branch protection for `main` and `develop`, add the `license/cla` status
+   check as **required**.
+
+### Verifying the bot
+
+1. From an account that is not on the allowlist, fork the repository and open a
+   trivial PR (for example a typo fix) against `develop`.
+2. Confirm the bot comments with the signing instructions and the `license/cla` status
+   is pending, blocking the merge.
+3. Sign as that account and confirm the status turns green and a second PR from the
+   same account is not prompted again.
+4. Close the test PR without merging.
+
 ## Expected Result
 - Direct pushes to `main`, `staging`, `develop` are blocked
 - All changes must go through PRs with passing CI

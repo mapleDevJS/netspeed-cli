@@ -72,6 +72,7 @@ pub fn is_network_error(e: &Error) -> bool {
             | Error::UploadTest(_)
             | Error::UploadFailure(_)
             | Error::IpDiscovery(_)
+            | Error::ShareFailure(_)
     )
 }
 
@@ -147,6 +148,7 @@ pub fn machine_error_identity(e: &Error) -> (&'static str, &'static str) {
         Error::DownloadTest(_) | Error::DownloadFailure(_) => ("download_failed", "network"),
         Error::UploadTest(_) | Error::UploadFailure(_) => ("upload_failed", "network"),
         Error::IpDiscovery(_) => ("ip_discovery_failed", "network"),
+        Error::ShareFailure(_) => ("share_failed", "network"),
         Error::ParseJson(_) => ("json_parse_failed", "parse"),
         Error::ParseXml(_) | Error::DeserializeXml(_) => ("xml_parse_failed", "parse"),
         Error::Csv(_) => ("csv_output_failed", "output"),
@@ -183,6 +185,9 @@ pub fn suggestion_for_error(e: &Error) -> &'static str {
             "Tip: Check connectivity or try another server with --server."
         }
         Error::ServerNotFound(_) => "Tip: Use --list to see available servers.",
+        Error::ShareFailure(_) => {
+            "Tip: Check --share-endpoint, or use --share=local to write a report without uploading."
+        }
         Error::IoError(_) => "Tip: Check file permissions and disk space.",
         Error::ParseJson(_) | Error::ParseXml(_) | Error::DeserializeXml(_) => {
             "Tip: The server response was malformed. Try again later."

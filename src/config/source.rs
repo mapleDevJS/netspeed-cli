@@ -136,6 +136,8 @@ pub struct NetworkSource {
     pub duration: Option<std::time::Duration>,
     /// Remove the byte cap entirely
     pub unlimited_bytes: Option<bool>,
+    /// Measure this server instead of discovering one (benchmarks and tests)
+    pub server_url: Option<String>,
 }
 
 impl Default for NetworkSource {
@@ -149,6 +151,7 @@ impl Default for NetworkSource {
             protocol: None,
             duration: None,
             unlimited_bytes: None,
+            server_url: None,
         }
     }
 }
@@ -174,6 +177,21 @@ pub struct ServerSource {
     pub server_ids: Vec<String>,
     /// Server IDs to exclude from selection
     pub exclude_ids: Vec<String>,
+}
+
+/// Raw CLI input values for result sharing (`--share`).
+#[derive(Debug, Clone, Default)]
+pub struct ShareSource {
+    /// `--share[=MODE]`; `None` means sharing was not requested
+    pub mode: Option<crate::cli::ShareMode>,
+    /// `--share-endpoint`
+    pub endpoint: Option<String>,
+    /// `--share-out`
+    pub out: Option<std::path::PathBuf>,
+    /// `--share-anonymize`
+    pub anonymize: bool,
+    /// `--share-sign-key`
+    pub sign_key: Option<std::path::PathBuf>,
 }
 
 /// Raw CLI input values extracted from parsed command-line arguments.
@@ -219,6 +237,8 @@ pub struct ConfigSource {
     pub network: NetworkSource,
     /// Server selection criteria
     pub servers: ServerSource,
+    /// Result sharing (`--share`)
+    pub share: ShareSource,
     /// Enable strict config validation mode
     pub strict_config: Option<bool>,
 }
@@ -271,10 +291,18 @@ impl ConfigSource {
                 protocol: Some(args.protocol),
                 duration: args.duration,
                 unlimited_bytes: args.unlimited_bytes,
+                server_url: args.server_url.clone(),
             },
             servers: ServerSource {
                 server_ids: args.server.clone(),
                 exclude_ids: args.exclude.clone(),
+            },
+            share: ShareSource {
+                mode: args.share,
+                endpoint: args.share_endpoint.clone(),
+                out: args.share_out.clone(),
+                anonymize: args.share_anonymize,
+                sign_key: args.share_sign_key.clone(),
             },
             strict_config: args.strict_config,
         }

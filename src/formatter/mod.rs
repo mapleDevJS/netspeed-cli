@@ -780,6 +780,7 @@ fn write_csv(
             "Upload",
             "Upload Peak",
             "IP Address",
+            "Methodology Version",
         ])?;
     }
     let csv_output = CsvOutput {
@@ -796,6 +797,7 @@ fn write_csv(
         upload: result.upload.unwrap_or(0.0),
         upload_peak: result.upload_peak.unwrap_or(0.0),
         ip_address: result.client_ip.clone().unwrap_or_default(),
+        methodology_version: result.methodology_version.clone(),
     };
     wtr.serialize(csv_output)?;
     wtr.flush()?;
@@ -952,6 +954,7 @@ mod tests {
         TestResult {
             status: "ok".to_string(),
             version: env!("CARGO_PKG_VERSION").to_string(),
+            methodology_version: crate::methodology::METHODOLOGY_VERSION.to_string(),
             test_id: None,
             server: ServerInfo {
                 id: "1".to_string(),
@@ -1031,6 +1034,7 @@ mod tests {
         });
         let expected = serde_json::json!({
             "status": "ok", "version": env!("CARGO_PKG_VERSION"),
+            "methodology_version": crate::methodology::METHODOLOGY_VERSION,
             "server": {"id":"1", "name":"Test", "sponsor":"Test ISP", "country":"US", "distance":10.0},
             "ping":15.0, "jitter":1.5, "packet_loss":0.0, "transport":"http",
             "download":100000000.0, "download_peak":120000000.0,
@@ -1063,20 +1067,69 @@ mod tests {
     #[test]
     fn csv_fixture_preserves_fields_units_and_legacy_header_behavior() {
         let result = make_test_result();
-        let header = "server_id,sponsor,server_name,timestamp,distance,ping,jitter,packet_loss,download,download_peak,upload,upload_peak,ip_address\n";
-        let row = "1,Test ISP,Test,2026-01-01T00:00:00Z,10.0,15.0,1.5,0.0,100000000.0,120000000.0,50000000.0,60000000.0,192.168.1.100\n";
+        let header = "server_id,sponsor,server_name,timestamp,distance,ping,jitter,packet_loss,download,download_peak,upload,upload_peak,ip_address,methodology_version\n";
+        let row = "1,Test ISP,Test,2026-01-01T00:00:00Z,10.0,15.0,1.5,0.0,100000000.0,120000000.0,50000000.0,60000000.0,192.168.1.100,1.0.0\n";
         for explicit_header in [false, true] {
             let mut output = Vec::new();
             write_csv(&result, ',', explicit_header, &mut output).unwrap();
             let expected = if explicit_header {
                 format!(
-                    "Server ID,Sponsor,Server Name,Timestamp,Distance,Ping,Jitter,Packet Loss,Download,Download Peak,Upload,Upload Peak,IP Address\n{header}{row}"
+                    "Server ID,Sponsor,Server Name,Timestamp,Distance,Ping,Jitter,Packet Loss,Download,Download Peak,Upload,Upload Peak,IP Address,Methodology Version\n{header}{row}"
                 )
             } else {
                 format!("{header}{row}")
             };
             assert_eq!(String::from_utf8(output).unwrap(), expected);
         }
+    }
+
+    #[test]
+    fn methodology_version_is_in_json_jsonl_and_csv_output() {
+        let result = make_test_result();
+        let version = crate::methodology::METHODOLOGY_VERSION;
+
+        for pretty in [false, true] {
+            let mut json = Vec::new();
+            write_json(&result, pretty, &mut json).unwrap();
+            let value: serde_json::Value = serde_json::from_slice(&json).unwrap();
+            assert_eq!(value["methodology_version"], version);
+        }
+
+        // JSONL shares the compact writer: exactly one line carrying the field.
+        let mut jsonl = Vec::new();
+        write_json(&result, false, &mut jsonl).unwrap();
+        let jsonl = String::from_utf8(jsonl).unwrap();
+        assert_eq!(jsonl.lines().count(), 1);
+        assert!(jsonl.contains(&format!("\"methodology_version\":\"{version}\"")));
+
+        let mut csv = Vec::new();
+        write_csv(&result, ',', true, &mut csv).unwrap();
+        let csv = String::from_utf8(csv).unwrap();
+        let mut lines = csv.lines();
+        assert!(lines.next().unwrap().ends_with("Methodology Version"));
+        assert!(lines.next().unwrap().ends_with("methodology_version"));
+        assert!(lines.next().unwrap().ends_with(version));
+    }
+
+    #[test]
+    fn legacy_result_without_methodology_version_deserializes_with_current_default() {
+        let result = make_test_result();
+        let mut value = serde_json::to_value(&result).unwrap();
+        value.as_object_mut().unwrap().remove("methodology_version");
+        let restored: TestResult = serde_json::from_value(value).unwrap();
+        assert_eq!(
+            restored.methodology_version,
+            crate::methodology::METHODOLOGY_VERSION
+        );
+    }
+
+    #[test]
+    fn footer_shows_methodology_version() {
+        let footer = sections::build_footer("2026-01-01T00:00:00Z", true, Theme::Dark);
+        assert!(footer.contains(&format!(
+            "Methodology: v{}",
+            crate::methodology::METHODOLOGY_VERSION
+        )));
     }
 
     #[test]

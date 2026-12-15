@@ -1,5 +1,8 @@
 # Performance Benchmarks
 
+These are `cargo bench` micro-benchmarks of internal CPU cost. To compare measured
+throughput with `iperf3` on a real link, see [`benchmarks/README.md`](benchmarks/README.md).
+
 ## Running Benchmarks
 
 ```bash

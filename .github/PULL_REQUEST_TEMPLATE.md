@@ -15,6 +15,7 @@ Fixes #(issue)
 
 ## Checklist
 
+- [ ] I have read and agree to the CLA in [CLA.md](../blob/HEAD/CLA.md). (A reminder only; the CLA Assistant bot is the authoritative gate.)
 - [ ] I have read the [CONTRIBUTING](CONTRIBUTING.md) document
 - [ ] My code follows the project's style guidelines (cargo fmt, clippy clean)
 - [ ] I have added tests that prove my fix is effective or that my feature works

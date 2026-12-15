@@ -60,6 +60,7 @@
 //! - [`http`] — HTTP client creation and IP discovery
 //! - [`http_client`] — Typed HTTP client abstraction
 //! - [`logging`] — Structured JSON logging
+//! - [`methodology`] — Measurement methodology version (`methodology_version`)
 //! - [`orchestrator`] — Top-level test orchestration and service wiring
 //! - [`output`] — Output dispatch and rendering
 //! - [`output_strategy`] — Format resolution from config and flags
@@ -71,6 +72,7 @@
 //! - [`result_processor`] — Result aggregation and processing
 //! - [`servers`] — Server discovery, distance calculation, and selection
 //! - [`services`] — Service container for dependency injection
+//! - [`share`] — Opt-in result sharing (`--share`): permalink or hashed local report
 //! - [`storage`] — Abstract storage trait for test results
 //! - [`task_runner`] — Test orchestration with retry and timeout
 //! - [`terminal`] — Terminal capability detection (color, animation, width)
@@ -106,6 +108,7 @@ pub mod http_client;
 #[doc(hidden)]
 pub mod interrupt;
 pub mod logging;
+pub mod methodology;
 pub mod orchestrator;
 pub mod output;
 pub mod output_strategy;
@@ -117,6 +120,7 @@ pub mod progress;
 pub mod result_processor;
 pub mod servers;
 pub mod services;
+pub mod share;
 pub mod storage;
 pub mod task_runner;
 pub mod terminal;

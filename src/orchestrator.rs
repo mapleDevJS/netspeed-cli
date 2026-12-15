@@ -217,6 +217,12 @@ impl Orchestrator {
             ));
         }
 
+        // Fail before a long measurement if `--share` cannot work.
+        crate::share::preflight(config.share())?;
+        if let Some(url) = config.server_url() {
+            crate::servers::server_from_url(url)?;
+        }
+
         let http_settings = http::Settings::from(&config);
         let client = http::create_client(&http_settings)?;
 
@@ -735,6 +741,43 @@ mod tests {
         <dyn crate::storage::SaveResult>::save(&*saver, &result).unwrap();
         let loaded = <dyn crate::storage::LoadHistory>::load_recent(&*history, 10).unwrap();
         assert_eq!(loaded.len(), 1);
+    }
+
+    #[test]
+    fn share_url_without_endpoint_fails_before_any_test_runs() {
+        use clap::Parser as _;
+        let args = crate::cli::Args::parse_from(["netspeed-cli", "--share=url"]);
+        // Isolate from any config file on the machine running the tests.
+        let error = Orchestrator::new(args, Some(crate::config::File::default()))
+            .err()
+            .expect("--share=url without an endpoint must be rejected up front");
+        assert!(
+            error
+                .to_string()
+                .contains("--share=url requires a share endpoint"),
+            "{error}"
+        );
+        assert!(crate::bin_errors::is_config_error(&error));
+    }
+
+    #[test]
+    fn share_with_insecure_endpoint_is_rejected_up_front() {
+        use clap::Parser as _;
+        let args = crate::cli::Args::parse_from([
+            "netspeed-cli",
+            "--share",
+            "--share-endpoint",
+            "http://share.example",
+        ]);
+        assert!(Orchestrator::new(args, Some(crate::config::File::default())).is_err());
+    }
+
+    #[test]
+    fn plain_run_never_requests_sharing() {
+        use clap::Parser as _;
+        let args = crate::cli::Args::parse_from(["netspeed-cli"]);
+        let orch = Orchestrator::new(args, Some(crate::config::File::default())).unwrap();
+        assert_eq!(orch.config().share().mode, None);
     }
 
     #[test]

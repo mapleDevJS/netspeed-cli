@@ -327,6 +327,7 @@ fn test_network_config_from_source_all_fields() {
         protocol: None,
         duration: None,
         unlimited_bytes: None,
+        server_url: None,
     };
     let file = File::default();
     let merge_bool = |cli: Option<bool>, file: Option<bool>| cli.or(file).unwrap_or(false);
@@ -1596,6 +1597,7 @@ fn test_network_source_custom() {
         protocol: None,
         duration: None,
         unlimited_bytes: None,
+        server_url: None,
     };
     assert_eq!(src.source, Some("0.0.0.0".to_string()));
     assert_eq!(src.timeout, 60);
@@ -1947,6 +1949,7 @@ fn test_config_getter_returns_for_option_fields() {
             server_ids: vec!["1234".to_string()],
             exclude_ids: vec!["5678".to_string()],
         },
+        share: crate::config::ShareConfig::default(),
         custom_user_agent: Some("CustomAgent/1.0".to_string()),
         strict: true,
     };
@@ -2147,6 +2150,7 @@ fn test_config_clone_preserves_all_fields() {
             server_ids: vec!["abc".to_string()],
             exclude_ids: vec!["xyz".to_string()],
         },
+        share: crate::config::ShareConfig::default(),
         custom_user_agent: Some("TestAgent".to_string()),
         strict: true,
     };

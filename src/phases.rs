@@ -387,6 +387,19 @@ pub(crate) fn run_server_discovery<'a>(
                 eprintln!("{}", crate::terminal::sanitize_display_text(message, 240));
             }
         };
+        // An explicit server replaces discovery entirely: no speedtest.net requests.
+        if let Some(url) = orch.config().server_url() {
+            return match crate::servers::server_from_url(url) {
+                Ok(server) => {
+                    if let Some(live) = &ctx.live {
+                        live.handle().context(server.name.clone());
+                    }
+                    ctx.set_server(server);
+                    PhaseOutcome::PhaseCompleted
+                }
+                Err(e) => PhaseOutcome::PhaseError(e),
+            };
+        }
         let result = ctx
             .services()
             .server_service()
@@ -469,6 +482,10 @@ pub(crate) fn run_ip_discovery<'a>(
     ctx: &'a mut PhaseContext,
 ) -> BoxFuture<'a, PhaseOutcome> {
     Box::pin(async move {
+        // `--server-url` runs against a controlled host and makes no third-party requests.
+        if orch.config().server_url().is_some() {
+            return PhaseOutcome::PhaseCompleted;
+        }
         let is_verbose = orch.is_verbose();
         let result = ctx.services().ip_service().discover_ip().await;
         match result {
@@ -688,15 +705,21 @@ pub(crate) fn run_result<'a>(
         }
         ctx.finish_live(crate::live::RunState::Completed);
         // Take server info before taking results
-        let server_info = match ctx.take_server() {
-            Some(s) => crate::types::ServerInfo {
-                id: s.id.clone(),
-                name: s.name.clone(),
-                sponsor: s.sponsor.clone(),
-                country: s.country.clone(),
-                distance: s.distance,
-            },
-            None => return PhaseOutcome::PhaseCompleted,
+        let Some(server) = ctx.take_server() else {
+            return PhaseOutcome::PhaseCompleted;
+        };
+        // Host and ISP are only needed by `--share`; they are not part of `TestResult`
+        // so default output stays unchanged.
+        let share_context = crate::share::ShareContext::new(
+            &server,
+            ctx.client_location().and_then(|l| l.isp.as_deref()),
+        );
+        let server_info = crate::types::ServerInfo {
+            id: server.id.clone(),
+            name: server.name.clone(),
+            sponsor: server.sponsor.clone(),
+            country: server.country.clone(),
+            distance: server.distance,
         };
 
         let (ping_result, download_result, upload_result) = ctx.take_results();
@@ -758,10 +781,27 @@ pub(crate) fn run_result<'a>(
             }
         }
 
-        match output {
-            Ok(()) => PhaseOutcome::PhaseCompleted,
-            Err(e) => PhaseOutcome::PhaseError(e),
+        if let Err(e) = output {
+            return PhaseOutcome::PhaseError(e);
         }
+
+        // Opt-in sharing: nothing is uploaded or written unless `--share` was passed.
+        if config.share().mode.is_some() && !orch.is_library_api() {
+            if let Err(e) = crate::share::run(
+                config.share(),
+                &result,
+                &share_context,
+                orch.http_client(),
+                std::time::Duration::from_secs(config.timeout()),
+                &mut |line| eprintln!("{line}"),
+            )
+            .await
+            {
+                return PhaseOutcome::PhaseError(e);
+            }
+        }
+
+        PhaseOutcome::PhaseCompleted
     })
 }
 

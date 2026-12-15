@@ -2,6 +2,24 @@
 
 Thank you for your interest in contributing to netspeed-cli! All contributions are welcome.
 
+## Contributor License Agreement
+
+Before a pull request can be merged, you must agree to the
+[Contributor License Agreement](CLA.md). When you open your first pull request, the
+CLA Assistant bot comments with instructions; sign once and the signature covers your
+later contributions. Checking the box in the PR template is a reminder only, and the
+bot is what gates the merge.
+
+- **You keep your copyright.** The CLA is a license grant, not an assignment.
+- **netspeed-cli stays MIT-licensed**, and every existing release stays MIT forever.
+  The CLA lets the maintainer also offer the code under other terms in the future
+  (for example a commercial or hosted tier).
+- **It applies to contributors only.** You do not need to sign anything to use the CLI
+  or to open an issue.
+
+Maintainers: bot setup and the manual test-PR check are in
+[docs/branch-protection-setup.md](docs/branch-protection-setup.md#cla-assistant-owner-only-setup).
+
 ## Getting Started
 
 ### Prerequisites
@@ -277,7 +295,10 @@ If you have questions, feel free to:
 
 ## License
 
-By contributing, you agree that your contributions will be licensed under the MIT License.
+netspeed-cli is distributed under the [MIT License](LICENSE). By contributing, you agree to
+the [Contributor License Agreement](CLA.md), which licenses your contribution to the
+maintainer (including the right to sublicense and relicense it) while you keep your
+copyright.
 
 ### Benchmark regression checks
 

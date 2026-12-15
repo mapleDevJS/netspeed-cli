@@ -29,6 +29,16 @@ timeout = 10
 # Remove the byte cap; a 120 second safety timeout remains
 # unlimited_bytes = true
 
+# Result sharing. These only supply defaults for `--share`; the config file never
+# turns sharing on by itself. Nothing is uploaded or written without `--share`.
+# Base URL of a self-hosted result service (https; plain http only for localhost).
+# There is no default. See docs/SHARE_SERVER.md.
+# share_endpoint = "https://share.example"
+# Ed25519 private key (PKCS#8 PEM) used to sign the content hash.
+# share_sign_key = "/path/to/signing-key.pem"
+# Redact IP, ISP, approximate location and server host from shared results.
+# share_anonymize = false
+
 # User profile (gamer, streamer, remote-worker, power-user, casual)
 profile = \"power-user\"
 

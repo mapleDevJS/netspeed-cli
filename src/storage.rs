@@ -236,6 +236,7 @@ mod tests {
             lon: -79.0,
             city: Some("Toronto".into()),
             country: Some("CA".into()),
+            isp: None,
         });
         result.overall_grade = Some("A".into());
         result.test_id = Some("test-id".into());
@@ -282,6 +283,7 @@ mod tests {
         TestResult {
             status: "ok".to_string(),
             version: "0.0.0".to_string(),
+            methodology_version: crate::methodology::METHODOLOGY_VERSION.to_string(),
             test_id: Some(id.to_string()),
             server: crate::types::ServerInfo {
                 id: id.to_string(),

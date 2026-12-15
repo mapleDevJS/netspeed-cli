@@ -98,6 +98,7 @@ impl Default for TestResult {
         Self {
             status: String::new(),
             version: String::new(),
+            methodology_version: crate::methodology::METHODOLOGY_VERSION.to_string(),
             test_id: None,
             server: ServerInfo {
                 id: String::new(),
