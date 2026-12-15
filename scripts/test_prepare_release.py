@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+FIXTURE_IDENTITY = ("-c", "user.name=Test", "-c", "user.email=test@example.invalid")
 SCRIPT = Path(__file__).with_name("prepare-release.py").resolve()
 spec = importlib.util.spec_from_file_location("prepare_release", SCRIPT)
 release = importlib.util.module_from_spec(spec)
@@ -24,8 +25,6 @@ class ReleasePreparationTests(unittest.TestCase):
         work.mkdir()
         os.chdir(work)
         self.git("init", "-b", "main")
-        self.git("config", "user.email", "test@example.invalid")
-        self.git("config", "user.name", "Test")
         Path("Cargo.toml").write_text('[package]\nname = "netspeed-cli"\nversion = "1.2.3"\n\n[dependencies]\nversion = "9.0.0"\n')
         for name in ("Cargo.lock", "CHANGELOG.md", "netspeed-cli.1", "netspeed-cli.rb"):
             Path(name).write_text("fixture")
@@ -66,7 +65,9 @@ class ReleasePreparationTests(unittest.TestCase):
         self.temp.cleanup()
 
     def git(self, *args):
-        return subprocess.check_output(["git", *args], text=True, stderr=subprocess.PIPE).strip()
+        # Pass the fixture identity per command: nothing is ever written to a repo's config.
+        return subprocess.check_output(["git", *FIXTURE_IDENTITY, *args], text=True,
+                                       stderr=subprocess.PIPE).strip()
 
     def mock_run(self, *args, env=None):
         self.calls.append(args)
