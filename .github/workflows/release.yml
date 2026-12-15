@@ -13,7 +13,7 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
-  HOMEBREW_TAP_REPO: mapleDevJS/homebrew-netspeed-cli
+  HOMEBREW_TAP_REPO: mapleDevJS/homebrew-tap
 
 permissions:
   contents: read
@@ -311,7 +311,7 @@ jobs:
           VERSION: ${{ needs.release-context.outputs.version }}
         run: |
           set -euo pipefail
-          tap_dir="$(brew --repository)/Library/Taps/mapledevjs/homebrew-netspeed-cli"
+          tap_dir="$(brew --repository)/Library/Taps/mapledevjs/homebrew-tap"
           formula_path="${tap_dir}/Formula/netspeed-cli.rb"
           mkdir -p "$(dirname "${formula_path}")"
           scripts/render-homebrew-formula.sh "$VERSION" "$formula_path"
@@ -320,8 +320,8 @@ jobs:
           git -C "$tap_dir" config user.email "github-actions[bot]@users.noreply.github.com"
           git -C "$tap_dir" add Formula/netspeed-cli.rb
           git -C "$tap_dir" commit -m "Audit released formula"
-          brew install --build-from-source mapledevjs/netspeed-cli/netspeed-cli
-          brew audit --strict --online mapledevjs/netspeed-cli/netspeed-cli
+          brew install --build-from-source mapledevjs/tap/netspeed-cli
+          brew audit --strict --online mapledevjs/tap/netspeed-cli
 
   homebrew-tap-pr:
     name: Open Homebrew Tap PR

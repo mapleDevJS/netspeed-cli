@@ -5,7 +5,7 @@ set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO="${GITHUB_REPOSITORY:-mapleDevJS/netspeed-cli}"
-TAP_REPO="${HOMEBREW_TAP_REPO:-mapleDevJS/homebrew-netspeed-cli}"
+TAP_REPO="${HOMEBREW_TAP_REPO:-mapleDevJS/homebrew-tap}"
 FORMULA_PATH="${PROJECT_DIR}/netspeed-cli.rb"
 
 version_from_formula() {

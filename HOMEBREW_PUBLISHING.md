@@ -1,7 +1,7 @@
 # Homebrew Publishing
 
 `netspeed-cli` is distributed through the tap
-`mapleDevJS/homebrew-netspeed-cli`. The main repository owns the formula source
+`mapleDevJS/homebrew-tap`. The main repository owns the formula source
 and release automation opens reviewed PRs against the tap.
 
 ## Automated Tap Updates
@@ -27,7 +27,7 @@ HOMEBREW_TAP_TOKEN
 ```
 
 The token needs permission to create branches and pull requests in
-`mapleDevJS/homebrew-netspeed-cli`.
+`mapleDevJS/homebrew-tap`.
 
 ## Manual Formula Rendering
 
@@ -81,9 +81,9 @@ If the tap PR was not created:
 ```bash
 VERSION=<version>
 scripts/render-homebrew-formula.sh "$VERSION" /tmp/netspeed-cli.rb
-git clone git@github.com:mapleDevJS/homebrew-netspeed-cli.git /tmp/homebrew-netspeed-cli
-cp /tmp/netspeed-cli.rb /tmp/homebrew-netspeed-cli/Formula/netspeed-cli.rb
-cd /tmp/homebrew-netspeed-cli
+git clone git@github.com:mapleDevJS/homebrew-tap.git /tmp/homebrew-tap
+cp /tmp/netspeed-cli.rb /tmp/homebrew-tap/Formula/netspeed-cli.rb
+cd /tmp/homebrew-tap
 git checkout -b "release/netspeed-cli-v${VERSION}"
 git add Formula/netspeed-cli.rb
 git commit -m "netspeed-cli v${VERSION}"
