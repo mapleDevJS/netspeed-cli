@@ -63,10 +63,10 @@ does not change the license of releases already published.
 
 ## How to sign
 
-When You open your first pull request, the CLA Assistant bot comments on it. Reply
-with the sentence it asks for (or follow its link) to sign. One signature covers all
-your later contributions to this project. The checkbox in the pull request template
-is only a reminder; the bot is what the project relies on.
+When You open your first pull request, the CLA Assistant bot comments on it with a
+link. Follow the link, sign in with GitHub and click "I agree". One signature covers
+all your later contributions to this project. The checkbox in the pull request
+template is only a reminder; the bot is what the project relies on.
 
 To ask questions about this agreement, open a
 [Discussion](https://github.com/mapleDevJS/netspeed-cli/discussions) before
