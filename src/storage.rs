@@ -236,6 +236,7 @@ mod tests {
             lon: -79.0,
             city: Some("Toronto".into()),
             country: Some("CA".into()),
+            isp: None,
         });
         result.overall_grade = Some("A".into());
         result.test_id = Some("test-id".into());

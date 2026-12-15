@@ -1947,6 +1947,7 @@ fn test_config_getter_returns_for_option_fields() {
             server_ids: vec!["1234".to_string()],
             exclude_ids: vec!["5678".to_string()],
         },
+        share: crate::config::ShareConfig::default(),
         custom_user_agent: Some("CustomAgent/1.0".to_string()),
         strict: true,
     };
@@ -2147,6 +2148,7 @@ fn test_config_clone_preserves_all_fields() {
             server_ids: vec!["abc".to_string()],
             exclude_ids: vec!["xyz".to_string()],
         },
+        share: crate::config::ShareConfig::default(),
         custom_user_agent: Some("TestAgent".to_string()),
         strict: true,
     };

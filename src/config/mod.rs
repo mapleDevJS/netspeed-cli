@@ -3,11 +3,15 @@ use serde::Deserialize;
 use std::path::PathBuf;
 
 pub mod output;
+pub mod share;
 pub mod source;
 pub mod validate;
 
 pub use output::{Format, OutputConfig};
-pub use source::{ConfigSource, NetworkSource, OutputSource, ServerSource, TestSource};
+pub use share::ShareConfig;
+pub use source::{
+    ConfigSource, NetworkSource, OutputSource, ServerSource, ShareSource, TestSource,
+};
 pub use validate::{ValidationResult, get_config_path_internal, load_config_file, validate_config};
 
 // ============================================================================
@@ -229,6 +233,12 @@ pub struct File {
     pub duration: Option<std::time::Duration>,
     /// Remove the byte cap entirely.
     pub unlimited_bytes: Option<bool>,
+    /// Base URL of the result service used by `--share`.
+    pub share_endpoint: Option<String>,
+    /// Path to an Ed25519 PKCS#8 PEM key used to sign shared results.
+    pub share_sign_key: Option<String>,
+    /// Redact IP, ISP, location and server host from shared results.
+    pub share_anonymize: Option<bool>,
 }
 
 /// Deserialize an optional phase duration (`"30s"`, `"2m"`, …) from a
@@ -286,6 +296,8 @@ pub struct Config {
     pub network: NetworkConfig,
     /// Server selection criteria
     pub servers: ServerSelection,
+    /// Result sharing (`--share`)
+    pub share: ShareConfig,
     /// Custom user agent (file config only, not CLI)
     pub custom_user_agent: Option<String>,
     /// Strict validation mode
@@ -490,12 +502,14 @@ impl Config {
         let test = TestSelection::from_source(&source.test, &file, merge_bool);
         let network = NetworkConfig::from_source(&source.network, &file, merge_bool, merge_u64);
         let servers = ServerSelection::from_source(&source.servers);
+        let share = ShareConfig::from_source(&source.share, &file);
 
         Self {
             output,
             test,
             network,
             servers,
+            share,
             custom_user_agent: file.custom_user_agent.clone(),
             strict,
         }
@@ -736,6 +750,12 @@ impl Config {
     #[must_use]
     pub fn pin_certs(&self) -> bool {
         self.network.pin_certs
+    }
+
+    /// Result sharing settings (`--share`).
+    #[must_use]
+    pub fn share(&self) -> &ShareConfig {
+        &self.share
     }
 
     /// Transport protocol for data transfer.

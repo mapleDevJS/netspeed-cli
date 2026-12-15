@@ -72,6 +72,7 @@
 //! - [`result_processor`] — Result aggregation and processing
 //! - [`servers`] — Server discovery, distance calculation, and selection
 //! - [`services`] — Service container for dependency injection
+//! - [`share`] — Opt-in result sharing (`--share`): permalink or hashed local report
 //! - [`storage`] — Abstract storage trait for test results
 //! - [`task_runner`] — Test orchestration with retry and timeout
 //! - [`terminal`] — Terminal capability detection (color, animation, width)
@@ -119,6 +120,7 @@ pub mod progress;
 pub mod result_processor;
 pub mod servers;
 pub mod services;
+pub mod share;
 pub mod storage;
 pub mod task_runner;
 pub mod terminal;

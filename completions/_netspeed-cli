@@ -51,6 +51,12 @@ dashboard\:"Rich terminal dashboard with capability matrix"))' \
 raw\:"Raw TCP socket protocol on port 8080 (for gigabit+ testing)"
 auto\:"Try raw first, fall back to HTTP with warning"))' \
 '--duration=[Run each measurement phase for a fixed duration (e.g., 10s, 30s, 60s)]:DURATION:_default' \
+'--share=[Share the result\: permalink or self-contained report (auto, local, url)]::MODE:((auto\:"Upload when an endpoint is configured; otherwise write a local report"
+local\:"Always write a self-contained HTML report with a content hash"
+url\:"Upload to the share endpoint and fail if that is not possible"))' \
+'--share-endpoint=[Base URL of a result service for --share (also \`share_endpoint\` in config)]:URL:_urls' \
+'--share-out=[Where --share=local writes the report (file or directory)]:PATH:_files' \
+'--share-sign-key=[Ed25519 private key (PKCS#8 PEM) used to sign the shared result]:PATH:_files' \
 '--unlimited-bytes=[Remove the byte cap entirely (no 256 MiB limit)]::UNLIMITED_BYTES:(true false)' \
 '--list[Display a list of speedtest.net servers sorted by distance]' \
 '--history[Display test history]' \
@@ -60,6 +66,7 @@ auto\:"Try raw first, fall back to HTTP with warning"))' \
 '--no-emoji[Disable emoji output (for environments where emojis don'\''t render well)]' \
 '--show-config-path[Show the configuration file path and exit]' \
 '--methodology[Print the measurement methodology version and document location, then exit]' \
+'--share-anonymize[Redact IP, ISP, location and server host from the shared result]' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 '-V[Print version]' \

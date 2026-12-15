@@ -4,7 +4,7 @@
 .SH NAME
 netspeed\-cli \- Test internet bandwidth via speedtest.net servers
 .SH SYNOPSIS
-\fBnetspeed\-cli\fR [\fB\-\-no\-download\fR] [\fB\-\-no\-upload\fR] [\fB\-\-single\fR] [\fB\-\-bytes\fR] [\fB\-\-simple\fR] [\fB\-\-csv\fR] [\fB\-\-csv\-delimiter\fR] [\fB\-\-csv\-header\fR] [\fB\-\-json\fR] [\fB\-\-format\fR] [\fB\-\-list\fR] [\fB\-\-server\fR] [\fB\-\-exclude\fR] [\fB\-\-source\fR] [\fB\-\-timeout\fR] [\fB\-\-generate\-completion\fR] [\fB\-\-history\fR] [\fB\-\-show\-history\-path\fR] [\fB\-\-no\-history\fR] [\fB\-\-quiet\fR] [\fB\-\-no\-live\-ui\fR] [\fB\-\-dry\-run\fR] [\fB\-\-no\-emoji\fR] [\fB\-\-minimal\fR] [\fB\-\-profile\fR] [\fB\-\-theme\fR] [\fB\-\-show\-config\-path\fR] [\fB\-\-methodology\fR] [\fB\-\-strict\-config\fR] [\fB\-\-ca\-cert\fR] [\fB\-\-tls\-version\fR] [\fB\-\-restrict\-tls\-domains\fR] [\fB\-\-protocol\fR] [\fB\-\-duration\fR] [\fB\-\-unlimited\-bytes\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR]
+\fBnetspeed\-cli\fR [\fB\-\-no\-download\fR] [\fB\-\-no\-upload\fR] [\fB\-\-single\fR] [\fB\-\-bytes\fR] [\fB\-\-simple\fR] [\fB\-\-csv\fR] [\fB\-\-csv\-delimiter\fR] [\fB\-\-csv\-header\fR] [\fB\-\-json\fR] [\fB\-\-format\fR] [\fB\-\-list\fR] [\fB\-\-server\fR] [\fB\-\-exclude\fR] [\fB\-\-source\fR] [\fB\-\-timeout\fR] [\fB\-\-generate\-completion\fR] [\fB\-\-history\fR] [\fB\-\-show\-history\-path\fR] [\fB\-\-no\-history\fR] [\fB\-\-quiet\fR] [\fB\-\-no\-live\-ui\fR] [\fB\-\-dry\-run\fR] [\fB\-\-no\-emoji\fR] [\fB\-\-minimal\fR] [\fB\-\-profile\fR] [\fB\-\-theme\fR] [\fB\-\-show\-config\-path\fR] [\fB\-\-methodology\fR] [\fB\-\-strict\-config\fR] [\fB\-\-ca\-cert\fR] [\fB\-\-tls\-version\fR] [\fB\-\-restrict\-tls\-domains\fR] [\fB\-\-protocol\fR] [\fB\-\-duration\fR] [\fB\-\-share\fR] [\fB\-\-share\-endpoint\fR] [\fB\-\-share\-out\fR] [\fB\-\-share\-anonymize\fR] [\fB\-\-share\-sign\-key\fR] [\fB\-\-unlimited\-bytes\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR]
 .SH DESCRIPTION
 Test internet bandwidth via speedtest.net servers.
 .PP
@@ -332,6 +332,50 @@ Run each measurement phase for a fixed duration (e.g., 10s, 30s, 60s)
 
 Overrides the default 256 MiB byte cap. Use for sustained throughput testing. The phase duration is capped at the 120 second safety limit.
 .TP
+\fB\-\-share\fR[=\fI<MODE>\fR]
+Share the result after the test. Nothing is uploaded or written unless this flag is given.
+\-\-share        Upload to the share endpoint and print a permalink. With no endpoint
+configured, write a local report instead and say so.
+\-\-share=local  Always write a self\-contained HTML report (SHA\-256 content hash,
+optional Ed25519 signature, verification instructions).
+\-\-share=url    Require a permalink; fail if no endpoint is configured or the upload fails.
+A notice lists exactly what is shared (metrics, server info, public IP, ISP). Use
+\-\-share\-anonymize to redact IP, ISP, location and server host. The notice and the
+resulting path or URL are printed to stderr.
+.br
+
+.br
+\fIPossible values:\fR
+.RS 14
+.IP \(bu 2
+auto: Upload when an endpoint is configured; otherwise write a local report
+.IP \(bu 2
+local: Always write a self\-contained HTML report with a content hash
+.IP \(bu 2
+url: Upload to the share endpoint and fail if that is not possible
+.RE
+.TP
+\fB\-\-share\-endpoint\fR \fI<URL>\fR
+Base URL of a result service used by \-\-share, e.g. https://share.example.
+Must be https (plain http only for localhost). Implements the contract in
+docs/SHARE_SERVER.md. There is no built\-in default endpoint. Can also be set as
+`share_endpoint` in the config file.
+.TP
+\fB\-\-share\-out\fR \fI<PATH>\fR
+Where a local report is written: a file path, or an existing directory in
+which the default name netspeed\-<UTC time>\-<short hash>.html is used. The default
+is the current directory.
+.TP
+\fB\-\-share\-anonymize\fR
+Redact the client IP, ISP, approximate location and the speedtest server host
+from the shared result. Metrics are kept. The hash covers the redacted result.
+.TP
+\fB\-\-share\-sign\-key\fR \fI<PATH>\fR
+Path to an Ed25519 private key in PKCS#8 PEM format, used to sign the content
+hash so a third party can verify the report offline with your public key. Create
+one with: openssl genpkey \-algorithm ed25519 \-out signing\-key.pem
+Can also be set as `share_sign_key` in the config file.
+.TP
 \fB\-\-unlimited\-bytes\fR [\fI<UNLIMITED_BYTES>\fR]
 Remove the byte cap entirely (no 256 MiB limit)
 
@@ -364,6 +408,9 @@ Examples:
   netspeed\-cli \-\-minimal                 Use ASCII/plain output
   netspeed\-cli \-\-no\-live\-ui              Suppress interactive progress rendering
   netspeed\-cli \-\-quiet                   Suppress progress output
+  netspeed\-cli \-\-share=local             Also write a self\-contained, hashed HTML report
+  netspeed\-cli \-\-share \-\-share\-endpoint https://share.example
+                                         Upload and print a permalink (self\-hosted service)
 
 Measurement methodology:
   Warm\-up samples are excluded. Sustained speed is the P90 of interval samples

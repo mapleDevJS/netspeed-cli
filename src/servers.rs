@@ -82,6 +82,8 @@ struct ClientInfo {
     city: Option<String>,
     #[serde(rename = "@country", default)]
     country: Option<String>,
+    #[serde(rename = "@isp", default)]
+    isp: Option<String>,
 }
 
 /// Fetch client location from speedtest.net config API.
@@ -124,6 +126,7 @@ async fn fetch_client_location_from_url(
             lon,
             city: config.client.city,
             country: config.client.country,
+            isp: config.client.isp,
         }),
         _ => Err(Error::Context {
             msg: "Could not parse client location from config".to_string(),

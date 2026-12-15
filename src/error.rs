@@ -78,6 +78,10 @@ pub enum Error {
     #[error("I/O error: {0}")]
     IoError(#[from] std::io::Error),
 
+    /// Sharing a result failed (for example the share endpoint is unreachable)
+    #[error("Share failed: {0}")]
+    ShareFailure(String),
+
     /// Application-specific errors with context
     #[error("{msg}")]
     Context {
@@ -120,6 +124,7 @@ impl Error {
             Error::UploadTest(_) => ErrorCategory::Network,
             Error::UploadFailure(_) => ErrorCategory::Network,
             Error::IpDiscovery(_) => ErrorCategory::Network,
+            Error::ShareFailure(_) => ErrorCategory::Network,
             Error::ParseJson(_) => ErrorCategory::Parse,
             Error::ParseXml(_) => ErrorCategory::Parse,
             Error::DeserializeXml(_) => ErrorCategory::Parse,

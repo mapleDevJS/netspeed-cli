@@ -688,15 +688,21 @@ pub(crate) fn run_result<'a>(
         }
         ctx.finish_live(crate::live::RunState::Completed);
         // Take server info before taking results
-        let server_info = match ctx.take_server() {
-            Some(s) => crate::types::ServerInfo {
-                id: s.id.clone(),
-                name: s.name.clone(),
-                sponsor: s.sponsor.clone(),
-                country: s.country.clone(),
-                distance: s.distance,
-            },
-            None => return PhaseOutcome::PhaseCompleted,
+        let Some(server) = ctx.take_server() else {
+            return PhaseOutcome::PhaseCompleted;
+        };
+        // Host and ISP are only needed by `--share`; they are not part of `TestResult`
+        // so default output stays unchanged.
+        let share_context = crate::share::ShareContext::new(
+            &server,
+            ctx.client_location().and_then(|l| l.isp.as_deref()),
+        );
+        let server_info = crate::types::ServerInfo {
+            id: server.id.clone(),
+            name: server.name.clone(),
+            sponsor: server.sponsor.clone(),
+            country: server.country.clone(),
+            distance: server.distance,
         };
 
         let (ping_result, download_result, upload_result) = ctx.take_results();
@@ -758,10 +764,27 @@ pub(crate) fn run_result<'a>(
             }
         }
 
-        match output {
-            Ok(()) => PhaseOutcome::PhaseCompleted,
-            Err(e) => PhaseOutcome::PhaseError(e),
+        if let Err(e) = output {
+            return PhaseOutcome::PhaseError(e);
         }
+
+        // Opt-in sharing: nothing is uploaded or written unless `--share` was passed.
+        if config.share().mode.is_some() && !orch.is_library_api() {
+            if let Err(e) = crate::share::run(
+                config.share(),
+                &result,
+                &share_context,
+                orch.http_client(),
+                std::time::Duration::from_secs(config.timeout()),
+                &mut |line| eprintln!("{line}"),
+            )
+            .await
+            {
+                return PhaseOutcome::PhaseError(e);
+            }
+        }
+
+        PhaseOutcome::PhaseCompleted
     })
 }
 

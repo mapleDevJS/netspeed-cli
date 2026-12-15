@@ -19,6 +19,21 @@ pub enum TransportType {
     Auto,
 }
 
+/// How `--share` publishes a result.
+#[derive(Clone, Copy, Debug, Default, ValueEnum, PartialEq, Eq)]
+pub enum ShareMode {
+    /// Upload when an endpoint is configured; otherwise write a local report
+    #[value(name = "auto")]
+    #[default]
+    Auto,
+    /// Always write a self-contained HTML report with a content hash
+    #[value(name = "local")]
+    Local,
+    /// Upload to the share endpoint and fail if that is not possible
+    #[value(name = "url")]
+    Url,
+}
+
 #[derive(Parser, Debug)]
 #[allow(clippy::struct_excessive_bools)]
 #[allow(deprecated)]
@@ -50,6 +65,9 @@ Examples:
   netspeed-cli --minimal                 Use ASCII/plain output
   netspeed-cli --no-live-ui              Suppress interactive progress rendering
   netspeed-cli --quiet                   Suppress progress output
+  netspeed-cli --share=local             Also write a self-contained, hashed HTML report
+  netspeed-cli --share --share-endpoint https://share.example
+                                         Upload and print a permalink (self-hosted service)
 
 Measurement methodology:
   Warm-up samples are excluded. Sustained speed is the P90 of interval samples
@@ -290,6 +308,65 @@ pub struct Args {
     #[arg(long, value_name = "DURATION", value_parser = parse_duration_value)]
     pub duration: Option<std::time::Duration>,
 
+    /// Share the result: permalink or self-contained report (auto, local, url)
+    ///
+    /// Nothing is uploaded or written unless this flag is given.
+    #[arg(
+        long,
+        value_enum,
+        value_name = "MODE",
+        num_args = 0..=1,
+        require_equals = true,
+        default_missing_value = "auto",
+        long_help = "Share the result after the test. Nothing is uploaded or written unless this flag is given.\n\
+  --share        Upload to the share endpoint and print a permalink. With no endpoint\n\
+                 configured, write a local report instead and say so.\n\
+  --share=local  Always write a self-contained HTML report (SHA-256 content hash,\n\
+                 optional Ed25519 signature, verification instructions).\n\
+  --share=url    Require a permalink; fail if no endpoint is configured or the upload fails.\n\
+A notice lists exactly what is shared (metrics, server info, public IP, ISP). Use\n\
+--share-anonymize to redact IP, ISP, location and server host. The notice and the\n\
+resulting path or URL are printed to stderr."
+    )]
+    pub share: Option<ShareMode>,
+
+    /// Base URL of a result service for --share (also `share_endpoint` in config)
+    ///
+    /// The service must implement the contract in docs/SHARE_SERVER.md.
+    /// There is no default endpoint.
+    #[arg(
+        long,
+        value_name = "URL",
+        value_hint = clap::ValueHint::Url,
+        long_help = "Base URL of a result service used by --share, e.g. https://share.example.\nMust be https (plain http only for localhost). Implements the contract in\ndocs/SHARE_SERVER.md. There is no built-in default endpoint. Can also be set as\n`share_endpoint` in the config file."
+    )]
+    pub share_endpoint: Option<String>,
+
+    /// Where --share=local writes the report (file or directory)
+    #[arg(
+        long,
+        value_name = "PATH",
+        requires = "share",
+        long_help = "Where a local report is written: a file path, or an existing directory in\nwhich the default name netspeed-<UTC time>-<short hash>.html is used. The default\nis the current directory."
+    )]
+    pub share_out: Option<std::path::PathBuf>,
+
+    /// Redact IP, ISP, location and server host from the shared result
+    #[arg(
+        long,
+        requires = "share",
+        long_help = "Redact the client IP, ISP, approximate location and the speedtest server host\nfrom the shared result. Metrics are kept. The hash covers the redacted result."
+    )]
+    pub share_anonymize: bool,
+
+    /// Ed25519 private key (PKCS#8 PEM) used to sign the shared result
+    #[arg(
+        long,
+        value_name = "PATH",
+        long_help = "Path to an Ed25519 private key in PKCS#8 PEM format, used to sign the content\nhash so a third party can verify the report offline with your public key. Create\none with: openssl genpkey -algorithm ed25519 -out signing-key.pem\nCan also be set as `share_sign_key` in the config file."
+    )]
+    pub share_sign_key: Option<std::path::PathBuf>,
+
     /// Remove the byte cap entirely (no 256 MiB limit)
     ///
     /// Intended for controlled environments where data usage is not a concern.
@@ -458,6 +535,64 @@ mod tests {
 
         let args = Args::parse_from(["netspeed-cli", "--no-upload=false"]);
         assert_eq!(args.no_upload, Some(false));
+    }
+
+    #[test]
+    fn share_is_off_by_default() {
+        let args = Args::parse_from(["netspeed-cli"]);
+        assert_eq!(args.share, None);
+        assert_eq!(args.share_endpoint, None);
+        assert!(!args.share_anonymize);
+        assert!(args.share_out.is_none());
+        assert!(args.share_sign_key.is_none());
+    }
+
+    #[test]
+    fn bare_share_means_auto_and_modes_need_an_equals_sign() {
+        let args = Args::parse_from(["netspeed-cli", "--share"]);
+        assert_eq!(args.share, Some(ShareMode::Auto));
+
+        let args = Args::parse_from(["netspeed-cli", "--share=local"]);
+        assert_eq!(args.share, Some(ShareMode::Local));
+
+        let args = Args::parse_from(["netspeed-cli", "--share=url"]);
+        assert_eq!(args.share, Some(ShareMode::Url));
+
+        assert!(Args::try_parse_from(["netspeed-cli", "--share=bogus"]).is_err());
+        // `--share local` must not silently consume a value.
+        assert!(Args::try_parse_from(["netspeed-cli", "--share", "local"]).is_err());
+    }
+
+    #[test]
+    fn share_options_parse_and_require_share_where_meaningless_alone() {
+        let args = Args::parse_from([
+            "netspeed-cli",
+            "--share=local",
+            "--share-endpoint",
+            "https://share.example",
+            "--share-out",
+            "reports",
+            "--share-anonymize",
+            "--share-sign-key",
+            "signing-key.pem",
+        ]);
+        assert_eq!(
+            args.share_endpoint.as_deref(),
+            Some("https://share.example")
+        );
+        assert_eq!(args.share_out, Some(std::path::PathBuf::from("reports")));
+        assert!(args.share_anonymize);
+        assert_eq!(
+            args.share_sign_key,
+            Some(std::path::PathBuf::from("signing-key.pem"))
+        );
+
+        assert!(Args::try_parse_from(["netspeed-cli", "--share-anonymize"]).is_err());
+        assert!(Args::try_parse_from(["netspeed-cli", "--share-out", "x"]).is_err());
+        // The endpoint and key may come from the config file, so they stand alone.
+        assert!(
+            Args::try_parse_from(["netspeed-cli", "--share-endpoint", "https://x.example"]).is_ok()
+        );
     }
 
     #[test]

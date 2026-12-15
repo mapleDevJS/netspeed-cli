@@ -601,6 +601,12 @@ pub struct ClientLocation {
     pub city: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub country: Option<String>,
+    /// ISP name from the speedtest.net config response, when present.
+    ///
+    /// Held in memory for `--share` only: never serialized, so JSON output and
+    /// saved history are unchanged.
+    #[serde(skip)]
+    pub isp: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -835,6 +841,7 @@ mod tests {
             lon: -74.0060,
             city: Some("New York".to_string()),
             country: Some("US".to_string()),
+            isp: None,
         };
         let json = serde_json::to_string(&loc).unwrap();
         assert!(json.contains("\"lat\":40.7128"));
@@ -849,6 +856,7 @@ mod tests {
             lon: 0.0,
             city: None,
             country: None,
+            isp: None,
         };
         let json = serde_json::to_string(&loc).unwrap();
         assert!(!json.contains("city"));
@@ -887,6 +895,7 @@ mod tests {
                 lon: -74.0,
                 city: Some("NYC".to_string()),
                 country: Some("US".to_string()),
+                isp: None,
             })
             .build(&DefaultStats);
 
