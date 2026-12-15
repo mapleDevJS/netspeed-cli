@@ -19,7 +19,7 @@ develop --(PR)--> main --(version PR + merge)--> main --(tag)--> publishing
   `mapleDevJS/netspeed-cli`. Use a PAT or GitHub App token so
   tag pushes can trigger the publishing workflow. No protection bypass is needed.
 - `HOMEBREW_TAP_TOKEN` repository secret with branch and PR access to
-  `mapleDevJS/homebrew-netspeed-cli`.
+  `mapleDevJS/homebrew-tap`.
 - `main` contains the changes intended for release.
 - The requested version is greater than the latest `vX.Y.Z` tag and is not
   already published on crates.io.
@@ -101,7 +101,7 @@ rerun the command.
 | `publish-github-release` | Creates the GitHub Release, checksums, SBOM, and uploads assets |
 | `publish-crates-io` | Verifies and publishes the crate to crates.io |
 | `update-local-homebrew-formula` | Opens a PR against `main` for the in-repo formula |
-| `homebrew-tap-pr` | Opens a PR in `mapleDevJS/homebrew-netspeed-cli` with the updated formula |
+| `homebrew-tap-pr` | Opens a PR in `mapleDevJS/homebrew-tap` with the updated formula |
 
 ### 5. Merge the Formula PRs
 
