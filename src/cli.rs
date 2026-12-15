@@ -325,7 +325,7 @@ pub struct Args {
                  optional Ed25519 signature, verification instructions).\n\
   --share=url    Require a permalink; fail if no endpoint is configured or the upload fails.\n\
 A notice lists exactly what is shared (metrics, server info, public IP, ISP). Use\n\
---share-anonymize to redact IP, ISP, location and server host. The notice and the\n\
+--share-anonymize to redact IP, ISP, location, server host and distance. The notice and the\n\
 resulting path or URL are printed to stderr."
     )]
     pub share: Option<ShareMode>,
@@ -351,11 +351,11 @@ resulting path or URL are printed to stderr."
     )]
     pub share_out: Option<std::path::PathBuf>,
 
-    /// Redact IP, ISP, location and server host from the shared result
+    /// Redact IP, ISP, location, server host and server distance from the shared result
     #[arg(
         long,
         requires = "share",
-        long_help = "Redact the client IP, ISP, approximate location and the speedtest server host\nfrom the shared result. Metrics are kept. The hash covers the redacted result."
+        long_help = "Redact the client IP, ISP, approximate location, the speedtest server host and\nthe distance to the server from the shared result. Metrics are kept. The hash covers the redacted result."
     )]
     pub share_anonymize: bool,
 

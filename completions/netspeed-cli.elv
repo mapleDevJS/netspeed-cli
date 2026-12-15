@@ -59,7 +59,7 @@ set edit:completion:arg-completer[netspeed-cli] = {|@words|
             cand --no-emoji 'Disable emoji output (for environments where emojis don''t render well)'
             cand --show-config-path 'Show the configuration file path and exit'
             cand --methodology 'Print the measurement methodology version and document location, then exit'
-            cand --share-anonymize 'Redact IP, ISP, location and server host from the shared result'
+            cand --share-anonymize 'Redact IP, ISP, location, server host and server distance from the shared result'
             cand -h 'Print help (see more with ''--help'')'
             cand --help 'Print help (see more with ''--help'')'
             cand -V 'Print version'

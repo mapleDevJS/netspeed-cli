@@ -148,7 +148,10 @@ fn endpoint_table(payload: &Value) -> String {
             "Server host",
             text(payload, &["server_host"]).or_else(|| anonymized.then(redacted).flatten()),
         ),
-        ("Server distance", distance),
+        (
+            "Server distance",
+            distance.or_else(|| anonymized.then(redacted).flatten()),
+        ),
         (
             "Client IP",
             text(payload, &["result", "client_ip"]).or_else(|| anonymized.then(redacted).flatten()),

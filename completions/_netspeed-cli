@@ -67,7 +67,7 @@ url\:"Upload to the share endpoint and fail if that is not possible"))' \
 '--no-emoji[Disable emoji output (for environments where emojis don'\''t render well)]' \
 '--show-config-path[Show the configuration file path and exit]' \
 '--methodology[Print the measurement methodology version and document location, then exit]' \
-'--share-anonymize[Redact IP, ISP, location and server host from the shared result]' \
+'--share-anonymize[Redact IP, ISP, location, server host and server distance from the shared result]' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 '-V[Print version]' \

@@ -41,8 +41,10 @@ fn server_host(url: &str) -> Option<String> {
 
 /// Build the payload value for `result`.
 ///
-/// With `anonymize`, the client IP, client location, ISP and server host are
-/// removed *before* hashing, so the hash always covers exactly what is shared.
+/// With `anonymize`, the client IP, client location, ISP, server host and the
+/// client-to-server distance are removed *before* hashing, so the hash always
+/// covers exactly what is shared. The distance goes too: next to the server's
+/// name it would place the client on a ring around a known city.
 /// ASN is not collected by netspeed-cli and therefore never appears.
 ///
 /// # Errors
@@ -57,6 +59,8 @@ pub fn build_payload(
     if anonymize {
         result.client_ip = None;
         result.client_location = None;
+        // A non-finite distance serializes as null, which already means "unknown".
+        result.server.distance = f64::INFINITY;
     }
 
     let mut payload = Map::new();
@@ -98,6 +102,7 @@ mod tests {
             country: Some("Canada".into()),
             ..Default::default()
         });
+        result.server.distance = 37.4;
         result.download = Some(250_000_000.0);
         result.download_sustained_bps = Some(260_000_000.0);
         result
@@ -119,6 +124,7 @@ mod tests {
         assert_eq!(payload["client_isp"], "Example ISP");
         assert_eq!(payload["result"]["client_ip"], "203.0.113.9");
         assert_eq!(payload["result"]["client_location"]["city"], "Montreal");
+        assert_eq!(payload["result"]["server"]["distance"], 37.4);
     }
 
     #[test]
@@ -129,6 +135,10 @@ mod tests {
         assert!(payload.get("client_isp").is_none());
         assert!(payload["result"]["client_ip"].is_null());
         assert!(payload["result"].get("client_location").is_none());
+        assert!(
+            payload["result"]["server"]["distance"].is_null(),
+            "distance to the server must not narrow down the client's location"
+        );
         assert_eq!(payload["result"]["download"], 250_000_000.0);
         assert_eq!(payload["result"]["download_sustained_bps"], 260_000_000.0);
 
@@ -138,6 +148,7 @@ mod tests {
             "Example ISP",
             "speedtest.example.net",
             "Montreal",
+            "37.4",
         ] {
             assert!(
                 !text.contains(secret),

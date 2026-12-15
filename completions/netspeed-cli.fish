@@ -67,6 +67,6 @@ complete -c netspeed-cli -l dry-run -d 'Validate configuration and exit without 
 complete -c netspeed-cli -l no-emoji -d 'Disable emoji output (for environments where emojis don\'t render well)'
 complete -c netspeed-cli -l show-config-path -d 'Show the configuration file path and exit'
 complete -c netspeed-cli -l methodology -d 'Print the measurement methodology version and document location, then exit'
-complete -c netspeed-cli -l share-anonymize -d 'Redact IP, ISP, location and server host from the shared result'
+complete -c netspeed-cli -l share-anonymize -d 'Redact IP, ISP, location, server host and server distance from the shared result'
 complete -c netspeed-cli -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c netspeed-cli -s V -l version -d 'Print version'

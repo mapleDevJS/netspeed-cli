@@ -31,7 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   if no endpoint is configured. `--share` with no endpoint, or with an upload
   that fails, falls back to a local report with a notice. A privacy notice lists
   exactly what is shared, and `--share-anonymize` redacts IP, ISP, approximate
-  location and server host before hashing. Nothing is uploaded or written without
+  location, server host and server distance before hashing. Nothing is uploaded or written without
   `--share`, and there is no default endpoint. The contract for self-hosted
   result services is in `docs/SHARE_SERVER.md`.
 - Add a benchmark suite under `benchmarks/` that compares netspeed-cli with

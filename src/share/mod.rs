@@ -136,11 +136,11 @@ pub fn privacy_notice(endpoint: Option<&str>, anonymize: bool) -> String {
     let contents = if anonymize {
         "speed, latency, jitter and packet-loss measurements, test settings, and the \
          speedtest server's id, name, sponsor and country. Your IP address, ISP, approximate \
-         location and the server host are redacted."
+         location, the server host and the distance to the server are redacted."
     } else {
         "speed, latency, jitter and packet-loss measurements, test settings, the speedtest \
-         server's id, name, sponsor, country and host, your public IP address, your \
-         approximate location and your ISP."
+         server's id, name, sponsor, country, host and distance, your public IP address, \
+         your approximate location and your ISP."
     };
     let hint = if anonymize {
         ""

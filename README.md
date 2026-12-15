@@ -231,7 +231,7 @@ netspeed-cli --show-config-path
 | `--share[=MODE]` | Share the result after the test: `auto` (default; upload if an endpoint is configured, else write a local report), `local` (always write a hashed HTML report), or `url` (require a permalink). Opt-in; see [Sharing a result](#sharing-a-result) |
 | `--share-endpoint URL` | Base URL of a self-hosted result service (also `share_endpoint` in the config file). There is no default |
 | `--share-out PATH` | Where the local report is written (a file, or a directory; default: current directory) |
-| `--share-anonymize` | Redact IP, ISP, approximate location and server host from the shared result |
+| `--share-anonymize` | Redact IP, ISP, approximate location, server host and server distance from the shared result |
 | `--share-sign-key PATH` | Ed25519 private key (PKCS#8 PEM) used to sign the content hash (also `share_sign_key` in the config file) |
 | `--history` | Show test history with sparkline trends |
 | `--show-history-path` | Print the path to the local history file and exit |
@@ -426,7 +426,7 @@ netspeed-cli --share=url --share-endpoint https://share.example --share-anonymiz
 - **Local report.** One HTML file with no external assets and no scripts. It embeds the exact result, its SHA-256 content hash, an optional Ed25519 signature and public key, and step-by-step verification commands. The same result always produces the same hash.
 - **Permalink.** The result is uploaded to a result service you configure and a stable read-only URL is printed. There is no default service and the project does not run one; anyone can self-host one by implementing [`docs/SHARE_SERVER.md`](docs/SHARE_SERVER.md).
 - **Fallbacks.** `--share` with no endpoint writes a local report and says so. `--share=url` with no endpoint fails immediately, before the test starts. `--share` with an endpoint that fails also falls back to a local report with a warning.
-- **Privacy.** Before sharing, a notice lists exactly what is included: measurements, test settings, server id, name, sponsor, country and host, your public IP address, approximate location and ISP. `--share-anonymize` removes IP, ISP, location and server host before the hash is computed. ASN is not collected.
+- **Privacy.** Before sharing, a notice lists exactly what is included: measurements, test settings, server id, name, sponsor, country, host and distance, your public IP address, approximate location and ISP. `--share-anonymize` removes IP, ISP, location, server host and the distance to the server before the hash is computed. The timestamp is kept. ASN is not collected.
 - **Output.** Notices and the resulting path or URL go to standard error, so `--format json --share=local` still prints clean JSON on standard output.
 - **What a hash proves.** An unsigned report is tamper-evident only against accidental change, because anyone can recompute a hash after editing a file. A signature proves a holder of that key produced the report; compare the public key with one the signer published somewhere you trust. Neither proves the measurement was honest. Permalinks and reports are shared measurements, not certified evidence.
 
@@ -560,7 +560,7 @@ analytics, telemetry, or crash reporting.
 
 **To disable history:** Use `--no-history` or set `no_history = true` in TOML.
 
-**Sharing:** Nothing leaves your machine unless you pass `--share`. With `--share`, a result is uploaded only to the endpoint *you* configure, and the exact fields included are printed first (see [Sharing a result](#sharing-a-result)). `--share=local` writes a file and uploads nothing. Use `--share-anonymize` to redact your IP, ISP, approximate location, and the server host.
+**Sharing:** Nothing leaves your machine unless you pass `--share`. With `--share`, a result is uploaded only to the endpoint *you* configure, and the exact fields included are printed first (see [Sharing a result](#sharing-a-result)). `--share=local` writes a file and uploads nothing. Use `--share-anonymize` to redact your IP, ISP, approximate location, the server host, and the distance to the server.
 Use `--no-history=false` to override that setting for one run. Machine-readable formats (`--format json`,
 `--format jsonl`, `--format csv`) skip history saving automatically. The
 library API also does not persist history.

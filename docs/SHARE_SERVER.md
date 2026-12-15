@@ -17,7 +17,7 @@ unless `--share` is passed.
 | `--share` | Upload if an endpoint is configured; otherwise write a local report and say so. If the upload fails, write a local report and warn. |
 | `--share=local` | Always write a local report. Never uploads. |
 | `--share=url` | Upload, or fail. Rejected before the test starts if no endpoint is configured. |
-| `--share-anonymize` | Redact IP, ISP, approximate location and server host **before** hashing. |
+| `--share-anonymize` | Redact IP, ISP, approximate location, server host and server distance **before** hashing. |
 | `--share-sign-key <PATH>` | Sign the hash with an Ed25519 key. |
 
 Before any upload the CLI prints what will leave the machine. The endpoint must use
@@ -42,7 +42,10 @@ service must store and serve those exact bytes: the hash covers them.
 ```
 
 - `server_host` and `client_isp` are absent when `anonymized` is `true`. Inside
-  `result`, `client_ip` is `null` and `client_location` is absent in that case.
+  `result`, `client_ip` is `null`, `client_location` is absent and
+  `server.distance` is `null` in that case. The distance goes because, next to the
+  server's name, it would place the client on a ring around a known city. The
+  timestamp and the random per-run `test_id` are kept.
 - `client_isp` is present only if speedtest.net reported one. **ASN is not
   collected.**
 - `result` contains every metric of the run: `transport`, `termination_reason`,
