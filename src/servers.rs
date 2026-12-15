@@ -33,7 +33,9 @@ struct ServersWrapper {
 }
 
 const SPEEDTEST_SERVERS_URL: &str = "https://www.speedtest.net/speedtest-servers-static.php";
-const SPEEDTEST_CONFIG_URL: &str = "https://www.speedtest.net/api/ios-config.php";
+// The iOS config endpoint stopped returning coordinates; the classic config
+// still includes the client's lat/lon/isp/country.
+const SPEEDTEST_CONFIG_URL: &str = "https://www.speedtest.net/speedtest-config.php";
 
 /// Calculate distance between two geographic points using Haversine formula.
 ///
@@ -89,12 +91,12 @@ struct ClientInfo {
 /// Fetch client location from speedtest.net config API.
 ///
 /// Returns a [`crate::types::ClientLocation`] with coordinates and optional
-/// city/country information from the speedtest.net iOS config endpoint.
+/// city/country information from the speedtest.net config endpoint.
 ///
 /// # Errors
 ///
 /// Returns [`Error::Context`] if the response cannot be parsed or coordinates
-/// are missing.
+/// are missing or out of range.
 pub async fn fetch_client_location(client: &Client) -> Result<crate::types::ClientLocation, Error> {
     fetch_client_location_from_url(client, SPEEDTEST_CONFIG_URL).await
 }
@@ -118,7 +120,11 @@ async fn fetch_client_location_from_url(
         .text()
         .await?;
 
-    let config: ClientConfig = from_str(&response)?;
+    parse_client_location(&response)
+}
+
+fn parse_client_location(xml: &str) -> Result<crate::types::ClientLocation, Error> {
+    let config: ClientConfig = from_str(xml)?;
 
     match (config.client.lat, config.client.lon) {
         (Some(lat), Some(lon)) if valid_coordinates(lat, lon) => Ok(crate::types::ClientLocation {
@@ -128,10 +134,10 @@ async fn fetch_client_location_from_url(
             country: config.client.country,
             isp: config.client.isp,
         }),
-        _ => Err(Error::Context {
-            msg: "Could not parse client location from config".to_string(),
-            source: None,
-        }),
+        (Some(_), Some(_)) => Err(Error::context(
+            "Client coordinates in config response are out of range",
+        )),
+        _ => Err(Error::context("Config response has no client coordinates")),
     }
 }
 
@@ -484,6 +490,31 @@ pub async fn measure_latency_under_load(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn parse_client_location_reads_classic_config() {
+        let xml = r#"<settings><client ip="1.2.3.4" lat="43.4855" lon="-79.9831" isp="Rogers Cable" country="CA" /></settings>"#;
+        let loc = parse_client_location(xml).unwrap();
+        assert_eq!(loc.lat, 43.4855);
+        assert_eq!(loc.lon, -79.9831);
+        assert_eq!(loc.isp.as_deref(), Some("Rogers Cable"));
+        assert_eq!(loc.country.as_deref(), Some("CA"));
+        assert!(loc.city.is_none());
+    }
+
+    #[test]
+    fn parse_client_location_rejects_config_without_coordinates() {
+        let xml = r#"<settings><client ip="1.2.3.4" carriername="Rogers"></client></settings>"#;
+        let err = parse_client_location(xml).unwrap_err();
+        assert!(err.to_string().contains("no client coordinates"), "{err}");
+    }
+
+    #[test]
+    fn parse_client_location_rejects_out_of_range_coordinates() {
+        let xml = r#"<settings><client lat="100" lon="0"/></settings>"#;
+        let err = parse_client_location(xml).unwrap_err();
+        assert!(err.to_string().contains("out of range"), "{err}");
+    }
+
     use super::*;
 
     #[test]

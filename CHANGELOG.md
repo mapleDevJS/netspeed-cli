@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Client location lookup now uses `speedtest-config.php`; the iOS config endpoint no
+  longer returns coordinates, which caused a "could not determine client location"
+  warning on every run and disabled distance-based server ranking.
+
 ## [0.14.0] - 2026-12-15
 
 - Adopt a Contributor License Agreement (`CLA.md`) for **future** contributions,
