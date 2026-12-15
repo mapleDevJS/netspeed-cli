@@ -7,6 +7,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Add `docs/METHODOLOGY.md`, a versioned statement of how each metric is
+  measured (latency, jitter, packet loss, transfers, sustained throughput,
+  bufferbloat), how grades are computed, the known limitations, and where the
+  approach differs from Ookla's. The current methodology version is `1.0.0`; it
+  describes the behavior of 0.13.0 and no metric definition changed.
+- Add `methodology_version` to every JSON, JSONL and CSV result, to saved history
+  (older entries read as `1.0.0`), and to the footer of the human-readable
+  report. `netspeed-cli --methodology` prints the version and where to read it.
+  The CSV field is a new **last** column, `Methodology Version`; parsers that
+  read columns by position keep working if they ignore trailing columns.
+- Methodology version policy: `methodology_version` follows semantic versioning
+  and is independent of the crate version. A breaking change to a metric
+  definition bumps the **major** version, a new metric or field bumps the minor
+  version, and a wording fix bumps the patch version. Every methodology change is
+  recorded in this changelog and in the document's version history.
+- Add opt-in `--share[=auto|local|url]`, `--share-endpoint`, `--share-out`,
+  `--share-anonymize` and `--share-sign-key` (and the `share_endpoint`,
+  `share_sign_key` and `share_anonymize` config keys). `--share=local` writes a
+  self-contained HTML report with a SHA-256 content hash, an optional Ed25519
+  signature and verification instructions; `--share=url` uploads to a result
+  service you configure and prints a permalink, and fails before the test starts
+  if no endpoint is configured. `--share` with no endpoint, or with an upload
+  that fails, falls back to a local report with a notice. A privacy notice lists
+  exactly what is shared, and `--share-anonymize` redacts IP, ISP, approximate
+  location and server host before hashing. Nothing is uploaded or written without
+  `--share`, and there is no default endpoint. The contract for self-hosted
+  result services is in `docs/SHARE_SERVER.md`.
+- Add a benchmark suite under `benchmarks/` that compares netspeed-cli with
+  `iperf3` on a controlled link, with a speedtest-compatible `bench_server`
+  example, a hidden `--server-url` option to measure one explicit server, raw data
+  capture, and a comparison script. An optional script for the Ookla Speedtest CLI
+  is labeled non-commercial research use only. No comparison run has been
+  published yet; `benchmarks/RESULTS.md` says so.
+- Add a "Trust signals" section to the README linking the methodology, sharing
+  and benchmarks.
+
 ## [0.13.0] - 2026-12-15
 
 - Add opt-in `--protocol raw` (alias `tcp`) to measure over the Speedtest.net

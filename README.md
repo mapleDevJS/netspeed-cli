@@ -35,6 +35,7 @@ status 130 after cancelling the active operation.
 
 - [Quick start](#quick-start)
 - [Overview](#overview)
+- [Trust signals](#trust-signals)
 - [Installation](#installation)
 - [System requirements](#system-requirements)
 - [Usage](#usage)
@@ -77,6 +78,20 @@ Warm-up traffic is excluded from measurement. Throughput is sampled at intervals
 JSON/JSONL preserve the existing fields and add `transport`, `download_sustained_bps` / `upload_sustained_bps`, median and P90 fields, per-phase sample counts and confidence, and per-phase `termination_reason` (`max_bytes`, `duration`, or `safety_timeout`). `sustained_bps` and `median_bps` are download aliases for consumers that want the headline metric without a direction prefix. Prefer sustained throughput for the headline; `download` / `upload` and `*_avg_bps` remain arithmetic means for backward compatibility.
 
 Latency under load is measured concurrently with each transfer, and reported durations include setup and upload warm-up. Speeds, ping, jitter, and transfer diagnostics are measurements from this run; grades, ratings, and the short conclusion are calculations that depend on the selected profile and are not provider-certified service grades.
+
+The full definitions live in [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md). **Current methodology version: 1.0.0.** Every JSON, JSONL, and CSV result carries it as `methodology_version`, the human-readable report shows it in the footer, and `netspeed-cli --methodology` prints it. Breaking changes to a metric definition bump the major version and are announced in the [changelog](CHANGELOG.md).
+
+## Trust signals
+
+netspeed-cli is a young, community-maintained project and is not certified by anyone. These three things let you check its claims instead of taking them on trust:
+
+| Signal | What it is | Where |
+|---|---|---|
+| **Versioned methodology** | Exactly how each metric is measured, how grades are computed, and where the approach differs from Ookla's. Every result names the version it was produced under. | [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md) |
+| **Shareable, verifiable results** | `--share` publishes a result to a result service you choose, or writes a self-contained HTML report with a SHA-256 content hash and an optional Ed25519 signature. Opt-in; nothing is uploaded or written without it. | [Sharing a result](#sharing-a-result), [`docs/SHARE_SERVER.md`](docs/SHARE_SERVER.md) |
+| **Transparent benchmarks** | A reproducible harness comparing netspeed-cli with `iperf3` on a controlled link, publishing raw data and the cases where netspeed-cli loses. | [`benchmarks/`](benchmarks/README.md), [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md) |
+
+Be clear about the current state: the benchmark harness is in the repository, but **no comparison run has been published yet** (see [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md)). Until one is, nothing here claims that netspeed-cli's numbers match `iperf3`, Ookla Speedtest, or any other tool. Grades are heuristic interpretations, not provider-certified.
 
 ## Installation
 
@@ -212,6 +227,12 @@ netspeed-cli --show-config-path
 | `--ca-cert PATH` | Path to custom CA certificate file (PEM/DER) |
 | `--tls-version VERSION` | Minimum TLS version: `1.2` or `1.3` |
 | `--restrict-tls-domains` (`--pin-certs` alias) | Allow TLS connections only to speedtest.net and ookla.com domains, with normal certificate validation; does not restrict plain HTTP |
+| `--methodology` | Print the measurement methodology version and where to read it, then exit |
+| `--share[=MODE]` | Share the result after the test: `auto` (default; upload if an endpoint is configured, else write a local report), `local` (always write a hashed HTML report), or `url` (require a permalink). Opt-in; see [Sharing a result](#sharing-a-result) |
+| `--share-endpoint URL` | Base URL of a self-hosted result service (also `share_endpoint` in the config file). There is no default |
+| `--share-out PATH` | Where the local report is written (a file, or a directory; default: current directory) |
+| `--share-anonymize` | Redact IP, ISP, approximate location and server host from the shared result |
+| `--share-sign-key PATH` | Ed25519 private key (PKCS#8 PEM) used to sign the content hash (also `share_sign_key` in the config file) |
 | `--history` | Show test history with sparkline trends |
 | `--show-history-path` | Print the path to the local history file and exit |
 | `--no-history` | Run the test without saving its result |
@@ -256,6 +277,11 @@ csv_header = false
 ca_cert = "/path/to/ca.pem"
 tls_version = "1.2"
 pin_certs = false # Legacy config key for TLS domain restriction
+
+# Sharing (only used when --share is passed; the file never enables sharing by itself)
+# share_endpoint = "https://share.example"   # self-hosted result service; no default
+# share_sign_key = "/path/to/signing-key.pem" # Ed25519 PKCS#8 PEM
+# share_anonymize = false
 
 # Strict mode (validation errors fail; warnings remain nonfatal)
 strict = false
@@ -358,7 +384,7 @@ B+  450.2v  120.5^  12ms
 
 One-line JSON object:
 ```json
-{"status":"ok","server":{"id":"1234",...},"ping":5.2,"download":450230000,"phases":{"ping":{"state":"completed"},"download":{"state":"completed"},"upload":{"state":"completed"}}}
+{"status":"ok","methodology_version":"1.0.0","server":{"id":"1234",...},"ping":5.2,"download":450230000,"phases":{"ping":{"state":"completed"},"download":{"state":"completed"},"upload":{"state":"completed"}}}
 ```
 
 Runtime failures in JSON mode also emit a JSON object with a stable error envelope and a non-zero exit code:
@@ -380,9 +406,29 @@ Successful JSON and JSONL payloads also include per-phase state so scripts can d
 ### CSV
 
 ```
-Server ID,Sponsor,Server Name,Timestamp,Distance,Ping,Jitter,Packet Loss,Download,Download Peak,Upload,Upload Peak,IP Address
-1234,Rogers,Toronto,2026-04-04T12:00:00Z,12.0,5.2,1.3,0.0,450230000.0,520100000.0,120450000.0,145800000.0,192.168.1.1
+Server ID,Sponsor,Server Name,Timestamp,Distance,Ping,Jitter,Packet Loss,Download,Download Peak,Upload,Upload Peak,IP Address,Methodology Version
+1234,Rogers,Toronto,2026-04-04T12:00:00Z,12.0,5.2,1.3,0.0,450230000.0,520100000.0,120450000.0,145800000.0,192.168.1.1,1.0.0
 ```
+
+`Methodology Version` is the last column, added in 0.14.0. Parsers that read columns by position are unaffected as long as they ignore extra trailing columns.
+
+## Sharing a result
+
+`--share` is opt-in. Without it, nothing is uploaded and no file is written, and the standard output of every format is unchanged apart from the `methodology_version` field.
+
+```bash
+netspeed-cli --share=local                     # write a self-contained HTML report, print its path
+netspeed-cli --share=local --share-sign-key signing-key.pem
+netspeed-cli --share --share-endpoint https://share.example   # upload, print a permalink
+netspeed-cli --share=url --share-endpoint https://share.example --share-anonymize
+```
+
+- **Local report.** One HTML file with no external assets and no scripts. It embeds the exact result, its SHA-256 content hash, an optional Ed25519 signature and public key, and step-by-step verification commands. The same result always produces the same hash.
+- **Permalink.** The result is uploaded to a result service you configure and a stable read-only URL is printed. There is no default service and the project does not run one; anyone can self-host one by implementing [`docs/SHARE_SERVER.md`](docs/SHARE_SERVER.md).
+- **Fallbacks.** `--share` with no endpoint writes a local report and says so. `--share=url` with no endpoint fails immediately, before the test starts. `--share` with an endpoint that fails also falls back to a local report with a warning.
+- **Privacy.** Before sharing, a notice lists exactly what is included: measurements, test settings, server id, name, sponsor, country and host, your public IP address, approximate location and ISP. `--share-anonymize` removes IP, ISP, location and server host before the hash is computed. ASN is not collected.
+- **Output.** Notices and the resulting path or URL go to standard error, so `--format json --share=local` still prints clean JSON on standard output.
+- **What a hash proves.** An unsigned report is tamper-evident only against accidental change, because anyone can recompute a hash after editing a file. A signature proves a holder of that key produced the report; compare the public key with one the signer published somewhere you trust. Neither proves the measurement was honest. Permalinks and reports are shared measurements, not certified evidence.
 
 ## Features
 
@@ -513,6 +559,8 @@ requests reveal your network address to those services. The CLI includes no
 analytics, telemetry, or crash reporting.
 
 **To disable history:** Use `--no-history` or set `no_history = true` in TOML.
+
+**Sharing:** Nothing leaves your machine unless you pass `--share`. With `--share`, a result is uploaded only to the endpoint *you* configure, and the exact fields included are printed first (see [Sharing a result](#sharing-a-result)). `--share=local` writes a file and uploads nothing. Use `--share-anonymize` to redact your IP, ISP, approximate location, and the server host.
 Use `--no-history=false` to override that setting for one run. Machine-readable formats (`--format json`,
 `--format jsonl`, `--format csv`) skip history saving automatically. The
 library API also does not persist history.

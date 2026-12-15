@@ -89,6 +89,28 @@ Warm-up and byte caps, upload payload sizing, sampling limits, and the
 interpretation of short or capped runs are documented in the README's
 Measurement limits section.
 
+## Methodology Version and Sharing
+
+`methodology.rs` holds `METHODOLOGY_VERSION`, the single source of truth for the
+`methodology_version` field in JSON, JSONL, CSV, history, the human-readable
+footer, and shared reports. It versions `docs/METHODOLOGY.md` independently of the
+crate version. `TestResult` carries it with a serde default, so history written
+before the field existed still loads.
+
+`share/` implements the opt-in `--share` feature and runs only after output and
+history persistence, never during measurement. `payload.rs` builds the shared
+document (optionally anonymized *before* hashing), `canonical.rs` produces the
+deterministic bytes that are hashed, `sign.rs` adds an optional Ed25519 signature,
+`report.rs` renders the self-contained HTML report, and `upload.rs` posts to a
+user-configured result service (`docs/SHARE_SERVER.md`). Server host and ISP are
+carried in a `ShareContext` rather than `TestResult`, so default output is
+unchanged. Share settings are validated in `Orchestrator::new`, so a bad
+`--share=url` fails before a test starts.
+
+`--server-url` (hidden) replaces speedtest.net discovery with one explicit server
+for benchmarks and tests; `examples/bench_server.rs` is a speedtest-compatible
+fixture for it, used by `benchmarks/`.
+
 ## Testing and Quality Gates
 
 - Unit tests cover pure functions, serialization, and measurement algorithms.
@@ -97,6 +119,8 @@ Measurement limits section.
 - Criterion benchmarks cover bandwidth calculations, distance, formatting,
   and validation. Regression comparisons run for main-targeting pull requests
   and manual dispatches.
+- `benchmarks/` compares measured throughput with `iperf3` on a controlled
+  link; see `benchmarks/README.md`. It is a manual suite, not a CI gate.
 - CI checks formatting, Clippy, tests, docs, package contents, generated docs,
   dependency policy, and the Rust 1.86 minimum supported version. Coverage
   enforcement runs on main-targeting pull requests and manual dispatches.
@@ -116,6 +140,8 @@ Measurement limits section.
 | `servers.rs`, `endpoints.rs` | Server discovery and canonical endpoint derivation |
 | `formatter/`, `result_processor.rs`, `output.rs` | Result enrichment and output |
 | `storage.rs`, `history.rs` | Storage interfaces and file-backed history |
+| `methodology.rs` | Methodology version constant and `--methodology` text |
+| `share/` | Opt-in result sharing: payload, canonical hash, signature, HTML report, upload |
 | `http.rs`, `http_client.rs` | HTTP client settings and abstraction |
 | `types.rs`, `error.rs` | Shared data types and error model |
 | `live.rs`, `progress.rs`, `terminal.rs`, `theme.rs` | Scoped live renderer, progress feedback, terminal capabilities, and styling |
@@ -131,4 +157,5 @@ Measurement limits section.
 | `jiff` | Date and time support |
 | `indicatif`, `owo-colors`, `console` | Terminal progress, inline rendering, and styling |
 | `thiserror` | Typed error definitions |
+| `sha2`, `ed25519-dalek` | Content hash and optional signature for shared results |
 | `wiremock`, `criterion`, `proptest` | Network, performance, and property testing |
