@@ -14,7 +14,7 @@ use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
 /// Default measurement byte cap (256 MiB) preserved from the original release.
 pub const DEFAULT_MEASUREMENT_BYTES: u64 = 256 * 1024 * 1024;
@@ -528,34 +528,47 @@ async fn warmup_download(
     Ok(())
 }
 
-async fn measurement_download(
-    stream: &mut tokio::net::TcpStream,
+async fn measurement_download<S>(
+    stream: &mut S,
     deadline: tokio::time::Instant,
     budget: u64,
     state: &LoopState,
     interval: u64,
-) -> Result<(), Error> {
+) -> Result<(), Error>
+where
+    S: AsyncRead + AsyncWrite + Unpin,
+{
     let mut received: u64 = 0;
     let mut buf = vec![0u8; 256 * 1024];
     while received < budget && tokio::time::Instant::now() < deadline {
         let chunk = RAW_DOWNLOAD_CHUNK.min(budget - received);
-        if tokio::time::timeout_at(
+        match tokio::time::timeout_at(
             deadline,
             stream.write_all(format!("DOWNLOAD {chunk}\n").as_bytes()),
         )
         .await
-        .is_err()
         {
-            break;
+            Err(_) => break,
+            Ok(Err(e)) => {
+                if received == 0 {
+                    return Err(Error::DownloadFailure(format!(
+                        "raw TCP download write error: {e}"
+                    )));
+                }
+                break;
+            }
+            Ok(Ok(())) => {}
         }
         let mut remaining = chunk;
-        let mut failed = false;
+        // A closed or broken connection ends the stream; looping again would
+        // spin on immediate EOF/errors until the deadline.
+        let mut stream_ended = false;
         while remaining > 0 {
             let want = buf.len().min(remaining as usize);
             match tokio::time::timeout_at(deadline, stream.read(&mut buf[..want])).await {
                 Ok(Ok(0)) => {
-                    failed = received == 0;
-                    remaining = 0;
+                    stream_ended = true;
+                    break;
                 }
                 Ok(Ok(n)) => {
                     remaining -= n as u64;
@@ -568,15 +581,13 @@ async fn measurement_download(
                             "raw TCP download read error: {e}"
                         )));
                     }
-                    failed = true;
-                    remaining = 0;
+                    stream_ended = true;
+                    break;
                 }
-                Err(_) => {
-                    remaining = 0;
-                }
+                Err(_) => break,
             }
         }
-        if failed {
+        if stream_ended {
             break;
         }
     }
@@ -1113,5 +1124,43 @@ mod tests {
         assert_eq!(result.termination_reason, TerminationReason::Duration);
         assert!(result.total_bytes > 0);
         handle.abort();
+    }
+
+    #[tokio::test]
+    async fn raw_download_stops_when_peer_closes_after_partial_data() {
+        use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+        let (mut client, mut peer) = tokio::io::duplex(4096);
+        tokio::spawn(async move {
+            let mut byte = [0u8; 1];
+            // Consume the DOWNLOAD command line, send a little data, then hang up.
+            while peer.read(&mut byte).await.is_ok_and(|n| n == 1) && byte[0] != b'\n' {}
+            let _ = peer.write_all(&[0xAB; 100]).await;
+        });
+        let state = LoopState::new(1_000_000, Arc::new(Tracker::hidden("Download")));
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(30);
+        let outcome = tokio::time::timeout(
+            Duration::from_secs(2),
+            measurement_download(&mut client, deadline, 1_000_000, &state, 50),
+        )
+        .await;
+        assert!(
+            matches!(outcome, Ok(Ok(()))),
+            "must end promptly on peer close, got {outcome:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn raw_download_errors_when_peer_closes_before_any_data() {
+        let (mut client, peer) = tokio::io::duplex(4096);
+        drop(peer);
+        let state = LoopState::new(1_000_000, Arc::new(Tracker::hidden("Download")));
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(30);
+        let outcome = tokio::time::timeout(
+            Duration::from_secs(2),
+            measurement_download(&mut client, deadline, 1_000_000, &state, 50),
+        )
+        .await
+        .expect("must not spin until the deadline");
+        assert!(matches!(outcome, Err(Error::DownloadFailure(_))));
     }
 }
