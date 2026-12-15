@@ -84,6 +84,9 @@ fn test_config_from_source_only_network() {
             ca_cert: Some("/path/to/ca.pem".to_string()),
             tls_version: Some("1.3".to_string()),
             pin_certs: Some(true),
+            protocol: None,
+            duration: None,
+            unlimited_bytes: None,
         },
         ..Default::default()
     };
@@ -172,6 +175,9 @@ fn test_config_from_source_fully_custom() {
             ca_cert: None,
             tls_version: Some("1.2".to_string()),
             pin_certs: None,
+            protocol: None,
+            duration: None,
+            unlimited_bytes: None,
         },
         servers: ServerSource {
             server_ids: vec!["42".to_string()],

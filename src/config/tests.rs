@@ -324,6 +324,9 @@ fn test_network_config_from_source_all_fields() {
         ca_cert: Some("/path/to/cert".to_string()),
         tls_version: Some("1.3".to_string()),
         pin_certs: Some(true),
+        protocol: None,
+        duration: None,
+        unlimited_bytes: None,
     };
     let file = File::default();
     let merge_bool = |cli: Option<bool>, file: Option<bool>| cli.or(file).unwrap_or(false);
@@ -1590,6 +1593,9 @@ fn test_network_source_custom() {
         ca_cert: Some("/path/to/ca.pem".to_string()),
         tls_version: Some("1.3".to_string()),
         pin_certs: Some(true),
+        protocol: None,
+        duration: None,
+        unlimited_bytes: None,
     };
     assert_eq!(src.source, Some("0.0.0.0".to_string()));
     assert_eq!(src.timeout, 60);
@@ -2161,4 +2167,66 @@ fn test_config_clone_preserves_all_fields() {
     assert_eq!(cloned.servers.exclude_ids, vec!["xyz".to_string()]);
     assert_eq!(cloned.custom_user_agent, Some("TestAgent".to_string()));
     assert!(cloned.strict);
+}
+
+#[test]
+fn test_file_parses_protocol_and_duration() {
+    let toml_str = r#"
+protocol = "raw"
+duration = "30s"
+unlimited_bytes = true
+"#;
+    let file: File = toml::from_str(toml_str).unwrap();
+    assert_eq!(file.protocol, Some(crate::cli::TransportType::Raw));
+    assert_eq!(file.duration, Some(std::time::Duration::from_secs(30)));
+    assert_eq!(file.unlimited_bytes, Some(true));
+}
+
+#[test]
+fn test_file_parses_tcp_protocol_alias() {
+    let file: File = toml::from_str("protocol = \"tcp\"\n").unwrap();
+    assert_eq!(file.protocol, Some(crate::cli::TransportType::Raw));
+}
+
+#[test]
+fn test_file_protocol_invalid_value_fails() {
+    let result: Result<File, _> = toml::from_str("protocol = \"carrier-pigeon\"\n");
+    assert!(result.is_err());
+}
+
+#[test]
+fn test_termination_policy_precedence() {
+    // Duration wins over unlimited; default is the 256 MiB cap.
+    let source = ConfigSource {
+        network: NetworkSource {
+            duration: Some(std::time::Duration::from_secs(10)),
+            unlimited_bytes: Some(true),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let config = Config::from_source(&source);
+    assert_eq!(
+        config.termination_policy(),
+        crate::transport::TerminationPolicy::Duration(std::time::Duration::from_secs(10))
+    );
+
+    let source = ConfigSource {
+        network: NetworkSource {
+            unlimited_bytes: Some(true),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let config = Config::from_source(&source);
+    assert_eq!(
+        config.termination_policy(),
+        crate::transport::TerminationPolicy::Unlimited
+    );
+
+    let config = Config::from_source(&ConfigSource::default());
+    assert_eq!(
+        config.termination_policy(),
+        crate::transport::TerminationPolicy::MaxBytes(crate::transport::DEFAULT_MEASUREMENT_BYTES)
+    );
 }

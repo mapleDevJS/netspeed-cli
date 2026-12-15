@@ -66,7 +66,17 @@ Runtime behavior highlights:
 
 Download and upload each warm connections for up to one second (16 MiB total), then measure for up to five seconds (256 MiB total). Upload payloads adapt from 200 KB to 2 MB to reduce request overhead. These caps apply across all streams, including `--single`; hitting a data cap ends the phase early. Download bytes are capped as response chunks arrive. Warm-up is excluded from measured bytes and samples. Upload bytes are counted as HTTP consumes request-body chunks, excluding warm-up traffic; at least one request must complete successfully. Slow requests are cancelled at the phase deadline.
 
-Peak speed and stability use interval throughput samples, including zero-throughput stalls. Very short or capped runs provide less evidence about sustained speed. Latency under load is measured concurrently with each transfer, and reported durations include setup and upload warm-up. Speeds, ping, jitter, and transfer diagnostics are measurements from this run; grades, ratings, and the short conclusion are calculations that depend on the selected profile and are not provider-certified service grades.
+For gigabit+ measurements, `--protocol raw` selects the Speedtest.net raw TCP socket transport on port 8080; HTTP remains the default. Raw mode fails with a diagnostic if the socket endpoint is unavailable. `--protocol auto` tries raw TCP and prints a warning before falling back to HTTP. Raw TCP is opt-in because server and network support varies.
+
+Use `--duration 30s` to run each measurement phase for that wall-clock duration, or `--unlimited-bytes` to remove the byte cap while retaining a 120 second safety timeout. Duration runs also have a 120 second hard ceiling. These modes can transfer substantially more data and are intended for controlled sustained-throughput tests. Example: `netspeed-cli --protocol raw --duration 30s`.
+
+### Measurement methodology
+
+Warm-up traffic is excluded from measurement. Throughput is sampled at intervals during the measurement phase, including zero-throughput stalls. The report retains the arithmetic mean (`avg_bps`) for compatibility, and reports the median, P90, peak, sample count, and a sustained headline. Sustained throughput sorts the interval samples, discards the bottom 30% and top 10%, then takes the 90th percentile of the remaining middle band. With fewer than five samples it falls back to the median. Confidence is low when fewer than ten samples are available or the 256 MiB byte cap ended the phase; capped phases therefore explicitly warn that the limit constrained the evidence. These statistics describe the observed run and are not a guarantee of long-term service performance.
+
+JSON/JSONL preserve the existing fields and add `transport`, `download_sustained_bps` / `upload_sustained_bps`, median and P90 fields, per-phase sample counts and confidence, and per-phase `termination_reason` (`max_bytes`, `duration`, or `safety_timeout`). `sustained_bps` and `median_bps` are download aliases for consumers that want the headline metric without a direction prefix. Prefer sustained throughput for the headline; `download` / `upload` and `*_avg_bps` remain arithmetic means for backward compatibility.
+
+Latency under load is measured concurrently with each transfer, and reported durations include setup and upload warm-up. Speeds, ping, jitter, and transfer diagnostics are measurements from this run; grades, ratings, and the short conclusion are calculations that depend on the selected profile and are not provider-certified service grades.
 
 ## Installation
 

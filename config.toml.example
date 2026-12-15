@@ -20,6 +20,15 @@ bytes = false                # Display values in bytes instead of bits
 # Timeout in seconds (1-300)
 timeout = 10
 
+# Transfer protocol: "http" (default), "raw"/"tcp" (port 8080), or "auto"
+# protocol = "raw"
+
+# Optional sustained measurement duration per transfer phase (max 120 seconds)
+# duration = "30s"
+
+# Remove the byte cap; a 120 second safety timeout remains
+# unlimited_bytes = true
+
 # User profile (gamer, streamer, remote-worker, power-user, casual)
 profile = \"power-user\"
 

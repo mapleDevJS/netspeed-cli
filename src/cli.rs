@@ -4,6 +4,21 @@ use clap::{Parser, ValueEnum};
 // Shared validation functions (also used by build.rs via include!)
 include!("validate.rs");
 
+/// Transport protocol type for data transfer.
+#[derive(Clone, Copy, Debug, Default, ValueEnum, PartialEq, Eq)]
+pub enum TransportType {
+    /// Standard HTTP/HTTPS (default, compatible with all servers)
+    #[value(name = "http")]
+    #[default]
+    Http,
+    /// Raw TCP socket protocol on port 8080 (for gigabit+ testing)
+    #[value(name = "raw", alias = "tcp")]
+    Raw,
+    /// Try raw first, fall back to HTTP with warning
+    #[value(name = "auto")]
+    Auto,
+}
+
 #[derive(Parser, Debug)]
 #[allow(clippy::struct_excessive_bools)]
 #[allow(deprecated)]
@@ -35,6 +50,12 @@ Examples:
   netspeed-cli --minimal                 Use ASCII/plain output
   netspeed-cli --no-live-ui              Suppress interactive progress rendering
   netspeed-cli --quiet                   Suppress progress output
+
+Measurement methodology:
+  Warm-up samples are excluded. Sustained speed is the P90 of interval samples
+  after trimming the lowest 30% and highest 10%; fewer than 5 samples fall back
+  to the median. A low-confidence warning marks measurements limited by the
+  default byte cap. JSON/JSONL also include transport and termination reason.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 )]
 #[derive(Default)]
@@ -245,6 +266,82 @@ pub struct Args {
         long_help = "Restrict TLS connections to speedtest.net and ookla.com domains.\nThis is a domain allowlist, not certificate or public-key pinning. It only\napplies to TLS connections; plain HTTP is not restricted. Normal rustls/webpki\ncertificate-chain and hostname validation still run. The legacy --pin-certs\nflag remains available as an alias."
     )]
     pub pin_certs: Option<bool>,
+
+    /// Transport protocol for data transfer
+    ///
+    /// http: Standard HTTP/HTTPS (default, compatible with all servers)
+    /// raw:  Raw TCP socket protocol on port 8080 (for gigabit+ testing)
+    /// auto: Try raw first, fall back to HTTP with warning
+    #[arg(long, value_enum, default_value = "http")]
+    pub protocol: TransportType,
+
+    /// Run each measurement phase for a fixed duration (e.g., 10s, 30s, 60s)
+    ///
+    /// Overrides the default 256 MiB byte cap. Use for sustained throughput testing.
+    /// The phase duration is capped at the 120 second safety limit.
+    #[arg(long, value_name = "DURATION", value_parser = parse_duration_value)]
+    pub duration: Option<std::time::Duration>,
+
+    /// Remove the byte cap entirely (no 256 MiB limit)
+    ///
+    /// Intended for controlled environments where data usage is not a concern.
+    /// A hard safety timeout of 120 seconds still applies.
+    #[arg(long, action = ArgAction::Set, default_missing_value = "true", num_args = 0..=1)]
+    pub unlimited_bytes: Option<bool>,
+}
+
+/// Parse a duration like `10s`, `30s`, `2m`, `1h`, `1m30s`, `500ms`, or a bare
+/// number of seconds. Kept dependency-free because `build.rs` includes this file.
+pub(crate) fn parse_duration_value(s: &str) -> Result<std::time::Duration, String> {
+    let original = s;
+    let mut rest = s.trim();
+    if rest.is_empty() {
+        return Err(format!("Invalid duration: '{original}'"));
+    }
+    let mut total = std::time::Duration::ZERO;
+    let mut saw_component = false;
+    while !rest.is_empty() {
+        let num_end = rest
+            .find(|c: char| !(c.is_ascii_digit() || c == '.'))
+            .unwrap_or(rest.len());
+        if num_end == 0 {
+            return Err(format!("Invalid duration: '{original}'"));
+        }
+        let value: f64 = rest[..num_end]
+            .parse()
+            .map_err(|_| format!("Invalid duration: '{original}'"))?;
+        if !value.is_finite() || value < 0.0 {
+            return Err(format!("Invalid duration: '{original}'"));
+        }
+        let after = &rest[num_end..];
+        let (unit_secs, unit_len): (f64, usize) = if let Some(r) = after.strip_prefix("ms") {
+            let _ = r;
+            (0.001, 2)
+        } else if let Some(_r) = after.strip_prefix("s") {
+            (1.0, 1)
+        } else if after.starts_with('m') {
+            (60.0, 1)
+        } else if after.starts_with('h') {
+            (3600.0, 1)
+        } else if after.is_empty() {
+            (1.0, 0)
+        } else {
+            return Err(format!("Invalid duration: '{original}'"));
+        };
+        total += std::time::Duration::from_secs_f64(value * unit_secs);
+        saw_component = true;
+        rest = &after[unit_len..];
+        // A bare number is only valid as the whole value.
+        if unit_len == 0 && !rest.is_empty() {
+            return Err(format!("Invalid duration: '{original}'"));
+        }
+    }
+    if !saw_component || total.is_zero() {
+        return Err(format!(
+            "Invalid duration: '{original}'. Duration must be greater than 0 (e.g. 10s, 30s, 60s)"
+        ));
+    }
+    Ok(total)
 }
 
 fn validate_csv_delimiter(s: &str) -> Result<char, String> {
@@ -498,5 +595,58 @@ mod tests {
         assert!(result.is_err());
         let err = result.unwrap_err();
         assert!(err.contains("not a file"));
+    }
+
+    #[test]
+    fn test_parse_duration_values() {
+        assert_eq!(
+            parse_duration_value("30s").unwrap(),
+            std::time::Duration::from_secs(30)
+        );
+        assert_eq!(
+            parse_duration_value("2m").unwrap(),
+            std::time::Duration::from_secs(120)
+        );
+        assert_eq!(
+            parse_duration_value("1m30s").unwrap(),
+            std::time::Duration::from_secs(90)
+        );
+        assert_eq!(
+            parse_duration_value("500ms").unwrap(),
+            std::time::Duration::from_millis(500)
+        );
+        assert_eq!(
+            parse_duration_value("45").unwrap(),
+            std::time::Duration::from_secs(45)
+        );
+    }
+
+    #[test]
+    fn test_parse_duration_rejects_zero_and_garbage() {
+        assert!(parse_duration_value("0s").is_err());
+        assert!(parse_duration_value("abc").is_err());
+        assert!(parse_duration_value("").is_err());
+        assert!(parse_duration_value("-5s").is_err());
+    }
+
+    #[test]
+    fn test_protocol_flag_values() {
+        let args = Args::parse_from(["netspeed-cli", "--protocol", "raw"]);
+        assert_eq!(args.protocol, TransportType::Raw);
+        let args = Args::parse_from(["netspeed-cli", "--protocol", "tcp"]);
+        assert_eq!(args.protocol, TransportType::Raw);
+        let args = Args::parse_from(["netspeed-cli", "--protocol", "auto"]);
+        assert_eq!(args.protocol, TransportType::Auto);
+        let args = Args::parse_from(["netspeed-cli"]);
+        assert_eq!(args.protocol, TransportType::Http);
+    }
+
+    #[test]
+    fn test_duration_and_unlimited_flags() {
+        let args = Args::parse_from(["netspeed-cli", "--duration", "30s"]);
+        assert_eq!(args.duration, Some(std::time::Duration::from_secs(30)));
+        assert_eq!(args.unlimited_bytes, None);
+        let args = Args::parse_from(["netspeed-cli", "--unlimited-bytes"]);
+        assert_eq!(args.unlimited_bytes, Some(true));
     }
 }

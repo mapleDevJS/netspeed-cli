@@ -4,7 +4,7 @@
 .SH NAME
 netspeed\-cli \- Test internet bandwidth via speedtest.net servers
 .SH SYNOPSIS
-\fBnetspeed\-cli\fR [\fB\-\-no\-download\fR] [\fB\-\-no\-upload\fR] [\fB\-\-single\fR] [\fB\-\-bytes\fR] [\fB\-\-simple\fR] [\fB\-\-csv\fR] [\fB\-\-csv\-delimiter\fR] [\fB\-\-csv\-header\fR] [\fB\-\-json\fR] [\fB\-\-format\fR] [\fB\-\-list\fR] [\fB\-\-server\fR] [\fB\-\-exclude\fR] [\fB\-\-source\fR] [\fB\-\-timeout\fR] [\fB\-\-generate\-completion\fR] [\fB\-\-history\fR] [\fB\-\-show\-history\-path\fR] [\fB\-\-no\-history\fR] [\fB\-\-quiet\fR] [\fB\-\-no\-live\-ui\fR] [\fB\-\-dry\-run\fR] [\fB\-\-no\-emoji\fR] [\fB\-\-minimal\fR] [\fB\-\-profile\fR] [\fB\-\-theme\fR] [\fB\-\-show\-config\-path\fR] [\fB\-\-strict\-config\fR] [\fB\-\-ca\-cert\fR] [\fB\-\-tls\-version\fR] [\fB\-\-restrict\-tls\-domains\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR]
+\fBnetspeed\-cli\fR [\fB\-\-no\-download\fR] [\fB\-\-no\-upload\fR] [\fB\-\-single\fR] [\fB\-\-bytes\fR] [\fB\-\-simple\fR] [\fB\-\-csv\fR] [\fB\-\-csv\-delimiter\fR] [\fB\-\-csv\-header\fR] [\fB\-\-json\fR] [\fB\-\-format\fR] [\fB\-\-list\fR] [\fB\-\-server\fR] [\fB\-\-exclude\fR] [\fB\-\-source\fR] [\fB\-\-timeout\fR] [\fB\-\-generate\-completion\fR] [\fB\-\-history\fR] [\fB\-\-show\-history\-path\fR] [\fB\-\-no\-history\fR] [\fB\-\-quiet\fR] [\fB\-\-no\-live\-ui\fR] [\fB\-\-dry\-run\fR] [\fB\-\-no\-emoji\fR] [\fB\-\-minimal\fR] [\fB\-\-profile\fR] [\fB\-\-theme\fR] [\fB\-\-show\-config\-path\fR] [\fB\-\-strict\-config\fR] [\fB\-\-ca\-cert\fR] [\fB\-\-tls\-version\fR] [\fB\-\-restrict\-tls\-domains\fR] [\fB\-\-protocol\fR] [\fB\-\-duration\fR] [\fB\-\-unlimited\-bytes\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR]
 .SH DESCRIPTION
 Test internet bandwidth via speedtest.net servers.
 .PP
@@ -305,6 +305,43 @@ true
 false
 .RE
 .TP
+\fB\-\-protocol\fR \fI<PROTOCOL>\fR [default: http]
+Transport protocol for data transfer
+
+http: Standard HTTP/HTTPS (default, compatible with all servers) raw:  Raw TCP socket protocol on port 8080 (for gigabit+ testing) auto: Try raw first, fall back to HTTP with warning
+.br
+
+.br
+\fIPossible values:\fR
+.RS 14
+.IP \(bu 2
+http: Standard HTTP/HTTPS (default, compatible with all servers)
+.IP \(bu 2
+raw: Raw TCP socket protocol on port 8080 (for gigabit+ testing)
+.IP \(bu 2
+auto: Try raw first, fall back to HTTP with warning
+.RE
+.TP
+\fB\-\-duration\fR \fI<DURATION>\fR
+Run each measurement phase for a fixed duration (e.g., 10s, 30s, 60s)
+
+Overrides the default 256 MiB byte cap. Use for sustained throughput testing. The phase duration is capped at the 120 second safety limit.
+.TP
+\fB\-\-unlimited\-bytes\fR [\fI<UNLIMITED_BYTES>\fR]
+Remove the byte cap entirely (no 256 MiB limit)
+
+Intended for controlled environments where data usage is not a concern. A hard safety timeout of 120 seconds still applies.
+.br
+
+.br
+\fIPossible values:\fR
+.RS 14
+.IP \(bu 2
+true
+.IP \(bu 2
+false
+.RE
+.TP
 \fB\-h\fR, \fB\-\-help\fR
 Print help (see a summary with \*(Aq\-h\*(Aq)
 .TP
@@ -322,6 +359,12 @@ Examples:
   netspeed\-cli \-\-minimal                 Use ASCII/plain output
   netspeed\-cli \-\-no\-live\-ui              Suppress interactive progress rendering
   netspeed\-cli \-\-quiet                   Suppress progress output
+
+Measurement methodology:
+  Warm\-up samples are excluded. Sustained speed is the P90 of interval samples
+  after trimming the lowest 30% and highest 10%; fewer than 5 samples fall back
+  to the median. A low\-confidence warning marks measurements limited by the
+  default byte cap. JSON/JSONL also include transport and termination reason.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 .SH VERSION
 v0.12.0

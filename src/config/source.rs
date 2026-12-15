@@ -130,6 +130,12 @@ pub struct NetworkSource {
     pub tls_version: Option<String>,
     /// Restrict TLS connections to speedtest.net and ookla.com domains.
     pub pin_certs: Option<bool>,
+    /// Transport protocol for data transfer (http, raw, auto)
+    pub protocol: Option<crate::cli::TransportType>,
+    /// Run each measurement phase for a fixed duration
+    pub duration: Option<std::time::Duration>,
+    /// Remove the byte cap entirely
+    pub unlimited_bytes: Option<bool>,
 }
 
 impl Default for NetworkSource {
@@ -140,6 +146,9 @@ impl Default for NetworkSource {
             ca_cert: None,
             tls_version: None,
             pin_certs: None,
+            protocol: None,
+            duration: None,
+            unlimited_bytes: None,
         }
     }
 }
@@ -259,6 +268,9 @@ impl ConfigSource {
                 ca_cert: args.ca_cert.clone(),
                 tls_version: args.tls_version.clone(),
                 pin_certs: args.pin_certs,
+                protocol: Some(args.protocol),
+                duration: args.duration,
+                unlimited_bytes: args.unlimited_bytes,
             },
             servers: ServerSource {
                 server_ids: args.server.clone(),

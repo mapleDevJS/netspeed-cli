@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+- Add opt-in `--protocol raw` (alias `tcp`) to measure over the Speedtest.net
+  raw TCP socket protocol on port 8080, and `--protocol auto` to try raw first
+  and fall back to HTTP with a warning. HTTP remains the default. Also available
+  as `protocol` in the config file and `TestOptions::protocol` for Rust callers.
+- Add `--duration` to run each measurement phase for a fixed wall-clock time and
+  `--unlimited-bytes` to remove the 256 MiB byte cap. Both stay bounded by a
+  120 second safety timeout. Also available as `duration` and `unlimited_bytes`
+  in the config file and `TestOptions`.
+- Add transport, sustained, median (P50) and P90 throughput, per-phase sample
+  counts and confidence, and the reason each transfer ended to JSON and JSONL
+  output and to the terminal reports. Existing fields are unchanged.
+- `--source` is only supported with `--protocol http`; combining it with `raw`
+  or `auto` returns an error because the raw TCP transport cannot bind a source
+  address.
+
 ## [0.12.0] - 2026-12-13
 
 - Add `--no-history` and `--show-history-path` for local result history.
