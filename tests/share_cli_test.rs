@@ -95,10 +95,8 @@ fn share_with_an_unreadable_signing_key_is_rejected_up_front() {
 #[test]
 fn share_options_without_share_are_a_usage_error() {
     let home = tempfile::tempdir().unwrap();
-    for flag in ["--share-anonymize"] {
-        let output = netspeed(home.path(), &[flag]);
-        assert_eq!(output.status.code(), Some(USAGE_ERROR), "{flag}");
-    }
+    let output = netspeed(home.path(), &["--share-anonymize"]);
+    assert_eq!(output.status.code(), Some(USAGE_ERROR));
     let output = netspeed(home.path(), &["--share-out", "somewhere"]);
     assert_eq!(output.status.code(), Some(USAGE_ERROR));
 }
@@ -217,7 +215,7 @@ fn share_local_end_to_end_against_the_bench_server() {
     let marker = "id=\"netspeed-result\">";
     let start = html.find(marker).unwrap() + marker.len();
     let end = html[start..].find("</script>").unwrap() + start;
-    let hash = netspeed_cli::share::canonical::sha256_hex(html[start..end].as_bytes());
+    let hash = netspeed_cli::share::canonical::sha256_hex(&html.as_bytes()[start..end]);
     assert!(
         html.contains(&hash),
         "embedded payload must hash to the shown hash"

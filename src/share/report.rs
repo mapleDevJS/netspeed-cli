@@ -309,12 +309,14 @@ mod tests {
     }
 
     fn sample() -> TestResult {
-        let mut result = TestResult::default();
-        result.version = "0.14.0".into();
-        result.timestamp = "2026-12-15T10:11:12Z".into();
-        result.download_sustained_bps = Some(940_000_000.0);
-        result.download_sample_count = Some(120);
-        result.ping = Some(12.34);
+        let mut result = TestResult {
+            version: "0.14.0".into(),
+            timestamp: "2026-12-15T10:11:12Z".into(),
+            download_sustained_bps: Some(940_000_000.0),
+            download_sample_count: Some(120),
+            ping: Some(12.34),
+            ..Default::default()
+        };
         result.server.sponsor = "Acme".into();
         result
     }

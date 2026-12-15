@@ -5,11 +5,13 @@ use crate::types::ClientLocation;
 const SEED: [u8; 32] = [42; 32];
 
 fn fixed_result() -> TestResult {
-    let mut result = TestResult::default();
-    result.status = "ok".into();
-    result.version = "0.14.0".into();
-    result.test_id = Some("00000000-0000-4000-8000-000000000000".into());
-    result.timestamp = "2026-12-15T10:11:12.123456789Z".into();
+    let mut result = TestResult {
+        status: "ok".into(),
+        version: "0.14.0".into(),
+        test_id: Some("00000000-0000-4000-8000-000000000000".into()),
+        timestamp: "2026-12-15T10:11:12.123456789Z".into(),
+        ..Default::default()
+    };
     result.server.id = "1234".into();
     result.server.name = "Montreal".into();
     result.server.sponsor = "Example Net".into();

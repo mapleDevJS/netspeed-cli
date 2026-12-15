@@ -91,17 +91,19 @@ mod tests {
     use super::*;
 
     fn sample() -> TestResult {
-        let mut result = TestResult::default();
-        result.version = "0.14.0".into();
-        result.timestamp = "2026-12-15T10:11:12.123456789Z".into();
-        result.client_ip = Some("203.0.113.9".into());
-        result.client_location = Some(crate::types::ClientLocation {
-            lat: 45.5,
-            lon: -73.5,
-            city: Some("Montreal".into()),
-            country: Some("Canada".into()),
+        let mut result = TestResult {
+            version: "0.14.0".into(),
+            timestamp: "2026-12-15T10:11:12.123456789Z".into(),
+            client_ip: Some("203.0.113.9".into()),
+            client_location: Some(crate::types::ClientLocation {
+                lat: 45.5,
+                lon: -73.5,
+                city: Some("Montreal".into()),
+                country: Some("Canada".into()),
+                ..Default::default()
+            }),
             ..Default::default()
-        });
+        };
         result.server.distance = 37.4;
         result.download = Some(250_000_000.0);
         result.download_sustained_bps = Some(260_000_000.0);
