@@ -54,6 +54,7 @@ fn test_output_strategy_resolver() {
         duration_secs: 0.0,
         speed_samples: vec![],
         latency_under_load: None,
+        ..Default::default()
     };
     let dummy_ul = dummy_dl.clone();
     let format = output_strategy::resolve_output_format(

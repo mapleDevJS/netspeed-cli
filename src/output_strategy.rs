@@ -111,6 +111,7 @@ mod tests {
             duration_secs: dl_dur,
             speed_samples: vec![dl_bps],
             latency_under_load: None,
+            ..Default::default()
         }
     }
 
@@ -124,6 +125,7 @@ mod tests {
             duration_secs: dur,
             speed_samples: vec![bps],
             latency_under_load: None,
+            ..Default::default()
         }
     }
 

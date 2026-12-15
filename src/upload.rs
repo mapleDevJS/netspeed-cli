@@ -12,6 +12,7 @@ use crate::endpoints::ServerEndpoints;
 use crate::error::Error;
 use crate::progress::Tracker;
 use crate::test_config::TestConfig;
+use crate::transport::TransferConfig;
 use crate::types::Server;
 use futures_util::StreamExt;
 use reqwest::Client;
@@ -26,9 +27,9 @@ pub fn build_upload_url(server_url: &str) -> String {
         .to_string()
 }
 
-/// Deterministic upload payload: byte\[i\] = i % 256.
+/// Deterministic upload payload: `byte[i] = i % 256`.
 /// Initialized once via `LazyLock` — Bytes-backed for zero-copy sharing.
-static UPLOAD_PAYLOAD: std::sync::LazyLock<bytes::Bytes> = std::sync::LazyLock::new(|| {
+pub static UPLOAD_PAYLOAD: std::sync::LazyLock<bytes::Bytes> = std::sync::LazyLock::new(|| {
     let mut data = vec![0u8; 2_000_000];
     for (i, byte) in data.iter_mut().enumerate() {
         *byte = (i % 256) as u8;
@@ -88,6 +89,9 @@ impl Default for UploadConfig {
 }
 
 /// Run an upload with explicit limits (also useful for bounded local tests).
+///
+/// # Errors
+/// Returns an upload error for invalid limits, failed requests, or no data.
 pub async fn run_with_config(
     client: &Client,
     server: &Server,
@@ -95,12 +99,45 @@ pub async fn run_with_config(
     progress: Arc<Tracker>,
     config: &UploadConfig,
 ) -> Result<crate::bandwidth_loop::BandwidthResult, Error> {
-    let streams = TestConfig::stream_count_for(single);
-    if config.duration.is_zero()
+    let mut transfer = TransferConfig::with_limits(
+        TestConfig::stream_count_for(single),
+        crate::transport::TerminationPolicy::MaxBytes(config.measurement_bytes),
+        config.duration,
+        config.measurement_bytes,
+        config.warmup,
+        config.warmup_bytes,
+    );
+    transfer.upload_initial_payload = config.initial_payload;
+    transfer.upload_max_payload = config.max_payload;
+    run_with_transport(
+        client,
+        server,
+        single,
+        progress,
+        &transfer,
+        TestConfig::default().sample_interval_ms,
+    )
+    .await
+}
+
+/// Run upload with explicit transport config.
+///
+/// # Errors
+/// Returns an upload error for invalid limits, failed requests, or no data.
+pub async fn run_with_transport(
+    client: &Client,
+    server: &Server,
+    _single: bool,
+    progress: Arc<Tracker>,
+    config: &TransferConfig,
+    _sample_interval_ms: u64,
+) -> Result<crate::bandwidth_loop::BandwidthResult, Error> {
+    let streams = config.streams;
+    if config.measurement_duration.is_zero()
         || config.measurement_bytes < streams as u64
-        || config.initial_payload == 0
-        || config.initial_payload > config.max_payload
-        || config.max_payload > UPLOAD_PAYLOAD.len()
+        || config.upload_initial_payload == 0
+        || config.upload_initial_payload > config.upload_max_payload
+        || config.upload_max_payload > UPLOAD_PAYLOAD.len()
     {
         return Err(Error::UploadFailure(
             "invalid upload measurement limits".into(),
@@ -112,10 +149,10 @@ pub async fn run_with_config(
         upload_stream(
             client,
             &url,
-            config.warmup,
+            config.warmup_duration,
             config.warmup_bytes / streams as u64,
-            config.initial_payload,
-            config.max_payload,
+            config.upload_initial_payload,
+            config.upload_max_payload,
             None,
         )
         .await
@@ -135,10 +172,10 @@ pub async fn run_with_config(
                 upload_stream(
                     &client,
                     &url,
-                    config.duration,
+                    config.measurement_duration,
                     config.measurement_bytes / streams as u64,
                     initial_payload,
-                    config.max_payload,
+                    config.upload_max_payload,
                     Some((state, interval)),
                 )
                 .await?;
@@ -147,6 +184,9 @@ pub async fn run_with_config(
         },
     )
     .await?;
+    let mut result = result;
+    result.transport = "http";
+    result.termination_reason = config.termination_reason(&result);
     Ok(result)
 }
 

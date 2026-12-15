@@ -14,6 +14,7 @@
 //! ```
 
 pub use crate::error::Error;
+pub use crate::transport::{TerminationPolicy, TerminationReason};
 pub use crate::types::TestResult;
 
 /// Options for a library speed test.
@@ -31,6 +32,14 @@ pub struct TestOptions {
     pub source_ip: Option<String>,
     /// Per-request HTTP timeout in seconds, from 1 through 300.
     pub timeout_secs: u64,
+    /// Transfer protocol: HTTP (default), raw TCP on port 8080, or auto
+    /// (raw first, HTTP fallback). Raw is recommended for gigabit+.
+    pub protocol: crate::cli::TransportType,
+    /// Run each measurement phase for a fixed duration instead of the
+    /// default 256 MiB byte cap.
+    pub duration: Option<std::time::Duration>,
+    /// Remove the byte cap entirely (120 s safety timeout still applies).
+    pub unlimited_bytes: bool,
 }
 
 impl Default for TestOptions {
@@ -42,6 +51,9 @@ impl Default for TestOptions {
             server_id: None,
             source_ip: None,
             timeout_secs: 10,
+            protocol: crate::cli::TransportType::Http,
+            duration: None,
+            unlimited_bytes: false,
         }
     }
 }
@@ -68,6 +80,12 @@ pub async fn run_speed_test(options: TestOptions) -> Result<TestResult, Error> {
         ));
     }
 
+    if options.duration.is_some_and(|d| d.is_zero()) {
+        return Err(Error::context(
+            "duration must be greater than 0 (e.g. 10s, 30s, 60s)",
+        ));
+    }
+
     let args = crate::cli::Args {
         no_download: Some(!options.download),
         no_upload: Some(!options.upload),
@@ -76,6 +94,9 @@ pub async fn run_speed_test(options: TestOptions) -> Result<TestResult, Error> {
         server: options.server_id.into_iter().collect(),
         source: options.source_ip,
         timeout: options.timeout_secs,
+        protocol: options.protocol,
+        duration: options.duration,
+        unlimited_bytes: Some(options.unlimited_bytes),
         ..crate::cli::Args::default()
     };
 

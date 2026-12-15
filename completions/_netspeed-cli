@@ -47,6 +47,11 @@ dashboard\:"Rich terminal dashboard with capability matrix"))' \
 '--tls-version=[Minimum TLS version to use (1.2 or 1.3)]:VERSION:_default' \
 '--restrict-tls-domains=[Restrict TLS connections to speedtest.net and ookla.com domains]::PIN_CERTS:(true false)' \
 '--pin-certs=[Restrict TLS connections to speedtest.net and ookla.com domains]::PIN_CERTS:(true false)' \
+'--protocol=[Transport protocol for data transfer]:PROTOCOL:((http\:"Standard HTTP/HTTPS (default, compatible with all servers)"
+raw\:"Raw TCP socket protocol on port 8080 (for gigabit+ testing)"
+auto\:"Try raw first, fall back to HTTP with warning"))' \
+'--duration=[Run each measurement phase for a fixed duration (e.g., 10s, 30s, 60s)]:DURATION:_default' \
+'--unlimited-bytes=[Remove the byte cap entirely (no 256 MiB limit)]::UNLIMITED_BYTES:(true false)' \
 '--list[Display a list of speedtest.net servers sorted by distance]' \
 '--history[Display test history]' \
 '--show-history-path[Print the history file path and exit]' \

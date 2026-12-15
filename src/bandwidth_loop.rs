@@ -45,6 +45,10 @@ pub struct BandwidthResult {
     pub total_bytes: u64,
     pub duration_secs: f64,
     pub speed_samples: Vec<f64>,
+    /// Transport that produced this result (`"http"` or `"raw_tcp"`).
+    pub transport: &'static str,
+    /// Why the measurement phase ended.
+    pub termination_reason: crate::transport::TerminationReason,
 }
 
 impl LoopState {
@@ -142,6 +146,8 @@ impl LoopState {
             total_bytes: total,
             duration_secs: duration,
             speed_samples: samples,
+            transport: "http",
+            termination_reason: crate::transport::TerminationReason::MaxBytes,
         }
     }
 }

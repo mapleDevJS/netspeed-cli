@@ -154,11 +154,19 @@ impl OutputFormat {
                     dashboard::show(
                         result,
                         &dashboard::Summary {
-                            dl_mbps: result.download.unwrap_or(f64::NAN) / 1_000_000.0,
+                            dl_mbps: result
+                                .download_sustained_bps
+                                .or(result.download)
+                                .unwrap_or(f64::NAN)
+                                / 1_000_000.0,
                             dl_peak_mbps: result.download_peak.unwrap_or(f64::NAN) / 1_000_000.0,
                             dl_bytes: *dl_bytes,
                             dl_duration: *dl_duration,
-                            ul_mbps: result.upload.unwrap_or(f64::NAN) / 1_000_000.0,
+                            ul_mbps: result
+                                .upload_sustained_bps
+                                .or(result.upload)
+                                .unwrap_or(f64::NAN)
+                                / 1_000_000.0,
                             ul_peak_mbps: result.upload_peak.unwrap_or(f64::NAN) / 1_000_000.0,
                             ul_bytes: *ul_bytes,
                             ul_duration: *ul_duration,
@@ -635,11 +643,19 @@ pub fn format_detailed(
         return dashboard::show_ascii(
             result,
             &dashboard::Summary {
-                dl_mbps: result.download.unwrap_or(f64::NAN) / 1_000_000.0,
+                dl_mbps: result
+                    .download_sustained_bps
+                    .or(result.download)
+                    .unwrap_or(f64::NAN)
+                    / 1_000_000.0,
                 dl_peak_mbps: result.download_peak.unwrap_or(f64::NAN) / 1_000_000.0,
                 dl_bytes,
                 dl_duration,
-                ul_mbps: result.upload.unwrap_or(f64::NAN) / 1_000_000.0,
+                ul_mbps: result
+                    .upload_sustained_bps
+                    .or(result.upload)
+                    .unwrap_or(f64::NAN)
+                    / 1_000_000.0,
                 ul_peak_mbps: result.upload_peak.unwrap_or(f64::NAN) / 1_000_000.0,
                 ul_bytes,
                 ul_duration,
@@ -963,6 +979,7 @@ mod tests {
             upload_cv: Some(0.04),
             download_ci_95: Some((140.0, 160.0)),
             upload_ci_95: Some((45.0, 55.0)),
+            ping_ci_95: None,
             overall_grade: None,
             download_grade: None,
             upload_grade: None,
@@ -972,6 +989,25 @@ mod tests {
                 download: PhaseResult::completed(),
                 upload: PhaseResult::completed(),
             },
+            transport: "http".to_string(),
+            download_avg_bps: None,
+            upload_avg_bps: None,
+            download_sustained_bps: None,
+            upload_sustained_bps: None,
+            sustained_bps: None,
+            download_median_bps: None,
+            upload_median_bps: None,
+            median_bps: None,
+            download_p90_bps: None,
+            upload_p90_bps: None,
+            download_sample_count: None,
+            upload_sample_count: None,
+            sample_count: None,
+            download_confidence: None,
+            upload_confidence: None,
+            download_termination_reason: None,
+            upload_termination_reason: None,
+            termination_reason: None,
         }
     }
 
@@ -987,6 +1023,7 @@ mod tests {
     #[test]
     fn machine_json_and_jsonl_preserve_the_complete_fixture_contract() {
         let mut result = make_test_result();
+        result.ping_ci_95 = Some((12.0, 18.0));
         result.phases.download = PhaseResult::for_transfer(&crate::task_runner::TestRunResult {
             attempted_streams: 4,
             failed_streams: 2,
@@ -995,7 +1032,7 @@ mod tests {
         let expected = serde_json::json!({
             "status": "ok", "version": env!("CARGO_PKG_VERSION"),
             "server": {"id":"1", "name":"Test", "sponsor":"Test ISP", "country":"US", "distance":10.0},
-            "ping":15.0, "jitter":1.5, "packet_loss":0.0,
+            "ping":15.0, "jitter":1.5, "packet_loss":0.0, "transport":"http",
             "download":100000000.0, "download_peak":120000000.0,
             "upload":50000000.0, "upload_peak":60000000.0,
             "download_cv":0.05, "upload_cv":0.04,
