@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `--format dashboard` headlines the sustained speed, like the default format, and falls
+  back to the average when a phase has no sustained value. Display only: no metric, JSON
+  field, grade or confidence changes.
+
 - The dashboard prints a note, with the average, when a raw TCP upload's sustained value is
   at least 1.3 times its average (across four real servers it read 1.2 to 2.8 times, and
   download read 1.06 to 1.64 times). Display only: no metric, JSON field, grade or
