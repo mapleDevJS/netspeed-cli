@@ -277,8 +277,10 @@ pub fn raw_endpoint_from_url(url: &str) -> Result<(String, u16), Error> {
     Ok((host.to_string(), port))
 }
 
-/// Bytes requested per `DOWNLOAD` command on one raw stream.
-const RAW_DOWNLOAD_CHUNK: u64 = 1024 * 1024;
+/// Bytes requested per `DOWNLOAD` command on one raw stream. Larger commands mean fewer
+/// request round trips per stream. Safe on slow links, unlike upload: reads are
+/// deadline-bounded and counted as they arrive, so one command never has to finish.
+const RAW_DOWNLOAD_CHUNK: u64 = 4 * 1024 * 1024;
 /// Payload bytes of the first `UPLOAD` command on a raw stream. Kept small so a slow
 /// link still completes one command (and is not reported as a failed upload) before
 /// the phase deadline.
