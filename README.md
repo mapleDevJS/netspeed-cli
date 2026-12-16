@@ -59,7 +59,7 @@ netspeed-cli is a Rust-based command line tool for estimating internet bandwidth
 
 Runtime behavior highlights:
 - CLI configuration precedence is `CLI flags > config file > built-in defaults`.
-- Speedtest server URLs from the XML feed are normalized internally, so latency, download, and upload endpoints are derived from the same canonical server definition.
+- Speedtest server URLs from the speedtest.net JSON server list are normalized internally, so latency, download, and upload endpoints are derived from the same canonical server definition.
 - Corrupted local history files fail safely instead of being silently overwritten.
 - Human-readable formats output to **stderr** (so they don't interfere with pipes); machine-readable formats (JSON, JSONL, CSV) output to **stdout**.
 
