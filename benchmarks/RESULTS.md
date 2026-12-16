@@ -280,6 +280,9 @@ by [`summarize.py`](published/20261216T113808Z/summarize.py) from the raw files.
 
 ### Caveat: sustained overstates bursty upload
 
+(The rich dashboard now prints a note with the average when a raw upload reads at least
+1.3 times its average. The figures below are from before that note existed.)
+
 **For raw upload after this change, quote the average or the median, not `sustained`.**
 `sustained` is the 90th percentile of the samples left after trimming the bottom 30 % and
 top 10 % (see [`METHODOLOGY.md`](../docs/METHODOLOGY.md)). It is above the average
