@@ -38,6 +38,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and after this change are not like-for-like. See
   [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md#download-chunk-size-check).
 
+- Raw TCP transfers open and handshake their measurement connections before the measurement
+  clock and phase deadline start. Previously each stream connected inside the measured
+  window, so connection setup lowered the average, could add zero-rate first samples, and on
+  a slow handshake could consume the whole deadline. Raw TCP averages therefore read higher,
+  most on short or high-latency runs; raw results from before and after are not like-for-like.
+  No metric definition, JSON field, grade or confidence rule changes (methodology 1.0.0).
+  The published benchmarks predate this change and have not been re-run.
+
 ### Documentation
 
 - `docs/METHODOLOGY.md`: audited against the 0.14.1 source. Corrects the even-count median

@@ -84,7 +84,7 @@ Each transfer phase has a warm-up followed by a measurement window.
 | Transport | `transport` is `http` (default) or `raw_tcp`. `--protocol raw` uses the speedtest.net socket protocol (`HI`, `DOWNLOAD <n>`, `UPLOAD <n> 0`) on the server URL's port, which defaults to 8080. `--protocol auto` tries raw first and falls back to HTTP with a warning. The `transport` field records what was actually used. |
 | Streams | 4 concurrent streams by default; 1 with `--single`. |
 | Warm-up | Up to 1 second and 16 MiB in total (split evenly across streams). Warm-up bytes are never counted and never produce samples. HTTP warm-up runs on the same client, so the measurement can reuse its pooled connections. Raw TCP warm-up uses throwaway connections (see the clock row). |
-| Measurement clock | Starts when the sampler is created, just before the measurement streams are spawned, and stops when every stream has finished ([`run_concurrent_streams`](https://github.com/mapleDevJS/netspeed-cli/blob/v0.14.1/src/bandwidth_loop.rs#L189)). With raw TCP, every measurement stream opens a **new** connection and performs the `HI`/`HELLO` handshake inside this window, so connection setup is included in the average and can produce zero-rate first samples. |
+| Measurement clock | Starts when the sampler is created, just before the measurement streams are spawned, and stops when every stream has finished ([`run_concurrent_streams`](https://github.com/mapleDevJS/netspeed-cli/blob/v0.14.1/src/bandwidth_loop.rs#L189)). **0.14.1:** with raw TCP, every measurement stream opened a **new** connection and performed the `HI`/`HELLO` handshake inside this window, so connection setup was included in the average and could produce zero-rate first samples. **Unreleased:** raw TCP connections are opened and handshaken before the clock and the phase deadline start; HTTP is unchanged. |
 | Sampling | A sample is taken when at least 50 ms have passed since the previous sample. The check runs whenever a stream records bytes and on a 50 ms timer (missed ticks are skipped). A sample is the bytes added across all streams since the previous sample × 8, divided by the actual elapsed time, in bit/s. Intervals are therefore **at least** 50 ms and not exactly equal. Zero-rate intervals are retained. See [`sample_interval`](https://github.com/mapleDevJS/netspeed-cli/blob/v0.14.1/src/bandwidth_loop.rs#L90). |
 | Final interval | When the phase ends, the remaining interval is sampled if it lasted at least 50 ms. A shorter remainder is dropped (its bytes still count toward the average) unless the phase has no sample at all. See [`finish`](https://github.com/mapleDevJS/netspeed-cli/blob/v0.14.1/src/bandwidth_loop.rs#L119). |
 | Average (`download`, `upload`, `*_avg_bps`) | Measured bytes × 8 divided by the measurement clock's elapsed seconds, in bit/s. Because intervals differ in length and a short tail is dropped, the average is in general **not** the mean of the samples. |
@@ -447,9 +447,10 @@ they were produced.
 - **Byte cap.** At measured rates above roughly 430 Mbit/s, the default cap
   ends the phase before 5 s (`max_bytes`, `low` confidence). A fixed duration
   gives the test a longer window and can increase traffic.
-- **Raw TCP connection setup inside the window.** See the measurement-clock row in
-  [Download and upload](#download-and-upload). It lowers the raw TCP average and
-  can add zero-rate samples, most visibly on short or high-latency runs.
+- **Raw TCP connection setup inside the window (0.14.1).** See the measurement-clock
+  row in [Download and upload](#download-and-upload). In 0.14.1 it lowers the raw TCP
+  average and can add zero-rate samples, most visibly on short or high-latency runs.
+  Fixed in the unreleased build.
 - **Inferred termination reason.** `duration` does not prove the full window
   elapsed; see [Termination](#termination).
 - **HTTP overhead.** The default transport is HTTP with per-request overhead.
@@ -562,6 +563,7 @@ results are not like-for-like across them.
 |---|---|
 | Raw upload: 512 KiB first command, then 4 MiB per command | Fewer idle round trips on fast links. Loopback single-stream upload 47.8 to 83.2 Gbit/s; one real server 449.7 to 1,038.6 Mbit/s average with default streams. HTTP is unaffected. |
 | Raw download: 4 MiB per `DOWNLOAD` command (was 1 MiB) | Single-stream real-server download rose 39% to 78% on four servers, default streams 6% to 21%. Upload is unaffected. |
+| Raw TCP connects and handshakes before the measurement clock and deadline start | Connection setup no longer counts in the raw TCP average, and a slow handshake can no longer use up the phase deadline. Raises raw TCP averages, most on short or high-latency runs. Not yet benchmarked. HTTP is unaffected. |
 | `--format dashboard` headlines sustained; bursty-upload note | Display only (see [Reported fields and units](#reported-fields-and-units)). |
 
 Evidence and limits are in [`benchmarks/RESULTS.md`](../benchmarks/RESULTS.md).
