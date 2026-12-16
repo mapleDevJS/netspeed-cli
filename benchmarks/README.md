@@ -7,9 +7,11 @@ netspeed-cli can be reproduced and challenged, not to produce a flattering numbe
 
 The measurement definitions being validated are in
 [`docs/METHODOLOGY.md`](../docs/METHODOLOGY.md). Results, including the cases where
-netspeed-cli loses, are in [`RESULTS.md`](RESULTS.md). The first published run, its environment and its raw data
+netspeed-cli loses, are in [`RESULTS.md`](RESULTS.md). The published runs, their environment and their raw data
 are in [`RESULTS.md`](RESULTS.md), [`ENVIRONMENT.md`](ENVIRONMENT.md) and
-[`published/20261216T013659Z/`](published/20261216T013659Z/).
+[`published/`](published/). Use `NS_SINGLE=1 IPERF_STREAMS=1` (or `IPERF_STREAMS=4`) so both
+tools use the same number of connections: `iperf3` defaults to 1 stream and
+netspeed-cli to 4, and a comparison between the defaults is not like-for-like.
 
 > These are not the `cargo bench` micro-benchmarks. Those are in
 > [`BENCHMARK.md`](../BENCHMARK.md) and measure CPU cost of internal functions.
@@ -20,9 +22,9 @@ Per run, never concurrently, against the **same host**:
 
 | Step | Command |
 |---|---|
-| iperf3 download | `iperf3 -c HOST -t 30 -R -J` (server sends, client receives) |
-| iperf3 upload | `iperf3 -c HOST -t 30 -J` (client sends, server receives) |
-| netspeed-cli | `netspeed-cli --server-url http://HOST:PORT --protocol raw --duration 30s --format json --no-history` |
+| iperf3 download | `iperf3 -c HOST -t 30 -P $IPERF_STREAMS -R -J` (server sends, client receives) |
+| iperf3 upload | `iperf3 -c HOST -t 30 -P $IPERF_STREAMS -J` (client sends, server receives) |
+| netspeed-cli | `netspeed-cli --server-url http://HOST:PORT --protocol raw --duration 30s [--single] --format json --no-history` |
 
 iperf3's **receiver-side** `bits_per_second` is used for both directions, since that
 is what netspeed-cli counts (bytes that arrived). netspeed-cli's headline *sustained*

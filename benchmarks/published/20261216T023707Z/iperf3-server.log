@@ -1,0 +1,246 @@
+iperf3: error - unable to receive cookie at server: 
+-----------------------------------------------------------
+Server listening on 5201 (test #1)
+-----------------------------------------------------------
+-----------------------------------------------------------
+Server listening on 5201 (test #2)
+-----------------------------------------------------------
+Accepted connection from 127.0.0.1, port 52315
+[  5] local 127.0.0.1 port 5201 connected to 127.0.0.1 port 52316
+[ ID] Interval           Transfer     Bitrate         Retr  Cwnd
+[  5]   0.00-1.01   sec  13.0 GBytes   111 Gbits/sec    0   4.00 MBytes       
+[  5]   1.01-2.00   sec  13.4 GBytes   116 Gbits/sec    0   4.00 MBytes       
+[  5]   2.00-3.01   sec  14.1 GBytes   120 Gbits/sec    0   4.00 MBytes       
+[  5]   3.01-4.01   sec  14.0 GBytes   120 Gbits/sec    0   4.00 MBytes       
+[  5]   4.01-5.01   sec  12.2 GBytes   105 Gbits/sec    0   4.00 MBytes       
+[  5]   5.01-6.01   sec  14.6 GBytes   125 Gbits/sec    0   4.00 MBytes       
+[  5]   6.01-7.00   sec  13.6 GBytes   118 Gbits/sec    0   4.00 MBytes       
+[  5]   7.00-8.00   sec  14.2 GBytes   122 Gbits/sec    0   4.00 MBytes       
+[  5]   8.00-9.01   sec  14.1 GBytes   121 Gbits/sec    0   4.00 MBytes       
+[  5]   9.01-10.01  sec  13.9 GBytes   119 Gbits/sec    0   4.00 MBytes       
+[  5]  10.01-11.00  sec  14.5 GBytes   126 Gbits/sec    0   4.00 MBytes       
+[  5]  11.00-12.01  sec  14.4 GBytes   123 Gbits/sec    0   4.00 MBytes       
+[  5]  12.01-13.00  sec  14.0 GBytes   122 Gbits/sec    0   4.00 MBytes       
+[  5]  13.00-14.01  sec  14.5 GBytes   124 Gbits/sec    0   4.00 MBytes       
+[  5]  14.01-15.01  sec  14.3 GBytes   123 Gbits/sec    0   4.00 MBytes       
+[  5]  15.01-16.01  sec  14.3 GBytes   122 Gbits/sec    0   4.00 MBytes       
+[  5]  16.01-17.00  sec  14.4 GBytes   124 Gbits/sec    0   4.00 MBytes       
+[  5]  17.00-18.01  sec  14.0 GBytes   119 Gbits/sec    0   4.00 MBytes       
+[  5]  18.01-19.01  sec  14.1 GBytes   121 Gbits/sec    0   4.00 MBytes       
+[  5]  19.01-20.01  sec  14.1 GBytes   121 Gbits/sec    0   4.00 MBytes       
+[  5]  20.01-21.00  sec  14.0 GBytes   121 Gbits/sec    0   4.00 MBytes       
+[  5]  21.00-22.01  sec  14.4 GBytes   123 Gbits/sec    0   4.00 MBytes       
+[  5]  22.01-23.01  sec  14.3 GBytes   123 Gbits/sec    0   4.00 MBytes       
+[  5]  23.01-24.00  sec  14.2 GBytes   123 Gbits/sec    0   4.00 MBytes       
+[  5]  24.00-25.01  sec  13.8 GBytes   118 Gbits/sec    0   4.00 MBytes       
+[  5]  25.01-26.01  sec  14.0 GBytes   120 Gbits/sec    0   4.00 MBytes       
+[  5]  26.01-27.01  sec  14.5 GBytes   125 Gbits/sec    0   4.00 MBytes       
+[  5]  27.01-28.01  sec  14.0 GBytes   120 Gbits/sec    0   4.00 MBytes       
+[  5]  28.01-29.00  sec  14.1 GBytes   122 Gbits/sec    0   4.00 MBytes       
+[  5]  29.00-30.01  sec  14.2 GBytes   121 Gbits/sec    0   4.00 MBytes       
+[  5]  30.01-30.01  sec  1.00 MBytes   140 Gbits/sec    0   4.00 MBytes       
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[ ID] Interval           Transfer     Bitrate         Retr
+[  5]   0.00-30.01  sec   421 GBytes   121 Gbits/sec    0            sender
+-----------------------------------------------------------
+Server listening on 5201 (test #3)
+-----------------------------------------------------------
+Accepted connection from 127.0.0.1, port 52343
+[  5] local 127.0.0.1 port 5201 connected to 127.0.0.1 port 52344
+[ ID] Interval           Transfer     Bitrate
+[  5]   0.00-1.01   sec  12.4 GBytes   106 Gbits/sec                  
+[  5]   1.01-2.01   sec  12.7 GBytes   109 Gbits/sec                  
+[  5]   2.01-3.01   sec  12.8 GBytes   110 Gbits/sec                  
+[  5]   3.01-4.01   sec  12.9 GBytes   111 Gbits/sec                  
+[  5]   4.01-5.01   sec  12.6 GBytes   108 Gbits/sec                  
+[  5]   5.01-6.01   sec  13.0 GBytes   111 Gbits/sec                  
+[  5]   6.01-7.01   sec  13.2 GBytes   113 Gbits/sec                  
+[  5]   7.01-8.01   sec  12.9 GBytes   110 Gbits/sec                  
+[  5]   8.01-9.01   sec  12.8 GBytes   110 Gbits/sec                  
+[  5]   9.01-10.01  sec  12.4 GBytes   107 Gbits/sec                  
+[  5]  10.01-11.01  sec  12.8 GBytes   110 Gbits/sec                  
+[  5]  11.01-12.01  sec  12.7 GBytes   109 Gbits/sec                  
+[  5]  12.01-13.00  sec  12.6 GBytes   109 Gbits/sec                  
+[  5]  13.00-14.00  sec  12.8 GBytes   110 Gbits/sec                  
+[  5]  14.00-15.01  sec  12.7 GBytes   109 Gbits/sec                  
+[  5]  15.01-16.01  sec  13.0 GBytes   111 Gbits/sec                  
+[  5]  16.01-17.01  sec  12.8 GBytes   110 Gbits/sec                  
+[  5]  17.01-18.00  sec  13.0 GBytes   112 Gbits/sec                  
+[  5]  18.00-19.01  sec  12.8 GBytes   110 Gbits/sec                  
+[  5]  19.01-20.01  sec  13.0 GBytes   112 Gbits/sec                  
+[  5]  20.01-21.01  sec  13.1 GBytes   113 Gbits/sec                  
+[  5]  21.01-22.01  sec  13.1 GBytes   112 Gbits/sec                  
+[  5]  22.01-23.01  sec  12.1 GBytes   104 Gbits/sec                  
+[  5]  23.01-24.01  sec  12.7 GBytes   109 Gbits/sec                  
+[  5]  24.01-25.01  sec  13.0 GBytes   111 Gbits/sec                  
+[  5]  25.01-26.01  sec  13.1 GBytes   112 Gbits/sec                  
+[  5]  26.01-27.01  sec  12.8 GBytes   110 Gbits/sec                  
+[  5]  27.01-28.01  sec  13.3 GBytes   115 Gbits/sec                  
+[  5]  28.01-29.00  sec  12.6 GBytes   109 Gbits/sec                  
+[  5]  29.00-30.01  sec  13.3 GBytes   113 Gbits/sec                  
+[  5]  30.01-30.01  sec   512 KBytes  40.3 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[ ID] Interval           Transfer     Bitrate
+[  5]   0.00-30.01  sec   385 GBytes   110 Gbits/sec                  receiver
+-----------------------------------------------------------
+Server listening on 5201 (test #4)
+-----------------------------------------------------------
+Accepted connection from 127.0.0.1, port 52347
+[  5] local 127.0.0.1 port 5201 connected to 127.0.0.1 port 52348
+[ ID] Interval           Transfer     Bitrate         Retr  Cwnd
+[  5]   0.00-1.01   sec  13.9 GBytes   118 Gbits/sec    0   4.00 MBytes       
+[  5]   1.01-2.01   sec  14.1 GBytes   122 Gbits/sec    0   4.00 MBytes       
+[  5]   2.01-3.01   sec  14.2 GBytes   121 Gbits/sec    0   4.00 MBytes       
+[  5]   3.01-4.01   sec  13.8 GBytes   118 Gbits/sec    0   4.00 MBytes       
+[  5]   4.01-5.01   sec  14.1 GBytes   121 Gbits/sec    0   4.00 MBytes       
+[  5]   5.01-6.00   sec  14.1 GBytes   122 Gbits/sec    0   4.00 MBytes       
+[  5]   6.00-7.01   sec  14.3 GBytes   122 Gbits/sec    0   4.00 MBytes       
+[  5]   7.01-8.01   sec  14.1 GBytes   121 Gbits/sec    0   4.00 MBytes       
+[  5]   8.01-9.01   sec  14.1 GBytes   121 Gbits/sec    0   4.00 MBytes       
+[  5]   9.01-10.01  sec  13.7 GBytes   118 Gbits/sec    0   4.00 MBytes       
+[  5]  10.01-11.01  sec  14.4 GBytes   123 Gbits/sec    0   4.00 MBytes       
+[  5]  11.01-12.00  sec  14.3 GBytes   124 Gbits/sec    0   4.00 MBytes       
+[  5]  12.00-13.01  sec  13.8 GBytes   118 Gbits/sec    0   4.00 MBytes       
+[  5]  13.01-14.01  sec  14.3 GBytes   123 Gbits/sec    0   4.00 MBytes       
+[  5]  14.01-15.01  sec  14.1 GBytes   121 Gbits/sec    0   4.00 MBytes       
+[  5]  15.01-16.00  sec  14.0 GBytes   121 Gbits/sec    0   4.00 MBytes       
+[  5]  16.00-17.01  sec  14.5 GBytes   124 Gbits/sec    0   4.00 MBytes       
+[  5]  17.01-18.01  sec  14.4 GBytes   124 Gbits/sec    0   4.00 MBytes       
+[  5]  18.01-19.01  sec  14.6 GBytes   125 Gbits/sec    0   4.00 MBytes       
+[  5]  19.01-20.01  sec  13.9 GBytes   120 Gbits/sec    0   4.00 MBytes       
+[  5]  20.01-21.01  sec  14.2 GBytes   121 Gbits/sec    0   4.00 MBytes       
+[  5]  21.01-22.01  sec  14.1 GBytes   122 Gbits/sec    0   4.00 MBytes       
+[  5]  22.01-23.01  sec  13.8 GBytes   118 Gbits/sec    0   4.00 MBytes       
+[  5]  23.01-24.01  sec  14.3 GBytes   123 Gbits/sec    0   4.00 MBytes       
+[  5]  24.01-25.01  sec  13.5 GBytes   116 Gbits/sec    0   4.00 MBytes       
+[  5]  25.01-26.01  sec  14.2 GBytes   122 Gbits/sec    0   4.00 MBytes       
+[  5]  26.01-27.01  sec  14.0 GBytes   121 Gbits/sec    0   4.00 MBytes       
+[  5]  27.01-28.00  sec  14.0 GBytes   122 Gbits/sec    0   4.00 MBytes       
+[  5]  28.00-29.01  sec  14.3 GBytes   122 Gbits/sec    0   4.00 MBytes       
+[  5]  29.01-30.01  sec  14.0 GBytes   121 Gbits/sec    0   4.00 MBytes       
+[  5]  30.01-30.01  sec  36.6 MBytes   109 Gbits/sec    0   4.00 MBytes       
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[ ID] Interval           Transfer     Bitrate         Retr
+[  5]   0.00-30.01  sec   423 GBytes   121 Gbits/sec    0            sender
+-----------------------------------------------------------
+Server listening on 5201 (test #5)
+-----------------------------------------------------------
+Accepted connection from 127.0.0.1, port 52366
+[  5] local 127.0.0.1 port 5201 connected to 127.0.0.1 port 52367
+[ ID] Interval           Transfer     Bitrate
+[  5]   0.00-1.01   sec  12.7 GBytes   108 Gbits/sec                  
+[  5]   1.01-2.01   sec  13.0 GBytes   112 Gbits/sec                  
+[  5]   2.01-3.01   sec  13.0 GBytes   112 Gbits/sec                  
+[  5]   3.01-4.01   sec  13.1 GBytes   113 Gbits/sec                  
+[  5]   4.01-5.01   sec  13.0 GBytes   111 Gbits/sec                  
+[  5]   5.01-6.01   sec  13.1 GBytes   112 Gbits/sec                  
+[  5]   6.01-7.01   sec  13.1 GBytes   113 Gbits/sec                  
+[  5]   7.01-8.01   sec  13.1 GBytes   113 Gbits/sec                  
+[  5]   8.01-9.01   sec  12.8 GBytes   110 Gbits/sec                  
+[  5]   9.01-10.01  sec  12.9 GBytes   111 Gbits/sec                  
+[  5]  10.01-11.01  sec  12.7 GBytes   109 Gbits/sec                  
+[  5]  11.01-12.01  sec  13.1 GBytes   113 Gbits/sec                  
+[  5]  12.01-13.01  sec  13.1 GBytes   113 Gbits/sec                  
+[  5]  13.01-14.01  sec  13.1 GBytes   113 Gbits/sec                  
+[  5]  14.01-15.00  sec  13.1 GBytes   113 Gbits/sec                  
+[  5]  15.00-16.01  sec  13.2 GBytes   112 Gbits/sec                  
+[  5]  16.01-17.01  sec  13.1 GBytes   113 Gbits/sec                  
+[  5]  17.01-18.01  sec  12.9 GBytes   111 Gbits/sec                  
+[  5]  18.01-19.01  sec  12.3 GBytes   105 Gbits/sec                  
+[  5]  19.01-20.01  sec  12.7 GBytes   109 Gbits/sec                  
+[  5]  20.01-21.01  sec  12.8 GBytes   109 Gbits/sec                  
+[  5]  21.01-22.01  sec  13.0 GBytes   112 Gbits/sec                  
+[  5]  22.01-23.01  sec  12.4 GBytes   106 Gbits/sec                  
+[  5]  23.01-24.01  sec  13.0 GBytes   112 Gbits/sec                  
+[  5]  24.01-25.01  sec  13.1 GBytes   113 Gbits/sec                  
+[  5]  25.01-26.01  sec  12.9 GBytes   111 Gbits/sec                  
+[  5]  26.01-27.01  sec  12.8 GBytes   110 Gbits/sec                  
+[  5]  27.01-28.01  sec  13.1 GBytes   113 Gbits/sec                  
+[  5]  28.01-29.01  sec  13.1 GBytes   113 Gbits/sec                  
+[  5]  29.01-30.01  sec  13.2 GBytes   113 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[ ID] Interval           Transfer     Bitrate
+[  5]   0.00-30.01  sec   389 GBytes   111 Gbits/sec                  receiver
+-----------------------------------------------------------
+Server listening on 5201 (test #6)
+-----------------------------------------------------------
+Accepted connection from 127.0.0.1, port 52369
+[  5] local 127.0.0.1 port 5201 connected to 127.0.0.1 port 52370
+[ ID] Interval           Transfer     Bitrate         Retr  Cwnd
+[  5]   0.00-1.01   sec  13.7 GBytes   116 Gbits/sec    0   4.00 MBytes       
+[  5]   1.01-2.01   sec  14.2 GBytes   122 Gbits/sec    0   4.00 MBytes       
+[  5]   2.01-3.00   sec  14.2 GBytes   122 Gbits/sec    0   4.00 MBytes       
+[  5]   3.00-4.01   sec  14.3 GBytes   122 Gbits/sec    0   4.00 MBytes       
+[  5]   4.01-5.01   sec  14.1 GBytes   121 Gbits/sec    0   4.00 MBytes       
+[  5]   5.01-6.00   sec  14.1 GBytes   122 Gbits/sec    0   4.00 MBytes       
+[  5]   6.00-7.01   sec  14.4 GBytes   123 Gbits/sec    0   4.00 MBytes       
+[  5]   7.01-8.01   sec  14.0 GBytes   121 Gbits/sec    0   4.00 MBytes       
+[  5]   8.01-9.01   sec  14.3 GBytes   123 Gbits/sec    0   4.00 MBytes       
+[  5]   9.01-10.01  sec  14.3 GBytes   122 Gbits/sec    0   4.00 MBytes       
+[  5]  10.01-11.00  sec  13.3 GBytes   115 Gbits/sec    0   4.00 MBytes       
+[  5]  11.00-12.01  sec  14.2 GBytes   121 Gbits/sec    0   4.00 MBytes       
+[  5]  12.01-13.01  sec  14.2 GBytes   122 Gbits/sec    0   4.00 MBytes       
+[  5]  13.01-14.00  sec  13.9 GBytes   120 Gbits/sec    0   4.00 MBytes       
+[  5]  14.00-15.01  sec  14.5 GBytes   124 Gbits/sec    0   4.00 MBytes       
+[  5]  15.01-16.00  sec  14.3 GBytes   123 Gbits/sec    0   4.00 MBytes       
+[  5]  16.00-17.01  sec  14.1 GBytes   120 Gbits/sec    0   4.00 MBytes       
+[  5]  17.01-18.01  sec  14.4 GBytes   123 Gbits/sec    0   4.00 MBytes       
+[  5]  18.01-19.01  sec  14.2 GBytes   122 Gbits/sec    0   4.00 MBytes       
+[  5]  19.01-20.01  sec  13.9 GBytes   119 Gbits/sec    0   4.00 MBytes       
+[  5]  20.01-21.00  sec  14.0 GBytes   121 Gbits/sec    0   4.00 MBytes       
+[  5]  21.00-22.01  sec  14.3 GBytes   122 Gbits/sec    0   4.00 MBytes       
+[  5]  22.01-23.01  sec  14.4 GBytes   124 Gbits/sec    0   4.00 MBytes       
+[  5]  23.01-24.00  sec  14.2 GBytes   122 Gbits/sec    0   4.00 MBytes       
+[  5]  24.00-25.01  sec  13.8 GBytes   118 Gbits/sec    0   4.00 MBytes       
+[  5]  25.01-26.01  sec  14.3 GBytes   123 Gbits/sec    0   4.00 MBytes       
+[  5]  26.01-27.01  sec  14.1 GBytes   121 Gbits/sec    0   4.00 MBytes       
+[  5]  27.01-28.01  sec  13.9 GBytes   120 Gbits/sec    0   4.00 MBytes       
+[  5]  28.01-29.01  sec  14.3 GBytes   123 Gbits/sec    0   4.00 MBytes       
+[  5]  29.01-30.01  sec  14.1 GBytes   121 Gbits/sec    0   4.00 MBytes       
+[  5]  30.01-30.01  sec   768 KBytes   126 Gbits/sec    0   4.00 MBytes       
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[ ID] Interval           Transfer     Bitrate         Retr
+[  5]   0.00-30.01  sec   424 GBytes   121 Gbits/sec    0            sender
+-----------------------------------------------------------
+Server listening on 5201 (test #7)
+-----------------------------------------------------------
+Accepted connection from 127.0.0.1, port 52402
+[  5] local 127.0.0.1 port 5201 connected to 127.0.0.1 port 52403
+[ ID] Interval           Transfer     Bitrate
+[  5]   0.00-1.01   sec  12.9 GBytes   110 Gbits/sec                  
+[  5]   1.01-2.01   sec  13.0 GBytes   111 Gbits/sec                  
+[  5]   2.01-3.00   sec  13.0 GBytes   113 Gbits/sec                  
+[  5]   3.00-4.01   sec  13.0 GBytes   111 Gbits/sec                  
+[  5]   4.01-5.00   sec  12.4 GBytes   107 Gbits/sec                  
+[  5]   5.00-6.01   sec  13.1 GBytes   112 Gbits/sec                  
+[  5]   6.01-7.00   sec  12.6 GBytes   109 Gbits/sec                  
+[  5]   7.00-8.01   sec  12.4 GBytes   106 Gbits/sec                  
+[  5]   8.01-9.01   sec  12.3 GBytes   105 Gbits/sec                  
+[  5]   9.01-10.01  sec  12.5 GBytes   108 Gbits/sec                  
+[  5]  10.01-11.00  sec  12.7 GBytes   110 Gbits/sec                  
+[  5]  11.00-12.01  sec  12.6 GBytes   108 Gbits/sec                  
+[  5]  12.01-13.00  sec  12.6 GBytes   109 Gbits/sec                  
+[  5]  13.00-14.01  sec  13.0 GBytes   110 Gbits/sec                  
+[  5]  14.01-15.01  sec  13.1 GBytes   113 Gbits/sec                  
+[  5]  15.01-16.01  sec  13.0 GBytes   111 Gbits/sec                  
+[  5]  16.01-17.01  sec  12.4 GBytes   106 Gbits/sec                  
+[  5]  17.01-18.01  sec  13.0 GBytes   112 Gbits/sec                  
+[  5]  18.01-19.01  sec  12.7 GBytes   109 Gbits/sec                  
+[  5]  19.01-20.00  sec  12.6 GBytes   109 Gbits/sec                  
+[  5]  20.00-21.01  sec  13.1 GBytes   112 Gbits/sec                  
+[  5]  21.01-22.01  sec  12.4 GBytes   107 Gbits/sec                  
+[  5]  22.01-23.01  sec  12.5 GBytes   107 Gbits/sec                  
+[  5]  23.01-24.00  sec  12.8 GBytes   111 Gbits/sec                  
+[  5]  24.00-25.01  sec  12.9 GBytes   111 Gbits/sec                  
+[  5]  25.01-26.00  sec  13.0 GBytes   112 Gbits/sec                  
+[  5]  26.00-27.01  sec  13.0 GBytes   111 Gbits/sec                  
+[  5]  27.01-28.01  sec  13.0 GBytes   112 Gbits/sec                  
+[  5]  28.01-29.01  sec  13.0 GBytes   111 Gbits/sec                  
+[  5]  29.01-30.01  sec  12.5 GBytes   108 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[ ID] Interval           Transfer     Bitrate
+[  5]   0.00-30.01  sec   383 GBytes   110 Gbits/sec                  receiver
+iperf3: interrupt - the server has terminated by signal Terminated: 15(15)
+-----------------------------------------------------------
+Server listening on 5201 (test #8)
+-----------------------------------------------------------

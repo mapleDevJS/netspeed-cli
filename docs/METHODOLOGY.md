@@ -271,11 +271,13 @@ on the same link for non-commercial research only; its license restrictions are
 documented in that README.
 
 Published results live in [`benchmarks/RESULTS.md`](../benchmarks/RESULTS.md). The
-first run (loopback, one macOS host, `--protocol raw`, raw data in
-[`benchmarks/published/`](../benchmarks/published/20261216T013659Z/)) shows the
-sustained value at 75.6 % (download) and 48.3 % (upload) of `iperf3`. It does **not**
+like-for-like run (loopback, one macOS host, `--protocol raw`, one stream per tool, raw
+data in [`benchmarks/published/`](../benchmarks/published/20261216T023707Z/)) shows the
+sustained value at 81.8 % (download) and 43.4 % (upload) of `iperf3`. It does **not**
 validate the sustained definition as matching `iperf3`; it shows the measurement is
-repeatable (spread under 1 %) and documents the gap. The cause is not yet established.
+repeatable (spread 0.2 % to 2.6 %) and documents the gap. The cause is not yet
+established. An earlier run compared different stream counts and is kept, labeled, in
+the same results file.
 
 ## Versioning and stability commitment
 
