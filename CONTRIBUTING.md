@@ -155,6 +155,17 @@ Full local checks need network access for tools, dependencies, and advisories.
 4. **Run verification**: `just ci-local`
 5. **Submit a PR** against `develop` (or `main` for hotfixes)
 
+### Documentation in the same PR
+
+Every user-visible change checks `README.md`, the `description` in `Cargo.toml`,
+`--help` and related docs in the same PR, or says in the PR why no user-facing
+update is needed. `python3 scripts/check_readme.py` (part of `just qa`) verifies what a
+script can: flags, value lists and defaults against the built `--help`, relative links
+and anchors, and the README and description inside the `.crate` Cargo builds. It
+cannot judge explanatory prose such as how servers are selected, so review that by
+hand and record it in the PR. Never edit `--help` to match the README; the code is the
+source of truth.
+
 ### Pull request verification record
 
 Repository YAML workflows do not run automatically for pull requests. Before
