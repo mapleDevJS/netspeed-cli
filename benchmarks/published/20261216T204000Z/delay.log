@@ -1,0 +1,40 @@
+dev 0 0 32876 31480 duration
+fix 0 0 33026 31680 duration
+fix 0 1 33238 31897 duration
+dev 0 1 33170 31768 duration
+dev 0 2 33352 31930 duration
+fix 0 2 33012 31948 duration
+fix 0 3 33258 31580 duration
+dev 0 3 33378 31989 duration
+dev 0 4 33393 31861 duration
+fix 0 4 33644 32024 duration
+dev 150 0 31961 30694 duration
+fix 150 0 32884 31761 duration
+fix 150 1 32996 31627 duration
+dev 150 1 31910 30729 duration
+dev 150 2 31814 30635 duration
+fix 150 2 32773 31481 duration
+fix 150 3 32941 31506 duration
+dev 150 3 32009 30634 duration
+dev 150 4 31943 30653 duration
+fix 150 4 32967 31669 duration
+dev 400 0 30265 28892 duration
+fix 400 0 32844 31366 duration
+fix 400 1 33167 32015 duration
+dev 400 1 30370 29161 duration
+dev 400 2 30276 27864 duration
+fix 400 2 32976 31681 duration
+fix 400 3 32992 31676 duration
+dev 400 3 30415 29097 duration
+dev 400 4 30335 29164 duration
+fix 400 4 33065 31736 duration
+
+Median average Mbit/s, ratio to the same build at D=0
+dl_avg
+  D=  0 ms | dev:    33352 (1.000; 0.986-1.001) | fix:    33238 (1.000; 0.993-1.012)
+  D=150 ms | dev:    31943 (0.958; 0.954-0.960) | fix:    32941 (0.991; 0.986-0.993)
+  D=400 ms | dev:    30335 (0.910; 0.907-0.912) | fix:    32992 (0.993; 0.988-0.998)
+ul_avg
+  D=  0 ms | dev:    31861 (1.000; 0.988-1.004) | fix:    31897 (1.000; 0.990-1.004)
+  D=150 ms | dev:    30653 (0.962; 0.961-0.964) | fix:    31627 (0.992; 0.987-0.996)
+  D=400 ms | dev:    29097 (0.913; 0.875-0.915) | fix:    31681 (0.993; 0.983-1.004)

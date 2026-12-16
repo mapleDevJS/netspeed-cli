@@ -1,0 +1,10 @@
+start_utc	end_utc	exit	command (stdout -> *.json, stderr -> *.err)
+2026-12-16T20:27:55Z	2026-12-16T20:28:25Z	exit=0	iperf3 -c 127.0.0.1 -p 5201 -t 30 -P 4 -O 0 -R -J
+2026-12-16T20:28:25Z	2026-12-16T20:29:25Z	exit=0	~/netspeed-cli/target/release/netspeed-cli --server-url http://127.0.0.1:8080 --protocol raw --duration 30s --format json --no-history --no-live-ui
+2026-12-16T20:29:25Z	2026-12-16T20:29:56Z	exit=0	iperf3 -c 127.0.0.1 -p 5201 -t 30 -P 4 -O 0 -J
+2026-12-16T20:29:56Z	2026-12-16T20:30:26Z	exit=0	iperf3 -c 127.0.0.1 -p 5201 -t 30 -P 4 -O 0 -R -J
+2026-12-16T20:30:26Z	2026-12-16T20:31:26Z	exit=0	~/netspeed-cli/target/release/netspeed-cli --server-url http://127.0.0.1:8080 --protocol raw --duration 30s --format json --no-history --no-live-ui
+2026-12-16T20:31:26Z	2026-12-16T20:31:56Z	exit=0	iperf3 -c 127.0.0.1 -p 5201 -t 30 -P 4 -O 0 -J
+2026-12-16T20:31:56Z	2026-12-16T20:32:26Z	exit=0	iperf3 -c 127.0.0.1 -p 5201 -t 30 -P 4 -O 0 -R -J
+2026-12-16T20:32:26Z	2026-12-16T20:33:26Z	exit=0	~/netspeed-cli/target/release/netspeed-cli --server-url http://127.0.0.1:8080 --protocol raw --duration 30s --format json --no-history --no-live-ui
+2026-12-16T20:33:26Z	2026-12-16T20:33:56Z	exit=0	iperf3 -c 127.0.0.1 -p 5201 -t 30 -P 4 -O 0 -J

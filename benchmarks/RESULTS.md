@@ -44,8 +44,21 @@ What the data shows, on loopback, one macOS host:
   download by 6 to 21 %. Upload did not move. See the
   [download chunk check](#download-chunk-size-check).
 
+- **Raw TCP connect outside the window:** with the connection handshake delayed by 150 or
+  400 ms, the 0.14.1-style window lost about 4 % and 9 % of the average, and the fix lost
+  under 1 %. On loopback the fix cannot be told apart from noise. See
+  [the delayed-handshake check](#raw-tcp-connect-outside-the-measurement-window).
+
 - Environment: [`ENVIRONMENT.md`](ENVIRONMENT.md)
 - Raw data, in [`published/`](published/):
+  - [`20261216T204000Z/`](published/20261216T204000Z/): **delayed-handshake check**,
+    `develop` vs the connect-outside-window fix, 5 runs per cell; see
+    [the section](#raw-tcp-connect-outside-the-measurement-window)
+  - [`20261216T201505Z/`](published/20261216T201505Z/) and
+    [`20261216T202154Z/`](published/20261216T202154Z/): one stream each, `develop` and the
+    fix; [`20261216T202755Z/`](published/20261216T202755Z/) and
+    [`20261216T203356Z/`](published/20261216T203356Z/): four streams each. **Inconclusive**
+    (see the same section)
   - [`20261216T023707Z/`](published/20261216T023707Z/): one stream each, raw, 3 runs
   - [`20261216T024313Z/`](published/20261216T024313Z/): four streams each, raw, 3 runs
   - [`20261216T034937Z/`](published/20261216T034937Z/): one stream each, **after** the
@@ -419,6 +432,69 @@ Download **average**, median of 3 runs (min to max), Mbit/s:
 
 Per-run values are in each run's `summary.md` and `summary.json`; the table is built from
 those files.
+
+## Raw TCP connect outside the measurement window
+
+Before this change each raw TCP measurement stream connected and handshook **inside** the
+measured window and inside the phase deadline (see
+[`docs/METHODOLOGY.md`](../docs/METHODOLOGY.md#download-and-upload)). The change opens
+the connections first, then starts the clock and deadline.
+
+### Loopback runs: inconclusive
+
+`develop` at `fe0e742` against the fix at `804f304`, same host as above, raw, 30 s,
+3 runs, one stream and four streams, interleaved by configuration (runs
+`20261216T201505Z`, `20261216T202154Z`, `20261216T202755Z`, `20261216T203356Z`; all ended on
+`duration` with `high` confidence, clean trees). They **cannot separate the fix from noise**:
+a loopback handshake takes microseconds in a 30 s window.
+
+| Configuration | `develop`, average (Mbit/s) | Fix, average (Mbit/s) |
+|---|---|---|
+| One stream, download | 84,031 (71,806 to 118,249) | 118,696 (118,426 to 125,756) |
+| One stream, upload | 67,272 (53,875 to 77,877) | 80,862 (78,021 to 81,207) |
+| Four streams, download | 94,246 (93,728 to 96,545) | 94,263 (92,669 to 94,352) |
+| Four streams, upload | 64,165 (62,016 to 68,689) | 64,396 (64,315 to 64,569) |
+
+Median of 3 (min to max). In the one-stream `develop` run, `iperf3` itself ranged 77,483 to
+93,027 Mbit/s (download) and 51,206 to 96,272 (upload), so that baseline was disturbed and
+the apparent gain is not attributable to the fix. The four-stream averages agree to 0.4 %.
+`iperf3` ratios are omitted: `iperf3 -P 4` fell to about 35 Gbit/s on this host, as in the
+earlier four-stream runs.
+
+### Delayed handshake: the effect shows
+
+To make handshake time visible, a small proxy
+([`delay_check.py`](published/20261216T204000Z/delay_check.py)) sits in front of
+`bench_server` and holds the first server reply on every connection (the `HELLO`) by
+150 ms or 400 ms. Both builds ran against it, interleaved with the order alternating each
+repetition: raw, `--single`, `--duration 5s`, 5 repetitions per cell (30 runs, run
+`20261216T204000Z`). Each build is compared with **itself** at no delay, so the proxy's
+own throughput limit (about 33 Gbit/s here) cancels out. All 30 runs ended on `duration`
+and had 96 to 99 samples.
+
+Average, median of 5 (Mbit/s), then the ratio to the same build at 0 ms and the min to max
+ratio:
+
+| Handshake delay | `develop` download | Fix download | `develop` upload | Fix upload |
+|---|---|---|---|---|
+| 0 ms | 33,352 | 33,238 | 31,861 | 31,897 |
+| 150 ms | 31,943: 0.958 (0.954 to 0.960) | 32,941: 0.991 (0.986 to 0.993) | 30,653: 0.962 (0.961 to 0.964) | 31,627: 0.992 (0.987 to 0.996) |
+| 400 ms | 30,335: 0.910 (0.907 to 0.912) | 32,992: 0.993 (0.988 to 0.998) | 29,097: 0.913 (0.875 to 0.915) | 31,681: 0.993 (0.983 to 1.004) |
+
+- `develop` loses roughly the delay as a share of the window: 150 ms of a 5 s window
+  predicts 3 %, 400 ms predicts 8 %; it measured about 4 % and 9 %. The ranges do not overlap
+  with the fix at either delay.
+- The fix stays within about 1 % of its own no-delay value. The 0.7 to 0.9 % residual is within
+  the run-to-run noise: single runs at no delay already deviate from 1.000 by up to 1.4 %.
+- At no delay the two builds agree (33,352 against 33,238 Mbit/s download).
+
+### Limits
+
+The delay is synthetic: a user-space proxy, not a real high-latency path. Single stream
+only, one macOS host (Apple M2 Max), one 5 s phase length (the effect shrinks as the window
+grows), 5 repetitions. Absolute throughput is set by the proxy and means nothing. Real
+servers were not re-run, so the size of the effect on a real path is not measured. Paths in
+`delay_check.py` and the run logs were redacted to `~/`.
 
 ## Original run: default streams vs `iperf3 -P 1` (not like-for-like)
 
