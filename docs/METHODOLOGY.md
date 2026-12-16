@@ -563,7 +563,7 @@ results are not like-for-like across them.
 |---|---|
 | Raw upload: 512 KiB first command, then 4 MiB per command | Fewer idle round trips on fast links. Loopback single-stream upload 47.8 to 83.2 Gbit/s; one real server 449.7 to 1,038.6 Mbit/s average with default streams. HTTP is unaffected. |
 | Raw download: 4 MiB per `DOWNLOAD` command (was 1 MiB) | Single-stream real-server download rose 39% to 78% on four servers, default streams 6% to 21%. Upload is unaffected. |
-| Raw TCP connects and handshakes before the measurement clock and deadline start | Connection setup no longer counts in the raw TCP average, and a slow handshake can no longer use up the phase deadline. Raises raw TCP averages, most on short or high-latency runs. Not yet benchmarked. HTTP is unaffected. |
+| Raw TCP connects and handshakes before the measurement clock and deadline start | Connection setup no longer counts in the raw TCP average, and a slow handshake can no longer use up the phase deadline. Raises raw TCP averages, most on short or high-latency runs: with a synthetic 150 ms and 400 ms handshake delay and 5 s phases, the old window lost about 4% and 9% and the new one under 1% ([results](../benchmarks/RESULTS.md#raw-tcp-connect-outside-the-measurement-window)). Not measured on real servers. HTTP is unaffected. |
 | `--format dashboard` headlines sustained; bursty-upload note | Display only (see [Reported fields and units](#reported-fields-and-units)). |
 
 Evidence and limits are in [`benchmarks/RESULTS.md`](../benchmarks/RESULTS.md).

@@ -1,0 +1,10 @@
+start_utc	end_utc	exit	command (stdout -> *.json, stderr -> *.err)
+2026-12-16T20:33:57Z	2026-12-16T20:34:27Z	exit=0	iperf3 -c 127.0.0.1 -p 5201 -t 30 -P 4 -O 0 -R -J
+2026-12-16T20:34:27Z	2026-12-16T20:35:27Z	exit=0	~/netspeed-cli-rawclock/target/release/netspeed-cli --server-url http://127.0.0.1:8080 --protocol raw --duration 30s --format json --no-history --no-live-ui
+2026-12-16T20:35:27Z	2026-12-16T20:35:57Z	exit=0	iperf3 -c 127.0.0.1 -p 5201 -t 30 -P 4 -O 0 -J
+2026-12-16T20:35:57Z	2026-12-16T20:36:27Z	exit=0	iperf3 -c 127.0.0.1 -p 5201 -t 30 -P 4 -O 0 -R -J
+2026-12-16T20:36:27Z	2026-12-16T20:37:27Z	exit=0	~/netspeed-cli-rawclock/target/release/netspeed-cli --server-url http://127.0.0.1:8080 --protocol raw --duration 30s --format json --no-history --no-live-ui
+2026-12-16T20:37:27Z	2026-12-16T20:37:57Z	exit=0	iperf3 -c 127.0.0.1 -p 5201 -t 30 -P 4 -O 0 -J
+2026-12-16T20:37:57Z	2026-12-16T20:38:27Z	exit=0	iperf3 -c 127.0.0.1 -p 5201 -t 30 -P 4 -O 0 -R -J
+2026-12-16T20:38:27Z	2026-12-16T20:39:27Z	exit=0	~/netspeed-cli-rawclock/target/release/netspeed-cli --server-url http://127.0.0.1:8080 --protocol raw --duration 30s --format json --no-history --no-live-ui
+2026-12-16T20:39:27Z	2026-12-16T20:39:57Z	exit=0	iperf3 -c 127.0.0.1 -p 5201 -t 30 -P 4 -O 0 -J

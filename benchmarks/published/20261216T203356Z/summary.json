@@ -1,0 +1,165 @@
+{
+  "directions": {
+    "download": {
+      "iperf3": {
+        "max_bps": 35029886645.16605,
+        "median_bps": 34757114877.0169,
+        "min_bps": 34455505296.61515,
+        "runs": 3,
+        "spread_pct": 1.6525576147021117,
+        "values_bps": [
+          34455505296.61515,
+          35029886645.16605,
+          34757114877.0169
+        ]
+      },
+      "netspeed": {
+        "average_bps": {
+          "max_bps": 94351489591.67912,
+          "median_bps": 94263115105.71313,
+          "min_bps": 92668862994.5148,
+          "runs": 3,
+          "spread_pct": 1.7850318178826456,
+          "values_bps": [
+            92668862994.5148,
+            94263115105.71313,
+            94351489591.67912
+          ]
+        },
+        "median_bps": {
+          "max_bps": 94460374452.69057,
+          "median_bps": 94459277820.17557,
+          "min_bps": 92702387296.76219,
+          "runs": 3,
+          "spread_pct": 1.8611058611681304,
+          "values_bps": [
+            92702387296.76219,
+            94460374452.69057,
+            94459277820.17557
+          ]
+        },
+        "sustained_bps": {
+          "max_bps": 97840279410.81111,
+          "median_bps": 97763654738.73305,
+          "min_bps": 96541684613.18402,
+          "runs": 3,
+          "spread_pct": 1.3283001756608832,
+          "values_bps": [
+            96541684613.18402,
+            97763654738.73305,
+            97840279410.81111
+          ]
+        }
+      },
+      "netspeed_confidence": [
+        "high",
+        "high",
+        "high"
+      ],
+      "netspeed_sustained_vs_iperf3": 2.8127666834446936,
+      "netspeed_termination_reasons": [
+        "duration"
+      ],
+      "netspeed_transports": [
+        "raw_tcp"
+      ]
+    },
+    "upload": {
+      "iperf3": {
+        "max_bps": 35099693553.275665,
+        "median_bps": 34793594070.7743,
+        "min_bps": 34789249103.50366,
+        "runs": 3,
+        "spread_pct": 0.8922459954568714,
+        "values_bps": [
+          34789249103.50366,
+          35099693553.275665,
+          34793594070.7743
+        ]
+      },
+      "netspeed": {
+        "average_bps": {
+          "max_bps": 64569402771.184135,
+          "median_bps": 64396317350.35145,
+          "min_bps": 64315170977.61187,
+          "runs": 3,
+          "spread_pct": 0.394792441606722,
+          "values_bps": [
+            64569402771.184135,
+            64396317350.35145,
+            64315170977.61187
+          ]
+        },
+        "median_bps": {
+          "max_bps": 64185556573.360634,
+          "median_bps": 64150238440.95918,
+          "min_bps": 63962496375.03625,
+          "runs": 3,
+          "spread_pct": 0.34771530666979605,
+          "values_bps": [
+            64185556573.360634,
+            64150238440.95918,
+            63962496375.03625
+          ]
+        },
+        "sustained_bps": {
+          "max_bps": 66248112757.181076,
+          "median_bps": 66048036705.684586,
+          "min_bps": 65889990935.54735,
+          "runs": 3,
+          "spread_pct": 0.5422141815199564,
+          "values_bps": [
+            66248112757.181076,
+            66048036705.684586,
+            65889990935.54735
+          ]
+        }
+      },
+      "netspeed_confidence": [
+        "high",
+        "high",
+        "high"
+      ],
+      "netspeed_sustained_vs_iperf3": 1.8982815219185187,
+      "netspeed_termination_reasons": [
+        "duration"
+      ],
+      "netspeed_transports": [
+        "raw_tcp"
+      ]
+    }
+  },
+  "findings": [
+    "download: netspeed-cli sustained is 281.3% of iperf3. Higher than iperf3 is suspicious: the sustained value trims low samples and takes a high percentile, so it can read above the plain average. Compare the average and median before drawing conclusions.",
+    "upload: netspeed-cli sustained is 189.8% of iperf3. Higher than iperf3 is suspicious: the sustained value trims low samples and takes a high percentile, so it can read above the plain average. Compare the average and median before drawing conclusions."
+  ],
+  "meta": {
+    "bench_server_port": 8080,
+    "client_cpu": "Apple M2 Max",
+    "client_os": "Darwin 27.2.0 arm64",
+    "git_tree_dirty": false,
+    "iperf3_omit_seconds": 0,
+    "iperf3_parallel_streams": 4,
+    "iperf3_port": 5201,
+    "iperf3_version": "iperf 3.22.1 (cJSON 1.7.15)",
+    "link_description": "loopback, same host",
+    "link_speed_mbps": "unknown",
+    "mtu": "16384",
+    "netspeed_cli_commit": "804f304",
+    "netspeed_cli_version": "netspeed-cli 0.14.1",
+    "netspeed_command": "netspeed-cli --server-url http://127.0.0.1:8080 --protocol raw --duration 30s --format json --no-history",
+    "netspeed_protocol_requested": "raw",
+    "netspeed_single_connection": false,
+    "nic": "lo0",
+    "phase_seconds": 30,
+    "runs": 3,
+    "schema": "netspeed-benchmark-meta/1",
+    "servers_started_by_script": true,
+    "started_utc": "2026-12-16T20:33:57Z",
+    "target_host": "127.0.0.1",
+    "traffic_shaping": "none recorded"
+  },
+  "run_directory": "20261216T203356Z",
+  "schema": "netspeed-benchmark-summary/1",
+  "underperform_threshold": 0.95
+}

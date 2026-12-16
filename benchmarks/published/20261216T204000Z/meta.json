@@ -1,0 +1,14 @@
+{
+  "schema": "netspeed-delayed-handshake-meta/1",
+  "what": "raw TCP, single stream, 5 s phases; develop vs fix, with a proxy that delays the first server reply (HELLO) on every connection",
+  "builds": {"dev": "fe0e742 (develop, clean tree)", "fix": "804f304 (fix/raw-tcp-connect-outside-window, clean tree)"},
+  "delays_ms": [0, 150, 400],
+  "repetitions_per_cell": 5,
+  "command": "netspeed-cli --server-url http://127.0.0.1:9090 --protocol raw --duration 5s --single --format json --no-history",
+  "server": "examples/bench_server on 127.0.0.1:8081 behind the delaying proxy in delay_check.py (127.0.0.1:9090)",
+  "client_cpu": "Apple M2 Max",
+  "client_os": "Darwin 27.2.0 arm64",
+  "python": "3.15.3",
+  "started_utc": "2026-12-16T20:40:00Z",
+  "notes": "Build order alternates each repetition. Paths in delay_check.py are the author's and were redacted to ~/ here. Absolute throughput is limited by the proxy; only within-build ratios are meaningful."
+}
