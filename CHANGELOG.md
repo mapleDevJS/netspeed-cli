@@ -13,8 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   512 KiB throughout), so a fast link is not left idle waiting for each `OK`. On a
   loopback benchmark against the bundled `bench_server`, single-stream raw upload rose
   from 47,798.3 to 83,210.4 Mbit/s (43.4 % to 75.6 % of `iperf3`). The result is in
-  [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md); it has not been measured against
-  speedtest.net servers. Download and the HTTP transport are unchanged.
+  [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md). Against one speedtest.net server the
+  average raw upload rose from 449.7 to 1,038.6 Mbit/s (default streams) and from 130.8
+  to 700.0 Mbit/s (`--single`); there, the `sustained` upload figure reads 1.6 to 1.85
+  times the average, so quote the average. Download and the HTTP transport are
+  unchanged.
 
 ### Documentation
 
@@ -22,6 +25,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   raw data, environment and an explicit list of where netspeed-cli underperforms. See
   [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md). The first run compared different
   stream counts and was corrected with single-stream and 4-stream like-for-like runs.
+- Published a real-server before/after check of the raw-upload change, with redacted raw
+  data and a documented caveat about `sustained` on bursty upload. See
+  [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md#real-server-check-before-and-after-the-raw-upload-change).
 - `benchmarks/run.sh` writes a `run.log` (commands, UTC times, exit codes), interleaves
   the tools, and gains `NS_SINGLE` and `IPERF_STREAMS` for equal stream counts.
 

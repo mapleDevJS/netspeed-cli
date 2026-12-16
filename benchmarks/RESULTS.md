@@ -1,8 +1,9 @@
 # Benchmark results
 
-One published run: netspeed-cli v0.14.1 against `iperf3` on **loopback, on one macOS
-host**, 2026-12-16 (UTC). Results are **specific to this environment** and are not a
-general accuracy claim.
+Published runs of netspeed-cli v0.14.1 on **one macOS host**, 2026-12-16 (UTC): against
+`iperf3` on **loopback**, plus one before/after check against a **real speedtest.net
+server**. Results are **specific to this environment** and are not a general accuracy
+claim.
 
 ## Summary
 
@@ -30,6 +31,12 @@ What the data shows, on loopback, one macOS host:
 - Neither pairing supports saying netspeed-cli "matches `iperf3`". The single-stream
   upload gap is the finding to act on. Its cause is **not established** by the
   published data.
+- **Real server (WAN):** the upload change also helped against a public speedtest.net
+  server. Raw upload **average** rose from 449.7 to 1,038.6 Mbit/s (default streams) and
+  from 130.8 to 700.0 Mbit/s (`--single`), with download unchanged. But `sustained`
+  upload there reads 1.6 to 1.85 times the average with default streams, so **quote the
+  average or median for raw upload**, not `sustained`. See
+  [the section](#real-server-check-before-and-after-the-raw-upload-change).
 
 - Environment: [`ENVIRONMENT.md`](ENVIRONMENT.md)
 - Raw data, in [`published/`](published/):
@@ -39,12 +46,17 @@ What the data shows, on loopback, one macOS host:
     raw-upload change, 3 runs
   - [`20261216T035543Z/`](published/20261216T035543Z/): four streams each, **after** the
     raw-upload change, 3 runs
+  - [`20261216T113808Z/`](published/20261216T113808Z/): **real server** (speedtest.net
+    ID 46810), before and after the raw-upload change, 4 runs per cell, no `iperf3`;
+    client IP and location redacted
   - [`20261216T013659Z/`](published/20261216T013659Z/): original, default streams vs
     `iperf3 -P 1`, raw, 3 runs (**not like-for-like**)
   - [`20261216T014449Z/`](published/20261216T014449Z/): original, HTTP, 1 run
     (**not like-for-like**)
-- Each directory contains the raw `iperf3` JSON, the raw netspeed-cli JSON, `run.log`
-  (exact commands, UTC times, exit codes), `meta.json`, `summary.json` and `summary.md`.
+- Each loopback directory contains the raw `iperf3` JSON, the raw netspeed-cli JSON,
+  `run.log` (exact commands, UTC times, exit codes), `meta.json`, `summary.json` and
+  `summary.md`. The real-server directory has the same, without `iperf3`, plus the
+  `run-real.sh` that ran it and the `summarize.py` that produced the summary.
 
 ## Corrected results: like-for-like stream counts
 
@@ -204,9 +216,107 @@ How to read this:
 - **What remains is unexplained.** The remaining single-stream upload gap (83,210.4 against
   110,120.8) is not attributed. The write slice, the per-command acknowledgement wait and
   the server side are all candidates; this data does not separate them.
-- **Not tested against real servers.** This change was measured only against
-  `bench_server` on loopback. Its effect on speedtest.net servers, and on links with real
-  latency, has not been measured.
+- **Real server:** the same change was also measured once against a public speedtest.net
+  server. See [the next section](#real-server-check-before-and-after-the-raw-upload-change).
+
+## Real-server check: before and after the raw-upload change
+
+Run `20261216T113808Z`. This is **not** a comparison with `iperf3` or Ookla. It asks one
+question: does the raw-upload change help against a real speedtest.net server over a WAN
+path, and does the measurement stay trustworthy? There is no `iperf3` reference here, so
+nothing below says how close netspeed-cli is to the line rate.
+
+- **Server:** Rogers, Markham, ON (ID 46810, `stmarkham.rogers.com:8080`), reported
+  distance 5.08 km, ping 6.9 to 10.1 ms. One server, chosen as the nearest in `--list`.
+- **Builds:** "before" is `bbceaa3` (512 KiB `UPLOAD` commands), "after" is `6769639`
+  (512 KiB first command, 4 MiB after). Same host as above, same 0.14.1 version string.
+- **Method:** `--protocol raw --duration 10s --no-history`, 4 repetitions per cell, for
+  default streams (4) and `--single`. The two builds alternated, and which one went first
+  flipped every repetition, so drift over the 6 minutes hits both. UTC 11:38:08 to
+  11:43:56 on 2026-12-16. All 16 runs exited 0, ended on `duration`, and reported
+  `high` confidence. Raw TCP on port 8080 connected every time.
+- **Redaction:** `client_ip` and `client_location` were replaced with `"REDACTED"` in
+  every JSON file. Nothing else in the data was changed (see `meta.json`).
+
+Values in Mbit/s, median of 4 runs, with min to max in brackets. The summary is generated
+by [`summarize.py`](published/20261216T113808Z/summarize.py) from the raw files.
+
+### Default streams (4)
+
+| Direction | Metric | Before | After | After / before |
+|---|---|---|---|---|
+| download | average | 1,147.5 (1,133.9 to 1,203.6) | 1,204.0 (1,166.9 to 1,218.6) | 104.9 % |
+| download | sustained | 1,294.1 (1,293.4 to 1,295.2) | 1,294.6 (1,287.5 to 1,359.2) | 100.0 % |
+| download | median | 1,220.5 (1,175.6 to 1,234.2) | 1,237.0 (1,232.6 to 1,255.2) | 101.3 % |
+| upload | average | 449.7 (428.2 to 479.3) | 1,038.6 (1,028.2 to 1,067.1) | **230.9 %** |
+| upload | sustained | 559.4 (540.7 to 589.1) | 1,741.8 (1,667.8 to 1,973.0) | 311.3 % |
+| upload | median | 473.3 (428.4 to 492.1) | 1,028.6 (994.5 to 1,051.8) | 217.3 % |
+
+### One stream (`--single`)
+
+| Direction | Metric | Before | After | After / before |
+|---|---|---|---|---|
+| download | average | 561.5 (560.1 to 564.4) | 558.1 (553.5 to 561.9) | 99.4 % |
+| download | sustained | 625.4 (618.4 to 653.0) | 622.5 (613.5 to 635.0) | 99.5 % |
+| download | median | 589.2 (586.4 to 589.8) | 588.2 (584.7 to 589.4) | 99.8 % |
+| upload | average | 130.8 (125.4 to 151.0) | 700.0 (497.0 to 735.2) | **535.0 %** |
+| upload | sustained | 165.0 (160.6 to 226.2) | 939.5 (642.3 to 1,062.1) | 569.4 % |
+| upload | median | 148.4 (146.7 to 155.8) | 674.8 (559.5 to 695.8) | 454.6 % |
+
+### What this shows
+
+- **The change helps against a real server.** Upload average rose from 449.7 to
+  1,038.6 Mbit/s with default streams, and from 130.8 to 700.0 Mbit/s with one stream. The
+  runs do not overlap in either case. Download, which the change does not touch, is flat
+  (99.4 % to 104.9 % on the average, with overlapping ranges), so the server and path did
+  not drift between the two builds.
+- **Single-stream "after" upload is unstable.** Its average ranged from 497.0 to
+  735.2 Mbit/s over 4 runs (run 3 was the low one). Four runs cannot say whether that is
+  the path, the server or the client.
+- **The cause is not isolated.** The upload gain is consistent with fewer
+  wait-for-`OK` stalls, but the numbers do not prove that. With one stream, one 512 KiB
+  command per 130.8 Mbit/s is a 32 ms cycle on a path with about 7 ms ping, so a plain
+  round trip does not explain the old figure by itself.
+
+### Caveat: sustained overstates bursty upload
+
+**For raw upload after this change, quote the average or the median, not `sustained`.**
+`sustained` is the 90th percentile of the samples left after trimming the bottom 30 % and
+top 10 % (see [`METHODOLOGY.md`](../docs/METHODOLOGY.md)). It is above the average
+whenever samples vary, and the spread grew with the change:
+
+| Build | Direction | Sample CV per run | Sustained / average per run |
+|---|---|---|---|
+| before, default | download | 0.17, 0.17, 0.15, 0.21 | 1.14, 1.12, 1.07, 1.14 |
+| before, default | upload | 0.25, 0.24, 0.25, 0.23 | 1.26, 1.23, 1.26, 1.23 |
+| after, default | download | 0.16, 0.16, 0.12, 0.21 | 1.08, 1.12, 1.06, 1.11 |
+| after, default | upload | 0.63, 0.59, 0.68, 0.59 | **1.73, 1.60, 1.85, 1.64** |
+| before, single | upload | 0.34, 0.38, 0.34, 0.31 | 1.28, 1.50, 1.24, 1.28 |
+| after, single | upload | 0.32, 0.33, 0.32, 0.32 | 1.36, 1.44, 1.29, 1.33 |
+
+- **Observed:** with default streams the "after" upload samples alternate between more
+  than 2 Gbit/s and nearly zero in adjacent 50 ms windows (for example 2,312, 141, 1,848,
+  661, 1,906, 570 Mbit/s in the first run's `upload_samples`). The highest single sample
+  per run was 2,513.9 to 2,673.4 Mbit/s, against 1,407.0 to 1,555.6 Mbit/s for download.
+  The four per-run averages agree with each other (1,028.2 to 1,067.1 Mbit/s), but the
+  per-window values do not.
+- **Not established:** why. One candidate is that a 4 MiB command fits in the kernel send
+  buffer, so bytes are counted as sent when `write` returns and the client then idles
+  until the `OK` arrives. This was **not** confirmed (no socket-buffer measurement). It is
+  also **not** known whether the uplink can carry the 1.7 to 2.0 Gbit/s the sustained
+  figure implies.
+- **Confidence does not warn about this.** All 16 runs say `high`, including those with a
+  CV of 0.59 to 0.68, because the rule only checks for at least 10 samples and no byte
+  cap. It does not look at variance.
+- **The loopback results are not affected:** there, sustained is within 1 % of the average
+  and the CV is 0.01 to 0.03, in every published run.
+
+### Limits of this check
+
+One server, one 6 minute window, 4 repetitions, 10 s phases (the loopback runs used 30 s).
+The WAN path and the server are not controlled, and the type of the host's uplink was not
+characterised. HTTP was not tested. A different server, or a different time of day, can
+move every number here.
 
 ## Original run: default streams vs `iperf3 -P 1` (not like-for-like)
 
@@ -307,6 +417,14 @@ Every unfavorable observation from these runs:
 5. **Upload peak was noisy** in the earlier raw run sets (6.7 % to 10.0 % spread against
    0.4 % to 2.6 % for the other upload metrics). After the upload change it was 1.6 % to
    2.3 %.
+6. **Real server: `sustained` raw upload overstates the average after the upload
+   change.** 1.60 to 1.85 times the average with default streams (CV 0.59 to 0.68),
+   against 1.23 to 1.26 times before the change. Confidence still reads `high`. The
+   loopback runs show no such effect. This is a weakness of how `sustained` behaves on
+   bursty samples, found by this check; it is not fixed. The cause of the burstiness is
+   not established.
+7. **Real server: single-stream upload after the change varied from 497.0 to
+   735.2 Mbit/s (average) over 4 runs**, a 34 % spread, against 125.4 to 151.0 before.
 
 What the data does **not** show:
 
@@ -362,8 +480,11 @@ results are not bundled into any commercial artifact." (see
 - **Stream count.** The 4-stream pairing is dominated by `iperf3`'s behavior under
   `-P 4` on this host, which was not investigated. Only the single-stream pairing is a
   clean tool-to-tool comparison.
-- **Fixture, not production server.** `bench_server` validates the client's measurement
-  and transport against a known reference, and nothing about speedtest.net servers.
+- **Fixture, not production server.** The loopback runs use `bench_server`, which
+  validates the client's measurement and transport against a known reference, and says
+  nothing about speedtest.net servers. The one real-server check
+  ([above](#real-server-check-before-and-after-the-raw-upload-change)) used a single
+  server for 6 minutes and has no `iperf3` reference.
 - **No published profiling.** The causes of the gaps are open questions; informal
   profiling was done but is not part of the committed data.
 
@@ -389,13 +510,21 @@ NS_PROTOCOL=http RUNS=1 DURATION=30 BUILD=0 \
   LINK_DESC="loopback (lo0), same host, macOS; not a WAN test; HTTP transport, 1 repetition" \
   benchmarks/run.sh
 
-# Regenerate any summary from the committed raw files
+# Real-server before/after (not run.sh): build the two commits, then run the script
+# that produced run 20261216T113808Z (OLD and NEW are the two binaries, SERVER is the id
+# from `netspeed-cli --list`; the raw protocol needs unrestricted outbound TCP on 8080).
+OLD=/path/to/bbceaa3/netspeed-cli NEW=/path/to/6769639/netspeed-cli SERVER=46810 \
+  REPS=4 DUR=10s S=/some/output/dir \
+  benchmarks/published/20261216T113808Z/run-real.sh   # writes $S/raw/
+python3 -I benchmarks/published/20261216T113808Z/summarize.py <directory with the JSON>
+
+# Regenerate any loopback summary from the committed raw files
 python3 benchmarks/compare.py benchmarks/published/<run directory>
 ```
 
 Requires `iperf3` 3.x (published runs: 3.22.1), a Rust toolchain, `python3` 3.9+ and
-`bash`. Output goes to `benchmarks/results/<UTC timestamp>/` (git-ignored); the four
-published runs were copied unchanged to `benchmarks/published/`. The original two were
+`bash`. Output goes to `benchmarks/results/<UTC timestamp>/` (git-ignored); the six
+published loopback runs were copied unchanged to `benchmarks/published/`. The original two were
 run at commit `5020e88` and the corrected two at `23c190d`; the only difference is the
 `NS_SINGLE`/`IPERF_STREAMS` options in `run.sh`. Every number above comes from
 `summary.json` or the raw JSON files in those directories. Nothing was edited by hand.

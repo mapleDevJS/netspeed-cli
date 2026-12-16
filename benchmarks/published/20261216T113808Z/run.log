@@ -1,0 +1,17 @@
+2026-12-16T11:38:08Z 2026-12-16T11:38:29Z rc=0 <before-build>/netspeed-cli --server 46810 --protocol raw --duration 10s --no-history --quiet --format json --timeout 15
+2026-12-16T11:38:29Z 2026-12-16T11:38:51Z rc=0 <after-build>/netspeed-cli --server 46810 --protocol raw --duration 10s --no-history --quiet --format json --timeout 15
+2026-12-16T11:38:51Z 2026-12-16T11:39:12Z rc=0 <after-build>/netspeed-cli --server 46810 --protocol raw --duration 10s --no-history --quiet --format json --timeout 15
+2026-12-16T11:39:12Z 2026-12-16T11:39:34Z rc=0 <before-build>/netspeed-cli --server 46810 --protocol raw --duration 10s --no-history --quiet --format json --timeout 15
+2026-12-16T11:39:34Z 2026-12-16T11:39:55Z rc=0 <before-build>/netspeed-cli --server 46810 --protocol raw --duration 10s --no-history --quiet --format json --timeout 15
+2026-12-16T11:39:55Z 2026-12-16T11:40:17Z rc=0 <after-build>/netspeed-cli --server 46810 --protocol raw --duration 10s --no-history --quiet --format json --timeout 15
+2026-12-16T11:40:17Z 2026-12-16T11:40:38Z rc=0 <after-build>/netspeed-cli --server 46810 --protocol raw --duration 10s --no-history --quiet --format json --timeout 15
+2026-12-16T11:40:38Z 2026-12-16T11:41:00Z rc=0 <before-build>/netspeed-cli --server 46810 --protocol raw --duration 10s --no-history --quiet --format json --timeout 15
+2026-12-16T11:41:00Z 2026-12-16T11:41:22Z rc=0 <before-build>/netspeed-cli --server 46810 --protocol raw --duration 10s --no-history --quiet --format json --timeout 15 --single
+2026-12-16T11:41:22Z 2026-12-16T11:41:44Z rc=0 <after-build>/netspeed-cli --server 46810 --protocol raw --duration 10s --no-history --quiet --format json --timeout 15 --single
+2026-12-16T11:41:44Z 2026-12-16T11:42:05Z rc=0 <after-build>/netspeed-cli --server 46810 --protocol raw --duration 10s --no-history --quiet --format json --timeout 15 --single
+2026-12-16T11:42:05Z 2026-12-16T11:42:28Z rc=0 <before-build>/netspeed-cli --server 46810 --protocol raw --duration 10s --no-history --quiet --format json --timeout 15 --single
+2026-12-16T11:42:28Z 2026-12-16T11:42:50Z rc=0 <before-build>/netspeed-cli --server 46810 --protocol raw --duration 10s --no-history --quiet --format json --timeout 15 --single
+2026-12-16T11:42:50Z 2026-12-16T11:43:12Z rc=0 <after-build>/netspeed-cli --server 46810 --protocol raw --duration 10s --no-history --quiet --format json --timeout 15 --single
+2026-12-16T11:43:12Z 2026-12-16T11:43:33Z rc=0 <after-build>/netspeed-cli --server 46810 --protocol raw --duration 10s --no-history --quiet --format json --timeout 15 --single
+2026-12-16T11:43:33Z 2026-12-16T11:43:56Z rc=0 <before-build>/netspeed-cli --server 46810 --protocol raw --duration 10s --no-history --quiet --format json --timeout 15 --single
+DONE
