@@ -11,8 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Published the first benchmark results: a loopback comparison against `iperf3` with
   raw data, environment and an explicit list of where netspeed-cli underperforms. See
-  [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md). `benchmarks/run.sh` now also writes a
-  `run.log` (commands, UTC times, exit codes) and interleaves the tools.
+  [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md). The first run compared different
+  stream counts and was corrected with single-stream and 4-stream like-for-like runs.
+- `benchmarks/run.sh` writes a `run.log` (commands, UTC times, exit codes), interleaves
+  the tools, and gains `NS_SINGLE` and `IPERF_STREAMS` for equal stream counts.
 
 ## [0.14.1] - 2026-12-15
 

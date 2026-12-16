@@ -1,6 +1,10 @@
 # Benchmark environment
 
-The setup for the run published in [`RESULTS.md`](RESULTS.md). Raw data:
+The setup for the runs published in [`RESULTS.md`](RESULTS.md). The two **like-for-like**
+runs (added 2026-12-16 after the correction described there) are
+[`published/20261216T023707Z/`](published/20261216T023707Z/) (one stream each) and
+[`published/20261216T024313Z/`](published/20261216T024313Z/) (four streams each); they use
+the same host and setup as below, at commit `23c190d`. The original runs:
 [`published/20261216T013659Z/`](published/20261216T013659Z/) (primary, `--protocol raw`,
 3 repetitions) and [`published/20261216T014449Z/`](published/20261216T014449Z/)
 (`--protocol http`, 1 repetition). Each directory's `meta.json` holds the same facts as
@@ -79,10 +83,15 @@ MTU 16384, RX/TX checksum offload flags set. Kernel TCP defaults read with `sysc
 From `run.log` and `meta.json` (per repetition, strictly sequential, tools interleaved):
 
 ```
-iperf3 -c 127.0.0.1 -p 5201 -t 30 -O 0 -R -J        # download (-R: server sends, client receives)
-netspeed-cli --server-url http://127.0.0.1:8080 --protocol raw --duration 30s --format json --no-history --no-live-ui
-iperf3 -c 127.0.0.1 -p 5201 -t 30 -O 0 -J           # upload (client sends)
+iperf3 -c 127.0.0.1 -p 5201 -t 30 -P <N> -O 0 -R -J   # download (-R: server sends, client receives)
+netspeed-cli --server-url http://127.0.0.1:8080 --protocol raw --duration 30s [--single] --format json --no-history --no-live-ui
+iperf3 -c 127.0.0.1 -p 5201 -t 30 -P <N> -O 0 -J      # upload (client sends)
 ```
+
+Like-for-like pairings: `-P 1` with `--single`, and `-P 4` with no flag (netspeed-cli's
+default is 4 streams). The original runs (`20261216T013659Z`, `20261216T014449Z`) used
+no `-P` (iperf3 default, 1 stream) and no `--single` (netspeed-cli default, 4 streams),
+so they were **not** like-for-like. Their `run.log` shows no `-P`.
 
 `netspeed-cli` measures download then upload in **one** invocation (30 s each), which is
 what `--no-upload` and `--no-download` would split into two. The harness does not split
@@ -97,8 +106,10 @@ measurement, and `-R` is the download measurement. Both throughput figures in
 
 | Run | Start | End |
 |---|---|---|
-| Raw, 3 repetitions | 2026-12-16 01:36:59 | 2026-12-16 01:43:00 |
-| HTTP, 1 repetition | 2026-12-16 01:44:49 | 2026-12-16 01:46:49 |
+| Raw, 3 repetitions (original, default streams) | 2026-12-16 01:36:59 | 2026-12-16 01:43:00 |
+| HTTP, 1 repetition (original) | 2026-12-16 01:44:49 | 2026-12-16 01:46:49 |
+| Raw, 3 repetitions, one stream each | 2026-12-16 02:37:07 | 2026-12-16 02:43:08 |
+| Raw, 3 repetitions, four streams each | 2026-12-16 02:43:13 | 2026-12-16 02:49:13 |
 
 ## Uncontrolled factors
 
