@@ -91,7 +91,7 @@ netspeed-cli is a young, community-maintained project and is not certified by an
 | **Shareable, verifiable results** | `--share` publishes a result to a result service you choose, or writes a self-contained HTML report with a SHA-256 content hash and an optional Ed25519 signature. Opt-in; nothing is uploaded or written without it. | [Sharing a result](#sharing-a-result), [`docs/SHARE_SERVER.md`](docs/SHARE_SERVER.md) |
 | **Transparent benchmarks** | A reproducible harness comparing netspeed-cli with `iperf3` on a controlled link, publishing raw data and the cases where netspeed-cli loses. | [`benchmarks/`](benchmarks/README.md), [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md) |
 
-Be clear about the current state: the benchmark harness is in the repository, but **no comparison run has been published yet** (see [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md)). Until one is, nothing here claims that netspeed-cli's numbers match `iperf3`, Ookla Speedtest, or any other tool. Grades are heuristic interpretations, not provider-certified.
+The first published run ([`benchmarks/RESULTS.md`](benchmarks/RESULTS.md)) is a loopback comparison on one macOS host: netspeed-cli's raw transport read **lower** than `iperf3` (75.6 % download, 48.3 % upload), and the results page lists that and every other unfavorable finding with the raw data. It validates repeatability, not equivalence: nothing here claims that netspeed-cli's numbers match `iperf3`, Ookla Speedtest, or any other tool. Grades are heuristic interpretations, not provider-certified.
 
 ## Installation
 

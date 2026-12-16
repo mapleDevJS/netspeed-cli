@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+
+- Published the first benchmark results: a loopback comparison against `iperf3` with
+  raw data, environment and an explicit list of where netspeed-cli underperforms. See
+  [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md). `benchmarks/run.sh` now also writes a
+  `run.log` (commands, UTC times, exit codes) and interleaves the tools.
+
 ## [0.14.1] - 2026-12-15
 
 ### Fixed

@@ -1,0 +1,143 @@
+{
+  "directions": {
+    "download": {
+      "iperf3": {
+        "max_bps": 114365080610.29622,
+        "median_bps": 114365080610.29622,
+        "min_bps": 114365080610.29622,
+        "runs": 1,
+        "spread_pct": 0.0,
+        "values_bps": [
+          114365080610.29622
+        ]
+      },
+      "netspeed": {
+        "average_bps": {
+          "max_bps": 73265554464.66498,
+          "median_bps": 73265554464.66498,
+          "min_bps": 73265554464.66498,
+          "runs": 1,
+          "spread_pct": 0.0,
+          "values_bps": [
+            73265554464.66498
+          ]
+        },
+        "median_bps": {
+          "max_bps": 73306759721.77443,
+          "median_bps": 73306759721.77443,
+          "min_bps": 73306759721.77443,
+          "runs": 1,
+          "spread_pct": 0.0,
+          "values_bps": [
+            73306759721.77443
+          ]
+        },
+        "sustained_bps": {
+          "max_bps": 77308186545.0764,
+          "median_bps": 77308186545.0764,
+          "min_bps": 77308186545.0764,
+          "runs": 1,
+          "spread_pct": 0.0,
+          "values_bps": [
+            77308186545.0764
+          ]
+        }
+      },
+      "netspeed_confidence": [
+        "high"
+      ],
+      "netspeed_sustained_vs_iperf3": 0.6759771962956707,
+      "netspeed_termination_reasons": [
+        "duration"
+      ],
+      "netspeed_transports": [
+        "http"
+      ]
+    },
+    "upload": {
+      "iperf3": {
+        "max_bps": 105458357742.16502,
+        "median_bps": 105458357742.16502,
+        "min_bps": 105458357742.16502,
+        "runs": 1,
+        "spread_pct": 0.0,
+        "values_bps": [
+          105458357742.16502
+        ]
+      },
+      "netspeed": {
+        "average_bps": {
+          "max_bps": 76256890218.39029,
+          "median_bps": 76256890218.39029,
+          "min_bps": 76256890218.39029,
+          "runs": 1,
+          "spread_pct": 0.0,
+          "values_bps": [
+            76256890218.39029
+          ]
+        },
+        "median_bps": {
+          "max_bps": 76118750645.59111,
+          "median_bps": 76118750645.59111,
+          "min_bps": 76118750645.59111,
+          "runs": 1,
+          "spread_pct": 0.0,
+          "values_bps": [
+            76118750645.59111
+          ]
+        },
+        "sustained_bps": {
+          "max_bps": 78824129039.02905,
+          "median_bps": 78824129039.02905,
+          "min_bps": 78824129039.02905,
+          "runs": 1,
+          "spread_pct": 0.0,
+          "values_bps": [
+            78824129039.02905
+          ]
+        }
+      },
+      "netspeed_confidence": [
+        "high"
+      ],
+      "netspeed_sustained_vs_iperf3": 0.7474431683427695,
+      "netspeed_termination_reasons": [
+        "duration"
+      ],
+      "netspeed_transports": [
+        "http"
+      ]
+    }
+  },
+  "findings": [
+    "download: netspeed-cli sustained is 67.6% of iperf3 (below 95%): netspeed-cli UNDERPERFORMS here.",
+    "upload: netspeed-cli sustained is 74.7% of iperf3 (below 95%): netspeed-cli UNDERPERFORMS here."
+  ],
+  "meta": {
+    "bench_server_port": 8080,
+    "client_cpu": "Apple M2 Max",
+    "client_os": "Darwin 27.2.0 arm64",
+    "git_tree_dirty": false,
+    "iperf3_omit_seconds": 0,
+    "iperf3_port": 5201,
+    "iperf3_version": "iperf 3.22.1 (cJSON 1.7.15)",
+    "link_description": "loopback (lo0), same host, macOS; not a WAN test; HTTP transport, 1 repetition",
+    "link_speed_mbps": "unknown",
+    "mtu": "unknown",
+    "netspeed_cli_commit": "5020e88",
+    "netspeed_cli_version": "netspeed-cli 0.14.1",
+    "netspeed_command": "netspeed-cli --server-url http://127.0.0.1:8080 --protocol http --duration 30s --format json --no-history",
+    "netspeed_protocol_requested": "http",
+    "nic": "unknown",
+    "phase_seconds": 30,
+    "runs": 1,
+    "schema": "netspeed-benchmark-meta/1",
+    "servers_started_by_script": true,
+    "started_utc": "2026-12-16T01:44:49Z",
+    "target_host": "127.0.0.1",
+    "traffic_shaping": "none recorded"
+  },
+  "run_directory": "20261216T014449Z",
+  "schema": "netspeed-benchmark-summary/1",
+  "underperform_threshold": 0.95
+}

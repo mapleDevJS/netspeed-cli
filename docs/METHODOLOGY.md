@@ -259,7 +259,7 @@ differences:
 | Certification | None | Commercial product with its own validation |
 
 Any statement that netspeed-cli matches Ookla would need a published, reproducible
-benchmark in this repository. There is none yet; see below.
+benchmark in this repository. The only published benchmark compares against `iperf3`, not Ookla; see below.
 
 ## Validation: benchmark suite
 
@@ -270,9 +270,12 @@ where netspeed-cli underperforms. An optional script can run the official Ookla 
 on the same link for non-commercial research only; its license restrictions are
 documented in that README.
 
-Published results live in [`benchmarks/RESULTS.md`](../benchmarks/RESULTS.md). If it
-says no run has been published yet, then no claim in this document has been
-validated against `iperf3`.
+Published results live in [`benchmarks/RESULTS.md`](../benchmarks/RESULTS.md). The
+first run (loopback, one macOS host, `--protocol raw`, raw data in
+[`benchmarks/published/`](../benchmarks/published/20261216T013659Z/)) shows the
+sustained value at 75.6 % (download) and 48.3 % (upload) of `iperf3`. It does **not**
+validate the sustained definition as matching `iperf3`; it shows the measurement is
+repeatable (spread under 1 %) and documents the gap. The cause is not yet established.
 
 ## Versioning and stability commitment
 

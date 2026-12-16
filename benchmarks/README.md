@@ -7,7 +7,9 @@ netspeed-cli can be reproduced and challenged, not to produce a flattering numbe
 
 The measurement definitions being validated are in
 [`docs/METHODOLOGY.md`](../docs/METHODOLOGY.md). Results, including the cases where
-netspeed-cli loses, are in [`RESULTS.md`](RESULTS.md).
+netspeed-cli loses, are in [`RESULTS.md`](RESULTS.md). The first published run, its environment and its raw data
+are in [`RESULTS.md`](RESULTS.md), [`ENVIRONMENT.md`](ENVIRONMENT.md) and
+[`published/20261216T013659Z/`](published/20261216T013659Z/).
 
 > These are not the `cargo bench` micro-benchmarks. Those are in
 > [`BENCHMARK.md`](../BENCHMARK.md) and measure CPU cost of internal functions.
@@ -96,6 +98,7 @@ Everything lands in `benchmarks/results/<UTC timestamp>/`:
 |---|---|
 | `iperf3-download-N.json`, `iperf3-upload-N.json` | raw iperf3 output per run |
 | `netspeed-N.json` | raw netspeed-cli JSON per run (download and upload) |
+| `run.log` | exact command lines, UTC start/end times and exit code of every measured command |
 | `*.err`, `*-server.log` | stderr and server logs |
 | `meta.json` | host, kernel, CPU, NIC, MTU, link speed, shaping, versions, git commit, exact commands |
 | `summary.json` | machine-readable comparison (`netspeed-benchmark-summary/1`) |

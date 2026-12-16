@@ -1,0 +1,113 @@
+# Benchmark environment
+
+The setup for the run published in [`RESULTS.md`](RESULTS.md). Raw data:
+[`published/20261216T013659Z/`](published/20261216T013659Z/) (primary, `--protocol raw`,
+3 repetitions) and [`published/20261216T014449Z/`](published/20261216T014449Z/)
+(`--protocol http`, 1 repetition). Each directory's `meta.json` holds the same facts as
+the harness recorded them.
+
+## Link
+
+| | |
+|---|---|
+| Type | **Loopback** (`lo0`), client and servers on the same host |
+| Local or remote | **Local.** No physical NIC, cable, switch or router is involved |
+| Capacity | None fixed by a link. Loopback is bounded by CPU and the kernel network stack |
+| This is **not** | a LAN or WAN test. Numbers are far above any real link |
+
+## Host
+
+| | |
+|---|---|
+| Machine | Mac Studio, model identifier `Mac14,13` (`MQH73VC/A`) |
+| CPU | Apple M2 Max, 12 cores (8 performance + 4 efficiency) |
+| RAM | 32 GiB (`hw.memsize` = 34359738368) |
+| OS | macOS 27.2.1 (build 26B131), power: AC |
+| Kernel | `Darwin Mac-Studio.local 27.2.0 Darwin Kernel Version 27.2.0: Thu Oct 15 00:00:57 PDT 2026; root:xnu-13432.41.4~25/RELEASE_ARM64_T6020 arm64` (`uname -a`) |
+| NIC / driver | Not applicable: traffic never leaves the host on `lo0` |
+
+## Network shaping / traffic control
+
+**None configured.** No `dnctl`/dummynet or `pf` shaping was set up for this run. I did not
+inspect the live `pf`/dummynet state, because `pfctl`/`dnctl` need root and were not run.
+Linux `tc`/`netem` do not exist on macOS and were not used.
+
+## MTU and offload
+
+`ip link` and `ethtool -k` do not exist on macOS. The equivalent is `ifconfig lo0`:
+
+```
+lo0: flags=8049<UP,LOOPBACK,RUNNING,MULTICAST> mtu 16384
+	options=1203<RXCSUM,TXCSUM,TXSTATUS,SW_TIMESTAMP>
+	inet 127.0.0.1 netmask 0xff000000
+	inet6 ::1 prefixlen 128
+	inet6 fe80::1%lo0 prefixlen 64 scopeid 0x1
+	nd6 options=201<PERFORMNUD,DAD>
+```
+
+MTU 16384, RX/TX checksum offload flags set. Kernel TCP defaults read with `sysctl`
+(not tuned by me):
+
+| sysctl | value |
+|---|---|
+| `net.inet.tcp.sendspace` / `recvspace` | 131072 / 131072 |
+| `net.inet.tcp.autosndbufmax` / `autorcvbufmax` | 4194304 / 4194304 |
+| `net.inet.tcp.mssdflt` | 512 |
+| `net.inet.tcp.delayed_ack` | 3 |
+| `kern.ipc.maxsockbuf` | 8388608 |
+
+## Software versions
+
+| Tool | Version |
+|---|---|
+| netspeed-cli | `netspeed-cli 0.14.1`, release build of commit `5020e88` on branch `docs/publish-benchmark-results` (clean tree: `git_tree_dirty: false`). Only `benchmarks/run.sh` differs from `develop` at `33e2ca9` (v0.14.1 plus later docs/hook commits); no runtime code changed |
+| iperf3 | `iperf 3.22.1 (cJSON 1.7.15)`, Homebrew bottle |
+| Rust | `rustc 1.95.0 (59807616e 2026-04-14)`, `cargo 1.95.0` |
+| Ookla CLI | **Not used** (see [`RESULTS.md`](RESULTS.md#ookla-comparison)) |
+| Methodology | See `docs/METHODOLOGY.md` (the version is in the netspeed-cli JSON output) |
+
+## Servers
+
+| | |
+|---|---|
+| iperf3 | `iperf3 -s -p 5201` on the same host, started by `run.sh` |
+| netspeed-cli server | `examples/bench_server` from this repository on `127.0.0.1:8080` (HTTP and raw TCP on one port). A benchmark fixture: standard library only, one thread per connection, no TLS or auth. It is **not** a speedtest.net server |
+| Specs | Same machine as the client (above). Client and both servers compete for the same CPU |
+
+## Commands
+
+From `run.log` and `meta.json` (per repetition, strictly sequential, tools interleaved):
+
+```
+iperf3 -c 127.0.0.1 -p 5201 -t 30 -O 0 -R -J        # download (-R: server sends, client receives)
+netspeed-cli --server-url http://127.0.0.1:8080 --protocol raw --duration 30s --format json --no-history --no-live-ui
+iperf3 -c 127.0.0.1 -p 5201 -t 30 -O 0 -J           # upload (client sends)
+```
+
+`netspeed-cli` measures download then upload in **one** invocation (30 s each), which is
+what `--no-upload` and `--no-download` would split into two. The harness does not split
+them, so each invocation is one sample of each direction. The HTTP run uses the same
+command with `--protocol http`.
+
+Note on direction: `iperf3` *without* `-R` makes the client **send**, so it is the upload
+measurement, and `-R` is the download measurement. Both throughput figures in
+`RESULTS.md` use the iperf3 **receiver-side** value, as `benchmarks/README.md` states.
+
+## Test window (UTC)
+
+| Run | Start | End |
+|---|---|---|
+| Raw, 3 repetitions | 2026-12-16 01:36:59 | 2026-12-16 01:43:00 |
+| HTTP, 1 repetition | 2026-12-16 01:44:49 | 2026-12-16 01:46:49 |
+
+## Uncontrolled factors
+
+- The runs were started from an **interactive developer session** (Claude Code shell
+  sandbox, Seatbelt) on a desktop Mac that was also in use. Not isolated.
+- Load average was **6.02 / 5.08 / 4.61** (1/5/15 min) right after the runs. A process
+  listing taken afterwards showed Spotlight indexing (`mds`-family, 168.5 % CPU) and
+  `mediaanalysisd` (75.4 %) running. Whether they overlapped the 01:37–01:47 window cannot
+  be proven from this data, so treat background CPU load as present and unquantified.
+- The client, `bench_server` and `iperf3` share 12 cores. No CPU pinning.
+- No Wi-Fi or Ethernet involvement, so no radio or switch variance, but also no
+  evidence about any physical link.
