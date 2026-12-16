@@ -23,6 +23,10 @@ What the data shows, on loopback, one macOS host:
   fell to about 35.6 to 35.9 Gbit/s on this loopback, far below its own single-stream
   throughput, so the ratio reflects `iperf3` degrading under parallel streams on this
   host, for a reason this run did not establish. Do not quote it as a win.
+- **After the raw-upload change** (larger `UPLOAD` commands after the first, see
+  [below](#after-the-raw-upload-change)): single-stream upload rose from 43.4 % to
+  **75.6 %** of `iperf3` (47,798.3 to 83,210.4 Mbit/s). It still reads lower than
+  `iperf3`. Download is unchanged (82.5 %), because the change does not touch it.
 - Neither pairing supports saying netspeed-cli "matches `iperf3`". The single-stream
   upload gap is the finding to act on. Its cause is **not established** by the
   published data.
@@ -31,6 +35,10 @@ What the data shows, on loopback, one macOS host:
 - Raw data, in [`published/`](published/):
   - [`20261216T023707Z/`](published/20261216T023707Z/): one stream each, raw, 3 runs
   - [`20261216T024313Z/`](published/20261216T024313Z/): four streams each, raw, 3 runs
+  - [`20261216T034937Z/`](published/20261216T034937Z/): one stream each, **after** the
+    raw-upload change, 3 runs
+  - [`20261216T035543Z/`](published/20261216T035543Z/): four streams each, **after** the
+    raw-upload change, 3 runs
   - [`20261216T013659Z/`](published/20261216T013659Z/): original, default streams vs
     `iperf3 -P 1`, raw, 3 runs (**not like-for-like**)
   - [`20261216T014449Z/`](published/20261216T014449Z/): original, HTTP, 1 run
@@ -108,6 +116,97 @@ Two things to read carefully:
 - **Stream count matters differently per tool and direction.** netspeed-cli's best
   download here is single-stream (99,068.4), its best upload is 4 streams (52,250.5).
   Quote a ratio only together with its stream count.
+
+## After the raw-upload change
+
+The first like-for-like runs showed single-stream upload at 43.4 % of `iperf3`. Each raw
+`UPLOAD` command waits for the server's `OK`, and the client sent 512 KiB per command,
+which leaves a fast link idle between round trips. The change (commit `a4a2129`) keeps
+the first command on each stream at 512 KiB and sends 4 MiB per command after that. The
+64 KiB write slice is unchanged. Nothing else in the client changed, and download is not
+touched by it.
+
+Same host, same commands and pairings as above, 3 repetitions, 30 s per phase, clean tree.
+Values in Mbit/s. "Before" is the like-for-like run at `23c190d`; "after" is at `a4a2129`.
+
+### One stream each, run `20261216T034937Z`
+
+| Direction | Tool / metric | Median | Min | Max | Spread |
+|---|---|---|---|---|---|
+| download | iperf3 | 120,462.8 | 119,999.6 | 120,527.0 | 0.4 % |
+| download | netspeed-cli **sustained** | 99,363.0 | 99,299.8 | 99,393.5 | 0.1 % |
+| download | netspeed-cli median | 98,894.3 | 98,781.1 | 98,939.6 | 0.2 % |
+| download | netspeed-cli average | 98,509.2 | 98,476.6 | 98,651.7 | 0.2 % |
+| download | netspeed-cli p90 | 99,467.2 | 99,367.4 | 99,484.2 | 0.1 % |
+| download | netspeed-cli peak | 103,149.5 | 103,075.4 | 105,526.4 | 2.4 % |
+| upload | iperf3 | 110,120.8 | 108,171.9 | 110,933.7 | 2.5 % |
+| upload | netspeed-cli **sustained** | 83,210.4 | 82,683.8 | 83,534.9 | 1.0 % |
+| upload | netspeed-cli median | 82,684.8 | 81,984.3 | 82,686.4 | 0.8 % |
+| upload | netspeed-cli average | 82,491.3 | 81,533.5 | 82,535.6 | 1.2 % |
+| upload | netspeed-cli p90 | 83,285.5 | 82,785.1 | 83,691.7 | 1.1 % |
+| upload | netspeed-cli peak | 88,942.6 | 88,126.9 | 90,162.3 | 2.3 % |
+
+### Four streams each, run `20261216T035543Z`
+
+| Direction | Tool / metric | Median | Min | Max | Spread |
+|---|---|---|---|---|---|
+| download | iperf3 | 35,618.2 | 35,549.2 | 35,831.1 | 0.8 % |
+| download | netspeed-cli **sustained** | 87,067.8 | 86,848.6 | 87,155.4 | 0.4 % |
+| download | netspeed-cli median | 82,817.9 | 82,598.6 | 83,190.7 | 0.7 % |
+| download | netspeed-cli average | 83,139.7 | 82,907.9 | 83,435.7 | 0.6 % |
+| download | netspeed-cli p90 | 88,442.1 | 87,894.5 | 88,540.6 | 0.7 % |
+| download | netspeed-cli peak | 94,545.1 | 94,475.6 | 95,891.8 | 1.5 % |
+| upload | iperf3 | 35,709.8 | 35,581.1 | 35,746.8 | 0.5 % |
+| upload | netspeed-cli **sustained** | 65,335.0 | 65,321.6 | 65,452.8 | 0.2 % |
+| upload | netspeed-cli median | 64,061.2 | 64,014.9 | 64,078.5 | 0.1 % |
+| upload | netspeed-cli average | 64,066.8 | 64,052.7 | 64,115.7 | 0.1 % |
+| upload | netspeed-cli p90 | 65,716.6 | 65,706.3 | 65,887.3 | 0.3 % |
+| upload | netspeed-cli peak | 70,103.7 | 69,273.9 | 70,366.3 | 1.6 % |
+
+All 6 runs: `transport` `raw_tcp`, `confidence` `high`, `termination_reason` `duration`.
+`sample_count` was 599 in every direction except 4-stream upload, which was 597 in all
+three runs (599 before the change).
+
+### Before and after (netspeed-cli sustained, Mbit/s)
+
+| Pairing | Direction | Before | After | Change | vs iperf3 before | vs iperf3 after |
+|---|---|---|---|---|---|---|
+| 1 stream | download | 99,068.4 | 99,363.0 | +0.3 % | 81.8 % | 82.5 % |
+| 1 stream | upload | 47,798.3 | 83,210.4 | +74.1 % | 43.4 % | **75.6 %** |
+| 4 streams | download | 86,550.0 | 87,067.8 | +0.6 % | 241.3 % | 244.4 % |
+| 4 streams | upload | 52,250.5 | 65,335.0 | +25.0 % | 146.9 % | 183.0 % |
+
+Median and average ratios agree with sustained within 1 point for single-stream upload
+(median 75.1 %, average 74.9 %).
+
+Per-run values in run order 1, 2, 3 (Mbit/s). netspeed-cli sustained, 1 stream: download
+99,363.0 / 99,393.5 / 99,299.8, upload 83,210.4 / 83,534.9 / 82,683.8. `iperf3`, 1 stream:
+download 120,462.8 / 119,999.6 / 120,527.0, upload 108,171.9 / 110,933.7 / 110,120.8.
+netspeed-cli sustained, 4 streams: download 86,848.6 / 87,155.4 / 87,067.8, upload
+65,321.6 / 65,335.0 / 65,452.8. `iperf3 -P 4`: download 35,831.1 / 35,549.2 / 35,618.2,
+upload 35,709.8 / 35,581.1 / 35,746.8.
+
+How to read this:
+
+- **The upload gap shrank a lot and did not close.** Single-stream upload is now 75.6 % of
+  `iperf3`, against 43.4 % before. That is a stable result (spread 1.0 %), well outside
+  run-to-run noise, but still below the harness's 95 % tolerance.
+- **Download is unchanged, as expected.** The +0.3 % and +0.6 % are within the spread of
+  the runs, and the `iperf3` baseline itself moved by up to 0.5 % between sessions
+  (single-stream download 121,097.3 before, 120,462.8 after). Treat small differences
+  between the before and after sessions as noise.
+- **The 4-stream ratios rose only because netspeed-cli rose.** `iperf3 -P 4` stayed near
+  35.6 to 35.7 Gbit/s, so these ratios are still the `iperf3` effect described above and
+  are not a netspeed-cli advantage.
+- **Variance.** Single-stream upload spread is now 1.0 % for netspeed-cli against 2.5 % for
+  `iperf3` (before: 2.4 % against 1.4 %). With three runs per set this is not a reliable
+  ordering of the two tools.
+- **What remains is unexplained.** The remaining single-stream upload gap (83,210.4 against
+  110,120.8) is not attributed. The write slice, the per-command acknowledgement wait and
+  the server side are all candidates; this data does not separate them.
+- **Not tested against real servers.** This change was measured only against
+  `bench_server` on loopback. Its effect on speedtest.net servers, and on links with real
+  latency, has not been measured.
 
 ## Original run: default streams vs `iperf3 -P 1` (not like-for-like)
 
@@ -187,23 +286,27 @@ Interpretation, limited to what was measured:
 
 Every unfavorable observation from these runs:
 
-1. **Single stream, like-for-like: lower than `iperf3` in both directions.** Download
-   81.8 %, upload **43.4 %** (sustained against `iperf3` receiver-side, median of 3).
-   Both are far below the harness's 95 % tolerance; the harness's own finding is
-   "netspeed-cli UNDERPERFORMS here" for both. The upload gap is large and stable
-   (47,798.3 against 110,208.5 Mbit/s).
-2. **Higher variance than `iperf3` on single-stream upload.** netspeed-cli sustained
-   spread 2.4 % (median 2.6 %, average 2.4 %) against 1.4 % for `iperf3`. Both are
-   small, but this is a case where netspeed-cli was the noisier tool. Peak is noisier
-   still (10.0 %), a single-sample statistic that should not be quoted as a speed.
+1. **Single stream, like-for-like: lower than `iperf3` in both directions.** Before the
+   upload change: download 81.8 %, upload **43.4 %** (sustained against `iperf3`
+   receiver-side, median of 3). After it: download 82.5 %, upload **75.6 %**
+   (83,210.4 against 110,120.8 Mbit/s). All are below the harness's 95 % tolerance;
+   the harness's own finding is "netspeed-cli UNDERPERFORMS here" for both directions
+   in both sessions. The download gap is unchanged and not yet investigated.
+2. **Higher variance than `iperf3` on single-stream upload, before the change.**
+   netspeed-cli sustained spread 2.4 % (median 2.6 %, average 2.4 %) against 1.4 % for
+   `iperf3`. After the change it was 1.0 % against 2.5 %, so this finding did not
+   reproduce; with 3 runs per set neither ordering is reliable. Peak was noisier in
+   the earlier run (10.0 %) and is a single-sample statistic that should not be quoted
+   as a speed.
 3. **Original run, default streams: 75.6 % (download) and 48.3 % (upload) of
    `iperf3 -P 1`.** Not like-for-like (see above), but it is what the two tools'
    defaults produce on this host. HTTP, one run: 67.6 % and 74.7 %.
 4. **Raw upload is much slower than HTTP upload** in the original run (50,873.0 against
    78,824.1 Mbit/s; HTTP is one run). The cause is unknown. A single-stream HTTP run
    was not made, so this was not re-checked like-for-like.
-5. **Upload peak is noisy** in every raw run set (6.7 % to 10.0 % spread against 0.4 %
-   to 2.6 % for the other upload metrics).
+5. **Upload peak was noisy** in the earlier raw run sets (6.7 % to 10.0 % spread against
+   0.4 % to 2.6 % for the other upload metrics). After the upload change it was 1.6 % to
+   2.3 %.
 
 What the data does **not** show:
 
@@ -212,10 +315,11 @@ What the data does **not** show:
   a fixture ceiling below that is ruled out for download. For **upload** the data does
   not say whether the client or the fixture limits it; the earlier suggestion that the
   fixture was the likely limit is **withdrawn** as unsupported.
-- **Preliminary lead, unpublished.** Informal local experiments on a modified client
-  (not committed, no raw data here, so **not** a result) suggest that the raw upload's
-  block and write-slice sizes limit its throughput. That has to be reproduced with
-  published data in a follow-up before it is stated as a cause.
+- **The upload gap was largely a client-side command-size effect.** Larger `UPLOAD`
+  commands raised single-stream upload from 47,798.3 to 83,210.4 Mbit/s on the same
+  `bench_server` (see [above](#after-the-raw-upload-change)), so the earlier suspicion
+  that the fixture limited upload is not supported. Whether the write slice or the
+  acknowledgement wait explains the rest of the gap was not tested with published data.
 
 Observed and **not** a problem in these runs:
 
@@ -252,7 +356,7 @@ results are not bundled into any commercial artifact." (see
   CPU, and Spotlight indexing was seen running around the time (see
   [`ENVIRONMENT.md`](ENVIRONMENT.md#uncontrolled-factors)). The effect is unquantified.
   Both tools' low spread (under 1 %) suggests it was small, which is not proof.
-- **Time of day.** Four windows between 01:36 and 02:49 UTC on one day. Not repeated at
+- **Time of day.** Six windows between 01:36 and 04:01 UTC on one day. Not repeated at
   other times.
 - **Sample size.** 3 repetitions for each raw pairing, **1** for HTTP.
 - **Stream count.** The 4-stream pairing is dominated by `iperf3`'s behavior under

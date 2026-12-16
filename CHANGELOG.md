@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Raw TCP uploads send 4 MiB per `UPLOAD` command after a 512 KiB first command (was
+  512 KiB throughout), so a fast link is not left idle waiting for each `OK`. On a
+  loopback benchmark against the bundled `bench_server`, single-stream raw upload rose
+  from 47,798.3 to 83,210.4 Mbit/s (43.4 % to 75.6 % of `iperf3`). The result is in
+  [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md); it has not been measured against
+  speedtest.net servers. Download and the HTTP transport are unchanged.
+
 ### Documentation
 
 - Published the first benchmark results: a loopback comparison against `iperf3` with
