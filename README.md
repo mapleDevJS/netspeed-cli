@@ -59,7 +59,7 @@ netspeed-cli is a Rust-based command line tool for estimating internet bandwidth
 
 Runtime behavior highlights:
 - CLI configuration precedence is `CLI flags > config file > built-in defaults`.
-- Speedtest server URLs from the XML feed are normalized internally, so latency, download, and upload endpoints are derived from the same canonical server definition.
+- Speedtest server URLs from the speedtest.net JSON server list are normalized internally, so latency, download, and upload endpoints are derived from the same canonical server definition.
 - Corrupted local history files fail safely instead of being silently overwritten.
 - Human-readable formats output to **stderr** (so they don't interfere with pipes); machine-readable formats (JSON, JSONL, CSV) output to **stdout**.
 
@@ -221,6 +221,9 @@ netspeed-cli --show-config-path
 | `--list` | List available servers |
 | `--server ID` | Test against specific server (can be used multiple times) |
 | `--exclude ID` | Exclude server from selection (can be used multiple times) |
+| `--protocol PROTO` | Transfer protocol: `http`, `raw`, `auto` (default: `http`). `raw` uses the speedtest.net socket protocol on the server's port (8080 by default) for gigabit-class links; `auto` tries raw first and falls back to HTTP with a warning |
+| `--duration DURATION` | Run each measurement phase for a fixed time (for example `10s`, `30s`), instead of the default 256 MiB byte cap; capped at 120 seconds |
+| `--unlimited-bytes` | Remove the 256 MiB byte cap; a 120-second safety timeout still applies |
 | `--source IP` | Bind to source IP address |
 | `--timeout SEC` | HTTP timeout in seconds (default: 10, range: 1-300) |
 | `--theme THEME` | Color theme: `dark`, `light`, `high-contrast`, `monochrome` (default: `dark`) |

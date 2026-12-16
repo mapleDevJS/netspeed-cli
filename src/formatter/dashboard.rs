@@ -411,6 +411,12 @@ fn data_summary(summary: &Summary, nc: bool, theme: Theme, term_w: usize) -> Str
 /// the two figures are close enough that the headline needs no explanation.
 const BURSTY_SUSTAINED_RATIO: f64 = 1.3;
 
+/// The sustained label is only true when the headline really is the sustained value,
+/// so it uses the same usability rule as the headline selection (finite and positive).
+fn has_usable_sustained(sustained_bps: Option<f64>) -> bool {
+    sustained_bps.is_some_and(|v| v.is_finite() && v > 0.0)
+}
+
 /// Explain a raw upload whose sustained headline sits well above its average.
 ///
 /// `sustained` trims stalls by design, so on a stop-and-wait upload with bursty samples it
@@ -680,7 +686,7 @@ fn render(result: &TestResult, summary: &Summary, term_w: usize, term_h: usize) 
             "{}",
             speed_block(
                 "↓",
-                if result.download_sustained_bps.is_some() {
+                if has_usable_sustained(result.download_sustained_bps) {
                     "Download (sustained P90 of P30-P90 band)"
                 } else {
                     "Download"
@@ -734,7 +740,7 @@ fn render(result: &TestResult, summary: &Summary, term_w: usize, term_h: usize) 
             "{}",
             speed_block(
                 "↑",
-                if result.upload_sustained_bps.is_some() {
+                if has_usable_sustained(result.upload_sustained_bps) {
                     "Upload (sustained P90 of P30-P90 band)"
                 } else {
                     "Upload"
@@ -992,6 +998,53 @@ mod tests {
         skipped.skipped.upload = true;
         let report = render(&result, &skipped, 100, 40);
         assert!(!report.contains("the average"), "{report}");
+    }
+
+    fn labelled_fixture(average_bps: f64, sustained: Option<f64>) -> (TestResult, Summary) {
+        let result = TestResult {
+            transport: "raw_tcp".into(),
+            download: Some(average_bps),
+            download_avg_bps: Some(average_bps),
+            download_sustained_bps: sustained,
+            upload: Some(average_bps),
+            upload_avg_bps: Some(average_bps),
+            upload_sustained_bps: sustained,
+            ..TestResult::default()
+        };
+        let headline = sustained
+            .filter(|v| v.is_finite() && *v > 0.0)
+            .unwrap_or(average_bps)
+            / 1_000_000.0;
+        let mut summary = summary_fixture();
+        summary.dl_mbps = headline;
+        summary.ul_mbps = headline;
+        (result, summary)
+    }
+
+    #[test]
+    fn dashboard_labels_the_sustained_headline_in_both_directions() {
+        let (result, summary) = labelled_fixture(1_000_000_000.0, Some(1_700_000_000.0));
+        let report = render(&result, &summary, 100, 40);
+        assert_eq!(
+            report.matches("(sustained P90 of P30-P90 band)").count(),
+            2,
+            "{report}"
+        );
+        assert!(report.contains("1.70 Gb/s"), "{report}");
+        assert!(
+            report.contains("1.7x the average (1000.00 Mb/s)"),
+            "{report}"
+        );
+    }
+
+    #[test]
+    fn dashboard_falls_back_to_a_plain_average_label_without_usable_sustained() {
+        for sustained in [None, Some(0.0), Some(f64::NAN), Some(f64::INFINITY)] {
+            let (result, summary) = labelled_fixture(1_000_000_000.0, sustained);
+            let report = render(&result, &summary, 100, 40);
+            assert!(!report.contains("sustained P90"), "{sustained:?}: {report}");
+            assert!(report.contains("1.00 Gb/s"), "{sustained:?}: {report}");
+        }
     }
 
     #[test]

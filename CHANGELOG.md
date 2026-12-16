@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+
+- The README no longer says server URLs come from the XML feed (discovery uses the JSON
+  list) and documents `--protocol`, `--duration` and `--unlimited-bytes`.
+  `docs/METHODOLOGY.md` states that the JSON `download`/`upload` fields are bit/s.
+- `scripts/check_readme.py` (run by `just qa`) fails when the README's flags, value lists,
+  defaults or relative links drift from `--help` and the repository, or when the README or
+  description inside the built `.crate` differ from the source.
+
 ### Changed
 
 - `--format dashboard` headlines the sustained speed, like the default format, and falls
