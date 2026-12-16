@@ -76,7 +76,7 @@ Each transfer phase has a warm-up followed by a measurement window.
 | Peak (`*_peak`) | The highest single 50 ms interval. Short bursts can make this much larger than the sustained value. |
 | HTTP download | Streams `random*.jpg` responses; bytes are counted as response chunks arrive. |
 | HTTP upload | `POST` to `upload.php` with payloads that grow from 200 KB to 2 MB to reduce request overhead; bytes are counted as the request body is consumed by the transport (not when the server acknowledges). At least one request must complete. |
-| Raw upload | `UPLOAD` commands of 512 KiB per command. |
+| Raw upload | `UPLOAD` commands: the first on each stream carries 512 KiB, later ones 4 MiB (each waits for the server's `OK`). Bytes are counted as they are written, in 64 KiB slices. |
 
 ### Termination
 
