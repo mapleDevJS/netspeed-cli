@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The dashboard prints a note, with the average, when a raw TCP upload's sustained value is
+  at least 1.3 times its average (on a real server it read 1.2 to 1.85 times). Display
+  only: no metric, JSON field, grade or confidence changes.
+
 - Raw TCP uploads send 4 MiB per `UPLOAD` command after a 512 KiB first command (was
   512 KiB throughout), so a fast link is not left idle waiting for each `OK`. On a
   loopback benchmark against the bundled `bench_server`, single-stream raw upload rose

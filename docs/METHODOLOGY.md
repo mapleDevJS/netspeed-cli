@@ -123,6 +123,12 @@ throughput reads **higher than the plain average** on a link with dips. That is 
 intent (sustained capacity rather than the worst moments), but it is a choice, and
 it is why the average and the median are always reported next to it.
 
+On a raw TCP upload the gap can be large: against a real server, sustained read 1.2 to
+1.85 times the average (see [`benchmarks/RESULTS.md`](../benchmarks/RESULTS.md#real-server-check-before-and-after-the-raw-upload-change)).
+The rich dashboard therefore prints a note, with the average, when a raw upload's
+sustained value is at least 1.3 times its average. This changes the display only; no
+metric, JSON field or grade changes.
+
 ## Latency under load and bufferbloat
 
 - **Load**: the download and upload transfers themselves. There is no separate
