@@ -30,6 +30,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 
+- `docs/METHODOLOGY.md`: audited against the 0.14.1 source. Corrects the even-count median
+  (the upper middle sample), sampling intervals, the measurement clock (raw TCP connect is
+  inside the window), HTTP upload payload sizing, how the termination reason is inferred and
+  field units. Adds a worked example, reported-field and comparability sections, and marks
+  changes made after 0.14.1. No measurement behavior or methodology version change.
 - Published the first benchmark results: a loopback comparison against `iperf3` with
   raw data, environment and an explicit list of where netspeed-cli underperforms. See
   [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md). The first run compared different
