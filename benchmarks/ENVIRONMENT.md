@@ -4,7 +4,10 @@ The setup for the runs published in [`RESULTS.md`](RESULTS.md). The two **like-f
 runs (added 2026-12-16 after the correction described there) are
 [`published/20261216T023707Z/`](published/20261216T023707Z/) (one stream each) and
 [`published/20261216T024313Z/`](published/20261216T024313Z/) (four streams each); they use
-the same host and setup as below, at commit `23c190d`. The original runs:
+the same host and setup as below, at commit `23c190d`. Two further runs after the raw-upload
+change ([`20261216T034937Z`](published/20261216T034937Z/) one stream,
+[`20261216T035543Z`](published/20261216T035543Z/) four streams) are at commit `a4a2129`;
+the only runtime difference from `23c190d` is `src/transport.rs`. The original runs:
 [`published/20261216T013659Z/`](published/20261216T013659Z/) (primary, `--protocol raw`,
 3 repetitions) and [`published/20261216T014449Z/`](published/20261216T014449Z/)
 (`--protocol http`, 1 repetition). Each directory's `meta.json` holds the same facts as
@@ -110,6 +113,8 @@ measurement, and `-R` is the download measurement. Both throughput figures in
 | HTTP, 1 repetition (original) | 2026-12-16 01:44:49 | 2026-12-16 01:46:49 |
 | Raw, 3 repetitions, one stream each | 2026-12-16 02:37:07 | 2026-12-16 02:43:08 |
 | Raw, 3 repetitions, four streams each | 2026-12-16 02:43:13 | 2026-12-16 02:49:13 |
+| After the upload change: one stream each | 2026-12-16 03:49:37 | 2026-12-16 03:55:37 |
+| After the upload change: four streams each | 2026-12-16 03:55:43 | 2026-12-16 04:01:43 |
 
 ## Uncontrolled factors
 

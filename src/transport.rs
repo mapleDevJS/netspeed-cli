@@ -279,9 +279,15 @@ pub fn raw_endpoint_from_url(url: &str) -> Result<(String, u16), Error> {
 
 /// Bytes requested per `DOWNLOAD` command on one raw stream.
 const RAW_DOWNLOAD_CHUNK: u64 = 1024 * 1024;
-/// Payload bytes per `UPLOAD` command on one raw stream.
-const RAW_UPLOAD_CHUNK: u64 = 512 * 1024;
-/// Slice size for raw upload writes.
+/// Payload bytes of the first `UPLOAD` command on a raw stream. Kept small so a slow
+/// link still completes one command (and is not reported as a failed upload) before
+/// the phase deadline.
+const RAW_UPLOAD_FIRST_CHUNK: u64 = 512 * 1024;
+/// Payload bytes per `UPLOAD` command after the first. Each command waits for the
+/// server's `OK`, so small commands leave a fast link idle between them.
+const RAW_UPLOAD_CHUNK: u64 = 4 * 1024 * 1024;
+/// Slice size for raw upload writes. Bytes are counted per slice, so this also sets
+/// the granularity of throughput samples; keep it small relative to the sample interval.
 const RAW_WRITE_SLICE: usize = 64 * 1024;
 
 /// Raw TCP transport using the Speedtest.net socket protocol on port 8080.
@@ -614,6 +620,17 @@ fn upload_declared_total(payload_len: u64) -> (u64, String) {
     }
 }
 
+/// Payload size of the next `UPLOAD` command given how many bytes this stream has
+/// already completed, never exceeding the stream's remaining `budget`.
+fn next_upload_chunk(sent: u64, budget: u64) -> u64 {
+    let size = if sent == 0 {
+        RAW_UPLOAD_FIRST_CHUNK
+    } else {
+        RAW_UPLOAD_CHUNK
+    };
+    size.min(budget.saturating_sub(sent))
+}
+
 async fn send_upload_block(
     stream: &mut tokio::net::TcpStream,
     deadline: tokio::time::Instant,
@@ -668,7 +685,7 @@ async fn warmup_upload(
 ) -> Result<(), Error> {
     let mut sent: u64 = 0;
     while sent < budget && tokio::time::Instant::now() < deadline {
-        let chunk = RAW_UPLOAD_CHUNK.min(budget - sent);
+        let chunk = next_upload_chunk(sent, budget);
         match send_upload_block(stream, deadline, chunk, None).await {
             Ok(true) => sent += chunk,
             _ => break,
@@ -686,7 +703,7 @@ async fn measurement_upload(
 ) -> Result<(), Error> {
     let mut sent: u64 = 0;
     while sent < budget && tokio::time::Instant::now() < deadline {
-        let chunk = RAW_UPLOAD_CHUNK.min(budget - sent);
+        let chunk = next_upload_chunk(sent, budget);
         match send_upload_block(stream, deadline, chunk, Some((state, interval))).await {
             Ok(true) => sent += chunk,
             Ok(false) => break,
@@ -942,6 +959,45 @@ mod tests {
             assert!(command.starts_with("UPLOAD "));
             assert!(command.ends_with(" 0\n"));
         }
+    }
+
+    #[test]
+    fn upload_chunk_starts_small_then_grows() {
+        let budget = 64 * 1024 * 1024;
+        assert_eq!(next_upload_chunk(0, budget), RAW_UPLOAD_FIRST_CHUNK);
+        assert_eq!(
+            next_upload_chunk(RAW_UPLOAD_FIRST_CHUNK, budget),
+            RAW_UPLOAD_CHUNK
+        );
+        const { assert!(RAW_UPLOAD_FIRST_CHUNK < RAW_UPLOAD_CHUNK) };
+    }
+
+    #[test]
+    fn upload_chunk_never_exceeds_remaining_budget() {
+        assert_eq!(next_upload_chunk(0, 100), 100);
+        assert_eq!(
+            next_upload_chunk(RAW_UPLOAD_FIRST_CHUNK, RAW_UPLOAD_FIRST_CHUNK + 7),
+            7
+        );
+        assert_eq!(next_upload_chunk(10, 10), 0);
+        // A cap smaller than what was already sent must not underflow.
+        assert_eq!(next_upload_chunk(20, 10), 0);
+    }
+
+    #[test]
+    fn upload_chunks_cover_the_budget_exactly() {
+        let budget = 20 * 1024 * 1024 + 123;
+        let (mut sent, mut commands) = (0u64, 0u32);
+        while sent < budget {
+            let chunk = next_upload_chunk(sent, budget);
+            assert!(chunk > 0);
+            sent += chunk;
+            commands += 1;
+        }
+        assert_eq!(sent, budget);
+        // One small first command, then 4 MiB commands: far fewer round trips than
+        // the 41 that fixed 512 KiB commands needed.
+        assert!(commands < 12, "{commands} commands");
     }
 
     #[test]

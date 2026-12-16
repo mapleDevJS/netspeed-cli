@@ -76,7 +76,7 @@ Each transfer phase has a warm-up followed by a measurement window.
 | Peak (`*_peak`) | The highest single 50 ms interval. Short bursts can make this much larger than the sustained value. |
 | HTTP download | Streams `random*.jpg` responses; bytes are counted as response chunks arrive. |
 | HTTP upload | `POST` to `upload.php` with payloads that grow from 200 KB to 2 MB to reduce request overhead; bytes are counted as the request body is consumed by the transport (not when the server acknowledges). At least one request must complete. |
-| Raw upload | `UPLOAD` commands of 512 KiB per command. |
+| Raw upload | `UPLOAD` commands: the first on each stream carries 512 KiB, later ones 4 MiB (each waits for the server's `OK`). Bytes are counted as they are written, in 64 KiB slices. |
 
 ### Termination
 
@@ -272,10 +272,11 @@ documented in that README.
 
 Published results live in [`benchmarks/RESULTS.md`](../benchmarks/RESULTS.md). The
 like-for-like run (loopback, one macOS host, `--protocol raw`, one stream per tool, raw
-data in [`benchmarks/published/`](../benchmarks/published/20261216T023707Z/)) shows the
-sustained value at 81.8 % (download) and 43.4 % (upload) of `iperf3`. It does **not**
+data in [`benchmarks/published/`](../benchmarks/published/20261216T034937Z/)) shows the
+sustained value at 82.5 % (download) and 75.6 % (upload) of `iperf3` (upload was 43.4 %
+before the raw-upload command size was increased). It does **not**
 validate the sustained definition as matching `iperf3`; it shows the measurement is
-repeatable (spread 0.2 % to 2.6 %) and documents the gap. The cause is not yet
+repeatable (spread 0.1 % to 2.5 %) and documents the gap. The cause is not yet
 established. An earlier run compared different stream counts and is kept, labeled, in
 the same results file.
 

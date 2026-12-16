@@ -1,0 +1,10 @@
+start_utc	end_utc	exit	command (stdout -> *.json, stderr -> *.err)
+2026-12-16T03:49:37Z	2026-12-16T03:50:07Z	exit=0	iperf3 -c 127.0.0.1 -p 5201 -t 30 -P 1 -O 0 -R -J
+2026-12-16T03:50:07Z	2026-12-16T03:51:07Z	exit=0	/Users/alexey.ivanov/Developer/netspeed-cli/target/release/netspeed-cli --server-url http://127.0.0.1:8080 --protocol raw --duration 30s --single --format json --no-history --no-live-ui
+2026-12-16T03:51:07Z	2026-12-16T03:51:37Z	exit=0	iperf3 -c 127.0.0.1 -p 5201 -t 30 -P 1 -O 0 -J
+2026-12-16T03:51:37Z	2026-12-16T03:52:07Z	exit=0	iperf3 -c 127.0.0.1 -p 5201 -t 30 -P 1 -O 0 -R -J
+2026-12-16T03:52:07Z	2026-12-16T03:53:07Z	exit=0	/Users/alexey.ivanov/Developer/netspeed-cli/target/release/netspeed-cli --server-url http://127.0.0.1:8080 --protocol raw --duration 30s --single --format json --no-history --no-live-ui
+2026-12-16T03:53:07Z	2026-12-16T03:53:37Z	exit=0	iperf3 -c 127.0.0.1 -p 5201 -t 30 -P 1 -O 0 -J
+2026-12-16T03:53:37Z	2026-12-16T03:54:07Z	exit=0	iperf3 -c 127.0.0.1 -p 5201 -t 30 -P 1 -O 0 -R -J
+2026-12-16T03:54:07Z	2026-12-16T03:55:07Z	exit=0	/Users/alexey.ivanov/Developer/netspeed-cli/target/release/netspeed-cli --server-url http://127.0.0.1:8080 --protocol raw --duration 30s --single --format json --no-history --no-live-ui
+2026-12-16T03:55:07Z	2026-12-16T03:55:37Z	exit=0	iperf3 -c 127.0.0.1 -p 5201 -t 30 -P 1 -O 0 -J
