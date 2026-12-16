@@ -28,7 +28,7 @@ case "${1:-qa}" in
     ;;
   workflows)
     actionlint
-    shellcheck scripts/ci-checks.sh scripts/act-local.sh scripts/pre-push.sh scripts/bench-compare.sh scripts/check-local-ci-tools.sh benchmarks/run.sh benchmarks/ookla.sh
+    shellcheck scripts/ci-checks.sh scripts/act-local.sh scripts/pre-push.sh scripts/check-commit-identity.sh scripts/bench-compare.sh scripts/check-local-ci-tools.sh benchmarks/run.sh benchmarks/ookla.sh
     ;;
   msrv)
     RUSTC="$(rustup which --toolchain 1.86 rustc)" rustup run 1.86 cargo check --locked
