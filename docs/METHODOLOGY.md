@@ -339,9 +339,12 @@ under 50 ms, D under 100 ms, otherwise F. Both are heuristics.
 ## Grades and ratings
 
 All grades below are **interpretations** (see [Scope and status](#scope-and-status)).
-Throughput grades are computed from `download` / `upload` (the **average**, in Mbit/s),
+Throughput grades are computed from `download` / `upload` (the phase **average**),
 **not** from the sustained value
 ([`result_processor.rs`](https://github.com/mapleDevJS/netspeed-cli/blob/v0.14.1/src/result_processor.rs#L40)).
+Those fields hold bit/s, like `download_avg_bps` and `upload_avg_bps`; the grader
+divides by 1,000,000 and compares **Mbit/s** with the thresholds below. For example,
+a JSON `download` of `100000000` (bit/s) is 100 Mbit/s when it is graded.
 The same run can therefore show a sustained headline above the speed its grade
 reflects. Changing the grade input would be a major methodology change.
 
