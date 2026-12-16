@@ -121,6 +121,7 @@ measurement, and `-R` is the download measurement. Both throughput figures in
 | After the upload change: one stream each | 2026-12-16 03:49:37 | 2026-12-16 03:55:37 |
 | After the upload change: four streams each | 2026-12-16 03:55:43 | 2026-12-16 04:01:43 |
 | Real server, before and after the upload change (4 repetitions each, both modes) | 2026-12-16 11:38:08 | 2026-12-16 11:43:56 |
+| Four-server check: 46145, 77251, 46699 (3 repetitions each, both modes) | 2026-12-16 14:38:55 | 2026-12-16 14:52:35 |
 
 ## Real server run (20261216T113808Z)
 

@@ -10,8 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The dashboard prints a note, with the average, when a raw TCP upload's sustained value is
-  at least 1.3 times its average (on a real server it read 1.2 to 1.85 times). Display
-  only: no metric, JSON field, grade or confidence changes.
+  at least 1.3 times its average (across four real servers it read 1.2 to 2.8 times, and
+  download read 1.06 to 1.64 times). Display only: no metric, JSON field, grade or
+  confidence changes.
 
 - Raw TCP uploads send 4 MiB per `UPLOAD` command after a 512 KiB first command (was
   512 KiB throughout), so a fast link is not left idle waiting for each `OK`. On a
@@ -20,8 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md). Against one speedtest.net server the
   average raw upload rose from 449.7 to 1,038.6 Mbit/s (default streams) and from 130.8
   to 700.0 Mbit/s (`--single`); there, the `sustained` upload figure reads 1.6 to 1.85
-  times the average, so quote the average. Download and the HTTP transport are
-  unchanged.
+  times the average (1.2 to 2.8 times across four servers), so quote the average.
+  Download and the HTTP transport are unchanged.
 
 ### Documentation
 
@@ -29,6 +30,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   raw data, environment and an explicit list of where netspeed-cli underperforms. See
   [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md). The first run compared different
   stream counts and was corrected with single-stream and 4-stream like-for-like runs.
+- Published a four-server before/after check of the raw-upload change, with redacted raw
+  data for each server. Sustained read 1.25 to 1.64 times the average for download on
+  three of the four servers, so the earlier "about 1.1" (one server) is corrected. See
+  [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md#four-server-check).
 - Published a real-server before/after check of the raw-upload change, with redacted raw
   data and a documented caveat about `sustained` on bursty upload. See
   [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md#real-server-check-before-and-after-the-raw-upload-change).
