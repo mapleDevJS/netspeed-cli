@@ -1011,7 +1011,10 @@ mod tests {
             upload_sustained_bps: sustained,
             ..TestResult::default()
         };
-        let headline = sustained.filter(|v| *v > 0.0).unwrap_or(average_bps) / 1_000_000.0;
+        let headline = sustained
+            .filter(|v| v.is_finite() && *v > 0.0)
+            .unwrap_or(average_bps)
+            / 1_000_000.0;
         let mut summary = summary_fixture();
         summary.dl_mbps = headline;
         summary.ul_mbps = headline;
@@ -1027,7 +1030,7 @@ mod tests {
             2,
             "{report}"
         );
-        assert!(report.contains("1700.0 Mb/s"), "{report}");
+        assert!(report.contains("1.70 Gb/s"), "{report}");
         assert!(
             report.contains("1.7x the average (1000.00 Mb/s)"),
             "{report}"
@@ -1040,7 +1043,7 @@ mod tests {
             let (result, summary) = labelled_fixture(1_000_000_000.0, sustained);
             let report = render(&result, &summary, 100, 40);
             assert!(!report.contains("sustained P90"), "{sustained:?}: {report}");
-            assert!(report.contains("1000.0 Mb/s"), "{sustained:?}: {report}");
+            assert!(report.contains("1.00 Gb/s"), "{sustained:?}: {report}");
         }
     }
 
