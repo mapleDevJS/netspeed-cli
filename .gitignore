@@ -62,3 +62,6 @@ __pycache__/
 
 # Benchmark run output (publish a run by copying it to benchmarks/published/)
 /benchmarks/results/
+
+# Published benchmark runs keep their logs (run.log is required raw data)
+!/benchmarks/published/**/*.log

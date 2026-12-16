@@ -1,0 +1,88 @@
+iperf3: error - unable to receive cookie at server: 
+-----------------------------------------------------------
+Server listening on 5201 (test #1)
+-----------------------------------------------------------
+-----------------------------------------------------------
+Server listening on 5201 (test #2)
+-----------------------------------------------------------
+Accepted connection from 127.0.0.1, port 50731
+[  5] local 127.0.0.1 port 5201 connected to 127.0.0.1 port 50732
+[ ID] Interval           Transfer     Bitrate         Retr  Cwnd
+[  5]   0.00-1.01   sec  13.0 GBytes   111 Gbits/sec    0   4.00 MBytes       
+[  5]   1.01-2.01   sec  13.1 GBytes   112 Gbits/sec    0   4.00 MBytes       
+[  5]   2.01-3.01   sec  13.3 GBytes   114 Gbits/sec    0   4.00 MBytes       
+[  5]   3.01-4.01   sec  13.9 GBytes   119 Gbits/sec    0   4.00 MBytes       
+[  5]   4.01-5.01   sec  13.5 GBytes   116 Gbits/sec    0   4.00 MBytes       
+[  5]   5.01-6.01   sec  12.9 GBytes   111 Gbits/sec    0   4.00 MBytes       
+[  5]   6.01-7.01   sec  13.2 GBytes   113 Gbits/sec    0   4.00 MBytes       
+[  5]   7.01-8.01   sec  13.1 GBytes   112 Gbits/sec    0   4.00 MBytes       
+[  5]   8.01-9.01   sec  12.9 GBytes   110 Gbits/sec    0   4.00 MBytes       
+[  5]   9.01-10.01  sec  13.1 GBytes   113 Gbits/sec    0   4.00 MBytes       
+[  5]  10.01-11.01  sec  13.9 GBytes   119 Gbits/sec    0   4.00 MBytes       
+[  5]  11.01-12.00  sec  12.7 GBytes   110 Gbits/sec    0   4.00 MBytes       
+[  5]  12.00-13.01  sec  13.7 GBytes   116 Gbits/sec    0   4.00 MBytes       
+[  5]  13.01-14.01  sec  13.5 GBytes   116 Gbits/sec    0   4.00 MBytes       
+[  5]  14.01-15.01  sec  13.6 GBytes   117 Gbits/sec    0   4.00 MBytes       
+[  5]  15.01-16.01  sec  13.4 GBytes   115 Gbits/sec    0   4.00 MBytes       
+[  5]  16.01-17.01  sec  13.4 GBytes   116 Gbits/sec    0   4.00 MBytes       
+[  5]  17.01-18.01  sec  13.0 GBytes   111 Gbits/sec    0   4.00 MBytes       
+[  5]  18.01-19.01  sec  13.2 GBytes   114 Gbits/sec    0   4.00 MBytes       
+[  5]  19.01-20.01  sec  13.6 GBytes   117 Gbits/sec    0   4.00 MBytes       
+[  5]  20.01-21.01  sec  13.5 GBytes   116 Gbits/sec    0   4.00 MBytes       
+[  5]  21.01-22.01  sec  13.3 GBytes   115 Gbits/sec    0   4.00 MBytes       
+[  5]  22.01-23.01  sec  13.4 GBytes   114 Gbits/sec    0   4.00 MBytes       
+[  5]  23.01-24.01  sec  13.1 GBytes   112 Gbits/sec    0   4.00 MBytes       
+[  5]  24.01-25.01  sec  13.3 GBytes   115 Gbits/sec    0   4.00 MBytes       
+[  5]  25.01-26.01  sec  13.1 GBytes   112 Gbits/sec    0   4.00 MBytes       
+[  5]  26.01-27.01  sec  13.5 GBytes   116 Gbits/sec    0   4.00 MBytes       
+[  5]  27.01-28.01  sec  13.4 GBytes   115 Gbits/sec    0   4.00 MBytes       
+[  5]  28.01-29.00  sec  13.6 GBytes   117 Gbits/sec    0   4.00 MBytes       
+[  5]  29.00-30.01  sec  13.5 GBytes   115 Gbits/sec    0   4.00 MBytes       
+[  5]  30.01-30.01  sec   384 KBytes  92.5 Gbits/sec    0   4.00 MBytes       
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[ ID] Interval           Transfer     Bitrate         Retr
+[  5]   0.00-30.01  sec   400 GBytes   114 Gbits/sec    0            sender
+-----------------------------------------------------------
+Server listening on 5201 (test #3)
+-----------------------------------------------------------
+Accepted connection from 127.0.0.1, port 50762
+[  5] local 127.0.0.1 port 5201 connected to 127.0.0.1 port 50763
+[ ID] Interval           Transfer     Bitrate
+[  5]   0.00-1.01   sec  12.4 GBytes   106 Gbits/sec                  
+[  5]   1.01-2.01   sec  12.5 GBytes   107 Gbits/sec                  
+[  5]   2.01-3.01   sec  12.2 GBytes   105 Gbits/sec                  
+[  5]   3.01-4.01   sec  12.7 GBytes   109 Gbits/sec                  
+[  5]   4.01-5.01   sec  12.4 GBytes   107 Gbits/sec                  
+[  5]   5.01-6.01   sec  12.4 GBytes   106 Gbits/sec                  
+[  5]   6.01-7.01   sec  12.3 GBytes   106 Gbits/sec                  
+[  5]   7.01-8.01   sec  12.1 GBytes   104 Gbits/sec                  
+[  5]   8.01-9.01   sec  12.0 GBytes   103 Gbits/sec                  
+[  5]   9.01-10.01  sec  12.4 GBytes   106 Gbits/sec                  
+[  5]  10.01-11.01  sec  12.3 GBytes   105 Gbits/sec                  
+[  5]  11.01-12.01  sec  11.9 GBytes   102 Gbits/sec                  
+[  5]  12.01-13.01  sec  12.7 GBytes   109 Gbits/sec                  
+[  5]  13.01-14.01  sec  12.3 GBytes   106 Gbits/sec                  
+[  5]  14.01-15.01  sec  12.1 GBytes   104 Gbits/sec                  
+[  5]  15.01-16.01  sec  12.0 GBytes   103 Gbits/sec                  
+[  5]  16.01-17.01  sec  12.2 GBytes   105 Gbits/sec                  
+[  5]  17.01-18.01  sec  12.2 GBytes   105 Gbits/sec                  
+[  5]  18.01-19.01  sec  11.7 GBytes   101 Gbits/sec                  
+[  5]  19.01-20.01  sec  12.1 GBytes   104 Gbits/sec                  
+[  5]  20.01-21.01  sec  12.3 GBytes   105 Gbits/sec                  
+[  5]  21.01-22.01  sec  12.4 GBytes   106 Gbits/sec                  
+[  5]  22.01-23.01  sec  12.4 GBytes   106 Gbits/sec                  
+[  5]  23.01-24.01  sec  12.3 GBytes   106 Gbits/sec                  
+[  5]  24.01-25.01  sec  12.4 GBytes   107 Gbits/sec                  
+[  5]  25.01-26.01  sec  12.3 GBytes   105 Gbits/sec                  
+[  5]  26.01-27.01  sec  12.2 GBytes   105 Gbits/sec                  
+[  5]  27.01-28.01  sec  12.4 GBytes   107 Gbits/sec                  
+[  5]  28.01-29.01  sec  12.2 GBytes   105 Gbits/sec                  
+[  5]  29.01-30.01  sec  12.5 GBytes   107 Gbits/sec                  
+[  5]  30.01-30.01  sec  7.62 MBytes   106 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[ ID] Interval           Transfer     Bitrate
+[  5]   0.00-30.01  sec   368 GBytes   105 Gbits/sec                  receiver
+iperf3: interrupt - the server has terminated by signal Terminated: 15(15)
+-----------------------------------------------------------
+Server listening on 5201 (test #4)
+-----------------------------------------------------------
