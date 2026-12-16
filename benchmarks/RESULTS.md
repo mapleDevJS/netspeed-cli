@@ -39,6 +39,10 @@ What the data shows, on loopback, one macOS host:
   show the same, and show download reading 1.25 to 1.64 times its average on all three,
   so this is not specific to upload; see [the four-server check](#four-server-check) and
   [the section](#real-server-check-before-and-after-the-raw-upload-change).
+- **Real server (WAN):** a 4 MiB raw download command (instead of 1 MiB) raised
+  single-stream download average by 39 to 78 % on all four servers, and default-stream
+  download by 6 to 21 %. Upload did not move. See the
+  [download chunk check](#download-chunk-size-check).
 
 - Environment: [`ENVIRONMENT.md`](ENVIRONMENT.md)
 - Raw data, in [`published/`](published/):
@@ -55,6 +59,12 @@ What the data shows, on loopback, one macOS host:
     [`20261216T144754Z/`](published/20261216T144754Z/): **three more real servers**
     (46145, 77251, 46699), same method, 3 runs per cell; see the
     [four-server check](#four-server-check)
+  - [`20261216T153344Z/`](published/20261216T153344Z/) (46145),
+    [`20261216T153804Z/`](published/20261216T153804Z/) (77251),
+    [`20261216T154241Z/`](published/20261216T154241Z/) (46699),
+    [`20261216T154719Z/`](published/20261216T154719Z/) (46810): **download chunk size**,
+    1 MiB vs 4 MiB on the same four real servers, 3 runs per cell; see the
+    [download chunk check](#download-chunk-size-check)
   - [`20261216T013659Z/`](published/20261216T013659Z/): original, default streams vs
     `iperf3 -P 1`, raw, 3 runs (**not like-for-like**)
   - [`20261216T014449Z/`](published/20261216T014449Z/): original, HTTP, 1 run
@@ -358,6 +368,54 @@ exited 0, ended on `duration` and reported `high`. Same redaction as above.
   download or miss most uploads. No change to `confidence` is proposed (see #135).
 - **Limits:** one session of about 30 minutes, 3 repetitions per cell, third-party
   servers whose load was not visible, no repeat at other times of day.
+
+Per-run values are in each run's `summary.md` and `summary.json`; the table is built from
+those files.
+
+### Download chunk size check
+
+The loopback grid showed single-stream download rising from 98.6 to 138.1 Gbit/s as the
+raw `DOWNLOAD` command grew from 1 to 8 MiB. This checks whether that carries over to real
+servers, where single-stream download sat at roughly 200 to 625 Mbit/s and looked like a
+per-connection ceiling. The same four servers, one session (2026-12-16 15:33 to 15:51
+UTC), 10 s phases, 3 repetitions per cell, default streams and `--single`, the two builds
+interleaved with the order alternating each repetition. "Before" is `develop` at `4227d68`
+(1 MiB per command); "after" is the same source with `RAW_DOWNLOAD_CHUNK` set to 4 MiB,
+which is the whole of the change in PR #139. Only 4 MiB was tried. Runs
+`20261216T153344Z` (46145), `20261216T153804Z` (77251), `20261216T154241Z` (46699) and
+`20261216T154719Z` (46810). All 48 runs exited 0, ended on `duration` and reported
+`high`. Same redaction as above.
+
+Download **average**, median of 3 runs (min to max), Mbit/s:
+
+| Server | Default streams, before to after | `--single`, before to after |
+|---|---|---|
+| 46810 Rogers, Markham | 871 (868 to 871) to 980 (961 to 1,034), +13 % | 466 (464 to 469) to 646 (646 to 691), +39 % |
+| 46145 Rogers, Richmond Hill | 969 (954 to 996) to 1,027 (994 to 1,071), +6 % | 454 (440 to 481) to 809 (693 to 839), +78 % |
+| 77251 TechMinds, Richmond Hill | 474 (456 to 509) to 574 (522 to 577), +21 % | 198 (192 to 201) to 337 (335 to 344), +70 % |
+| 46699 Netcrawler, Markham | 502 (466 to 519) to 552 (467 to 592), +10 % | 205 (203 to 205) to 356 (314 to 371), +74 % |
+
+- **Single stream: the gain is clear on all four servers.** The after range sits entirely
+  above the before range on every one. `sustained` and p90 rose by about 50 to 100 %
+  (for example 274 to 523 and 283 to 563 Mbit/s on 77251).
+- **Default streams: the gain is smaller and not always separated.** The ranges
+  overlap on 46145 (+6 %) and 46699 (+10 %), so those two are weak evidence on their own.
+  All four medians moved the same way.
+- **The loopback gain did transfer.** A per-connection ceiling did not hide it; each
+  request round trip was costing real throughput on a 7 to 66 ms path.
+- **Upload did not change**, as expected: the constant only affects download. Upload
+  averages stayed inside run-to-run noise on every server. One cell is wider than the
+  rest: Netcrawler `--single` upload after the change ranged 61 to 238 Mbit/s against 238
+  to 272 before. That code path is untouched here, so this reads as path noise, but it
+  was not re-run.
+- **Slow links are not at risk.** Download reads are deadline-bounded and counted as they
+  arrive, so a long command never has to finish; no smaller first command is needed
+  (unlike upload, see PR #133).
+- **Limits:** one session of about 18 minutes, 3 repetitions per cell, 4 MiB only (8 MiB
+  and larger were not tried on real servers), third-party servers whose load was not
+  visible, WAN link not characterised, no repeat at other times of day. The "after"
+  binary was built from a scratch patch of `4227d68`, not from the PR #139 commit
+  `1def82b` itself (the diff is identical).
 
 Per-run values are in each run's `summary.md` and `summary.json`; the table is built from
 those files.
