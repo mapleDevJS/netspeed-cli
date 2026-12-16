@@ -23,6 +23,7 @@ case "${1:-qa}" in
     RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps --workspace
     cargo package "${package_args[@]}"
     bash scripts/check-generated-docs.sh
+    python3 scripts/check_readme.py
     python3 -m unittest discover -s scripts -p 'test_*.py'
     cargo deny check
     ;;
