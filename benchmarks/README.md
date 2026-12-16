@@ -13,6 +13,13 @@ are in [`RESULTS.md`](RESULTS.md), [`ENVIRONMENT.md`](ENVIRONMENT.md) and
 tools use the same number of connections: `iperf3` defaults to 1 stream and
 netspeed-cli to 4, and a comparison between the defaults is not like-for-like.
 
+One published run is **not** produced by `run.sh`: a before/after check against a real
+speedtest.net server, with no `iperf3`
+([`published/20261216T113808Z/`](published/20261216T113808Z/), described in
+[`RESULTS.md`](RESULTS.md#real-server-check-before-and-after-the-raw-upload-change)). It
+ships its own `run-real.sh` and `summarize.py`, and its client IP and location are
+redacted.
+
 > These are not the `cargo bench` micro-benchmarks. Those are in
 > [`BENCHMARK.md`](../BENCHMARK.md) and measure CPU cost of internal functions.
 

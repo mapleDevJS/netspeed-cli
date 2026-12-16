@@ -13,6 +13,11 @@ the only runtime difference from `23c190d` is `src/transport.rs`. The original r
 (`--protocol http`, 1 repetition). Each directory's `meta.json` holds the same facts as
 the harness recorded them.
 
+One run is **not** loopback: [`published/20261216T113808Z/`](published/20261216T113808Z/)
+is a before/after check against a real speedtest.net server. The [Link](#link),
+[Servers](#servers) and [Commands](#commands) sections below describe the loopback runs;
+the real-server run is described in [its own section](#real-server-run-20261216t113808z).
+
 ## Link
 
 | | |
@@ -115,6 +120,20 @@ measurement, and `-R` is the download measurement. Both throughput figures in
 | Raw, 3 repetitions, four streams each | 2026-12-16 02:43:13 | 2026-12-16 02:49:13 |
 | After the upload change: one stream each | 2026-12-16 03:49:37 | 2026-12-16 03:55:37 |
 | After the upload change: four streams each | 2026-12-16 03:55:43 | 2026-12-16 04:01:43 |
+| Real server, before and after the upload change (4 repetitions each, both modes) | 2026-12-16 11:38:08 | 2026-12-16 11:43:56 |
+
+## Real server run (20261216T113808Z)
+
+| | |
+|---|---|
+| Link | The host's normal outbound internet path to a public server. **Not characterised**: link type, capacity, any shaping and the route were not inspected |
+| Server | speedtest.net ID 46810, Rogers, Markham, ON, `stmarkham.rogers.com:8080` (raw TCP). Reported distance 5.08 km, ping 6.9 to 10.1 ms. A third-party server whose load was not controlled |
+| Client | Same Mac Studio as above. Binaries `bbceaa3` ("before") and `6769639` ("after"), both release builds, same `rustc` 1.95.0 |
+| Command | `netspeed-cli --server 46810 --protocol raw --duration 10s --no-history --quiet --format json --timeout 15 [--single]` (exact lines in that run's `run.log`) |
+| Order | Interleaved, which build goes first alternates each repetition |
+| Not recorded | Load average and background processes during this run (not captured), unlike the loopback runs |
+| Shell | Raw TCP failed at DNS lookup inside the Claude Code Bash sandbox, so these commands ran **without** it, from the same interactive session |
+| Redactions | Client IP and location in the JSON; local paths in `run.log` and `run-real.sh`. See that run's `meta.json` |
 
 ## Uncontrolled factors
 

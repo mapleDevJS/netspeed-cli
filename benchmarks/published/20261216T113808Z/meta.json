@@ -1,0 +1,29 @@
+{
+  "run_id": "20261216T113808Z",
+  "kind": "real-server before/after, raw TCP",
+  "link": "WAN path from this host to a public speedtest.net server; not characterised",
+  "server": {"id": "46810", "sponsor": "Rogers", "name": "Markham, ON", "host_port": "stmarkham.rogers.com:8080"},
+  "protocol": "raw",
+  "phase_duration": "10s",
+  "repetitions_per_cell": 4,
+  "modes": ["default (4 streams)", "--single (1 stream)"],
+  "order": "before and after builds interleaved, which goes first alternates every repetition",
+  "before_build": {"commit": "bbceaa3", "description": "develop before PR #133 (512 KiB UPLOAD commands)"},
+  "after_build": {"commit": "6769639", "description": "develop at the merge of PR #133 (512 KiB first command, 4 MiB after); working tree clean"},
+  "netspeed_version": "0.14.1",
+  "methodology_version": "1.0.0",
+  "host": "Mac Studio Mac14,13, Apple M2 Max, macOS 27.2.1 (see ../../ENVIRONMENT.md)",
+  "rustc": "1.95.0",
+  "started_utc": "2026-12-16T11:38:08Z",
+  "finished_utc": "2026-12-16T11:43:56Z",
+  "history": "not saved (--no-history)",
+  "redactions": [
+    "client_ip and client_location in every netspeed-*.json replaced with \"REDACTED\"",
+    "run.log: local binary paths replaced with <before-build> and <after-build>",
+    "run-real.sh: local paths replaced with required OLD and NEW environment variables"
+  ],
+  "notes": [
+    "Raw TCP to the server ran outside the Bash sandbox because the sandbox's network filter blocks raw sockets.",
+    "The server's own fields (distance, sponsor, id) are kept as reported."
+  ]
+}
