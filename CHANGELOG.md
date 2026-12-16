@@ -26,7 +26,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   average raw upload rose from 449.7 to 1,038.6 Mbit/s (default streams) and from 130.8
   to 700.0 Mbit/s (`--single`); there, the `sustained` upload figure reads 1.6 to 1.85
   times the average (1.2 to 2.8 times across four servers), so quote the average.
-  Download and the HTTP transport are unchanged.
+  Raw download changes separately (next entry); the HTTP transport is unchanged.
+
+- Raw TCP downloads request 4 MiB per `DOWNLOAD` command (was 1 MiB), so each request
+  round trip costs less on real paths. Unlike upload, no smaller first command is needed:
+  reads are deadline-bounded and counted as they arrive. On four speedtest.net servers
+  (3 repetitions each, builds interleaved), single-stream (`--single`) raw download rose 39 %
+  to 78 % (for example 454 to 809 Mbit/s and 198 to 337 Mbit/s) and the default four
+  streams 6 % to 21 %; on two servers the default-stream ranges overlap, so those are weak
+  evidence alone. Upload and the HTTP transport are unchanged. Raw TCP results from before
+  and after this change are not like-for-like. See
+  [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md#download-chunk-size-check).
 
 ### Documentation
 
@@ -46,6 +56,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Published a real-server before/after check of the raw-upload change, with redacted raw
   data and a documented caveat about `sustained` on bursty upload. See
   [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md#real-server-check-before-and-after-the-raw-upload-change).
+- Published a four-server before/after check of the raw download command size (1 MiB vs
+  4 MiB), with redacted raw data. See
+  [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md#download-chunk-size-check).
 - `benchmarks/run.sh` writes a `run.log` (commands, UTC times, exit codes), interleaves
   the tools, and gains `NS_SINGLE` and `IPERF_STREAMS` for equal stream counts.
 
