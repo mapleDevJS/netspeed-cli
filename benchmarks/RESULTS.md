@@ -34,8 +34,10 @@ What the data shows, on loopback, one macOS host:
 - **Real server (WAN):** the upload change also helped against a public speedtest.net
   server. Raw upload **average** rose from 449.7 to 1,038.6 Mbit/s (default streams) and
   from 130.8 to 700.0 Mbit/s (`--single`), with download unchanged. But `sustained`
-  upload there reads 1.6 to 1.85 times the average with default streams, so **quote the
-  average or median for raw upload**, not `sustained`. See
+  upload on that server reads 1.6 to 1.85 times the average with default streams, so
+  **quote the average or median for raw upload**, not `sustained`. Three more servers
+  show the same, and show download reading 1.25 to 1.64 times its average on all three,
+  so this is not specific to upload; see [the four-server check](#four-server-check) and
   [the section](#real-server-check-before-and-after-the-raw-upload-change).
 
 - Environment: [`ENVIRONMENT.md`](ENVIRONMENT.md)
@@ -49,6 +51,10 @@ What the data shows, on loopback, one macOS host:
   - [`20261216T113808Z/`](published/20261216T113808Z/): **real server** (speedtest.net
     ID 46810), before and after the raw-upload change, 4 runs per cell, no `iperf3`;
     client IP and location redacted
+  - [`20261216T143855Z/`](published/20261216T143855Z/), [`20261216T144316Z/`](published/20261216T144316Z/),
+    [`20261216T144754Z/`](published/20261216T144754Z/): **three more real servers**
+    (46145, 77251, 46699), same method, 3 runs per cell; see the
+    [four-server check](#four-server-check)
   - [`20261216T013659Z/`](published/20261216T013659Z/): original, default streams vs
     `iperf3 -P 1`, raw, 3 runs (**not like-for-like**)
   - [`20261216T014449Z/`](published/20261216T014449Z/): original, HTTP, 1 run
@@ -321,6 +327,41 @@ The WAN path and the server are not controlled, and the type of the host's uplin
 characterised. HTTP was not tested. A different server, or a different time of day, can
 move every number here.
 
+### Four-server check
+
+The same before/after method on three more speedtest.net servers, one session
+(2026-12-16 14:38 to 14:52 UTC), 3 repetitions per cell, default streams and `--single`,
+"after" is `develop` at `afa80a3`. Runs `20261216T143855Z` (46145), `20261216T144316Z`
+(77251) and `20261216T144754Z` (46699), plus the first server above. All 36 new runs
+exited 0, ended on `duration` and reported `high`. Same redaction as above.
+
+| Server (ping median) | Upload average before to after, default; `--single` (Mbit/s) | Upload sustained / average, after builds | Download sustained / average, all builds | Download CV |
+|---|---|---|---|---|
+| 46810 Rogers, Markham (7 ms) | 450 to 1,039; 131 to 700 | 1.29 to 1.85 | 1.06 to 1.17 | 0.12 to 0.21 |
+| 46145 Rogers, Richmond Hill (8 ms) | 383 to 787; 118 to 544 | 1.73 to 2.00 | 1.25 to 1.37 | 0.36 to 0.42 |
+| 77251 TechMinds, Richmond Hill (38 ms) | 146 to 228; 22 to 22 | 1.21 to 1.93 | 1.32 to 1.64 | 0.45 to 0.55 |
+| 46699 Netcrawler, Markham (66 ms) | 189 to 620; 51 to 225 | 1.89 to 2.84 | 1.32 to 1.54 | 0.42 to 0.50 |
+- **The upload gain reproduces on three of four servers.** Default streams gain 1.6 to
+  3.3 times and `--single` 4.4 to 5.3 times on three servers. TechMinds (38 ms) gained
+  1.6 times with default streams (average 174 to 305 Mbit/s across runs, so noisy) and
+  nothing with `--single` (22 Mbit/s before and after).
+- **The burstiness is not specific to the new command size.** The old build already read
+  1.4 to 2.0 times its average for upload on the three further servers. The change raises
+  it for default streams (for example 1.49 to 1.52, then 1.79 to 2.00 on 46145).
+  Single-stream upload on Netcrawler after the change is the extreme: 2.42 to 2.84, CV
+  0.92 to 1.06.
+- **Download is bursty on three of four servers** (1.25 to 1.64 times, CV 0.36 to 0.55).
+  The first server was the unusually smooth one, so "download about 1.1" described that
+  server only.
+- **No variance threshold separates the cases.** Download CV spans 0.12 to 0.55 and
+  upload CV 0.23 to 1.34, so a `confidence` cutoff on variance would either flag ordinary
+  download or miss most uploads. No change to `confidence` is proposed (see #135).
+- **Limits:** one session of about 30 minutes, 3 repetitions per cell, third-party
+  servers whose load was not visible, no repeat at other times of day.
+
+Per-run values are in each run's `summary.md` and `summary.json`; the table is built from
+those files.
+
 ## Original run: default streams vs `iperf3 -P 1` (not like-for-like)
 
 > **Superseded.** netspeed-cli used its default 4 streams and `iperf3` used 1, so these
@@ -421,11 +462,13 @@ Every unfavorable observation from these runs:
    0.4 % to 2.6 % for the other upload metrics). After the upload change it was 1.6 % to
    2.3 %.
 6. **Real server: `sustained` raw upload overstates the average after the upload
-   change.** 1.60 to 1.85 times the average with default streams (CV 0.59 to 0.68),
-   against 1.23 to 1.26 times before the change. Confidence still reads `high`. The
-   loopback runs show no such effect. This is a weakness of how `sustained` behaves on
-   bursty samples, found by this check; it is not fixed. The cause of the burstiness is
-   not established.
+   change.** On the first server, 1.60 to 1.85 times the average with default streams
+   (CV 0.59 to 0.68), against 1.23 to 1.26 times before the change. Confidence still
+   reads `high`. The loopback runs show no such effect. On three further servers
+   sustained read 1.2 to 2.8 times the average for upload (before the change too) and
+   1.25 to 1.64 for download ([four-server check](#four-server-check)), so this is how
+   `sustained` behaves on ordinary real links, not only on upload. It is not fixed, and
+   the cause of the burstiness is not established.
 7. **Real server: single-stream upload after the change varied from 497.0 to
    735.2 Mbit/s (average) over 4 runs**, a 34 % spread, against 125.4 to 151.0 before.
 

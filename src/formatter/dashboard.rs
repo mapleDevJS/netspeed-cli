@@ -405,9 +405,10 @@ fn data_summary(summary: &Summary, nc: bool, theme: Theme, term_w: usize) -> Str
 
 /// Sustained-to-average ratio at which a raw upload is called bursty.
 ///
-/// Real-server raw upload read 1.2 to 1.85 times its average (download about 1.1, loopback
-/// 1.01); see benchmarks/RESULTS.md. Below this, the two figures are close enough that
-/// the headline needs no explanation.
+/// Across four real servers, raw upload read 1.2 to 2.8 times its average and download 1.06
+/// to 1.64 (loopback 1.01); see benchmarks/RESULTS.md. At 1.3 the note therefore fires on
+/// most real-server raw uploads: it is a standing caveat, not an anomaly flag. Below this,
+/// the two figures are close enough that the headline needs no explanation.
 const BURSTY_SUSTAINED_RATIO: f64 = 1.3;
 
 /// Explain a raw upload whose sustained headline sits well above its average.
