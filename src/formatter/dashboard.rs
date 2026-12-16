@@ -417,7 +417,7 @@ const BURSTY_SUSTAINED_RATIO: f64 = 1.3;
 /// reads the rate while sending, not the rate over the phase. The average is the
 /// conservative figure, so it is shown next to the headline. `None` for other transports
 /// and directions, which the evidence does not cover, when either figure is missing, and
-/// when the headline is not the sustained value (`--format dashboard` shows the average).
+/// when the headline is not the sustained value (it fell back to the average).
 fn bursty_upload_note(result: &TestResult, headline_mbps: f64, bytes: bool) -> Option<String> {
     if result.transport != "raw_tcp" {
         return None;
@@ -974,7 +974,7 @@ mod tests {
 
     #[test]
     fn bursty_upload_note_is_silent_when_the_headline_is_not_the_sustained_value() {
-        // `--format dashboard` shows the average as the headline.
+        // A headline that fell back to the average is not the sustained value.
         let result = raw_upload_result(1_040_000_000.0, 1_740_000_000.0);
         assert!(bursty_upload_note(&result, 1_040.0, false).is_none());
         assert!(bursty_upload_note(&result, f64::NAN, false).is_none());

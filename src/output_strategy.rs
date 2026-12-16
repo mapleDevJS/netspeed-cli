@@ -9,6 +9,16 @@ use crate::formatter::{OutputFormat, SkipState};
 use crate::profiles::UserProfile;
 use crate::task_runner::TestRunResult;
 
+/// Headline speed for a phase: sustained, falling back to the average when the phase
+/// produced no usable sustained figure (matches the default `detailed` format).
+fn headline_bps(run: &TestRunResult) -> f64 {
+    if run.sustained_bps.is_finite() && run.sustained_bps > 0.0 {
+        run.sustained_bps
+    } else {
+        run.avg_bps
+    }
+}
+
 /// Resolve the active output format from config and test results.
 #[must_use]
 pub fn resolve_output_format(
@@ -43,11 +53,11 @@ pub fn resolve_output_format(
             theme,
         },
         Some(Format::Dashboard) => OutputFormat::Dashboard {
-            dl_mbps: dl_result.avg_bps / 1_000_000.0,
+            dl_mbps: headline_bps(dl_result) / 1_000_000.0,
             dl_peak_mbps: dl_result.peak_bps / 1_000_000.0,
             dl_bytes: dl_result.total_bytes,
             dl_duration: dl_result.duration_secs,
-            ul_mbps: ul_result.avg_bps / 1_000_000.0,
+            ul_mbps: headline_bps(ul_result) / 1_000_000.0,
             ul_peak_mbps: ul_result.peak_bps / 1_000_000.0,
             ul_bytes: ul_result.total_bytes,
             ul_duration: ul_result.duration_secs,
@@ -275,6 +285,27 @@ mod tests {
                 assert!((ul_mbps - 50.0).abs() < 0.01);
                 assert!((ul_peak_mbps - 60.0).abs() < 0.01);
                 assert_eq!(elapsed.as_secs(), 10);
+            }
+            _ => panic!("Expected Dashboard format"),
+        }
+    }
+
+    #[test]
+    fn dashboard_headline_uses_sustained_and_falls_back_to_average() {
+        let config = make_config(Some(Format::Dashboard));
+        let dl = TestRunResult {
+            sustained_bps: 140_000_000.0,
+            ..make_test_run(100_000_000.0, 120_000_000.0, 10_000_000, 2.0)
+        };
+        let ul = make_upload_run(50_000_000.0, 60_000_000.0, 5_000_000, 1.0);
+
+        let result = resolve_output_format(&config, &dl, &ul, std::time::Duration::from_secs(1));
+        match result {
+            OutputFormat::Dashboard {
+                dl_mbps, ul_mbps, ..
+            } => {
+                assert!((dl_mbps - 140.0).abs() < 0.01, "sustained headline");
+                assert!((ul_mbps - 50.0).abs() < 0.01, "no sustained: average");
             }
             _ => panic!("Expected Dashboard format"),
         }
