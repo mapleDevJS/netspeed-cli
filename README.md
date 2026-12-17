@@ -6,6 +6,7 @@ Command line interface for testing internet bandwidth using speedtest.net
 [![GitHub Release](https://img.shields.io/github/v/release/mapleDevJS/netspeed-cli?label=github&sort=semver)](https://github.com/mapleDevJS/netspeed-cli/releases)
 [![Homebrew Tap](https://img.shields.io/badge/homebrew-tap-orange?logo=homebrew)](https://github.com/mapleDevJS/homebrew-tap)
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18288/badge)](https://www.bestpractices.dev/projects/18288)
 
 ## Quick start
 
@@ -17,9 +18,13 @@ netspeed-cli
 ```
 
 For JSON output suitable for scripts, run `netspeed-cli --format json`.
-The CLI contacts speedtest.net and selected test servers, which may be operated
-by third parties. Successful interactive test results are stored locally; see
-[Privacy](#privacy) for details.
+By default, live tests use Speedtest.net for server discovery and contact the
+selected test server, which may be run by a third party. Before using these
+services for business or automated monitoring, check the
+[Speedtest Terms of Use](https://www.speedtest.net/about/terms) and any terms set
+by the server operator, and obtain any required permission. The MIT License covers
+this software, not those services. Successful interactive test results are stored
+locally; see [Privacy](#privacy) for details.
 
 Use the default command for a full readable report, `--format compact` for a
 short summary with ratings, or `--format json` when another program will read
@@ -589,11 +594,15 @@ To report a security vulnerability, please follow our [Security Policy](SECURITY
 
 ## License and contributions
 
+What is planned and what is out of scope: [ROADMAP.md](ROADMAP.md).
+
 netspeed-cli is licensed under the MIT License - see [LICENSE](LICENSE). Every
 existing release remains MIT forever.
 
-Using the CLI requires no signature and no agreement beyond the MIT License. If you
-want to contribute code, documentation or other changes, you must agree to the
+That license applies to the software; it does not grant permission to use
+Speedtest.net or third-party test servers (see [Quick start](#quick-start)). You do not
+need to sign anything to use the software. If you want to contribute code,
+documentation or other changes, you must agree to the
 [Contributor License Agreement](CLA.md) first (a bot prompts you on your first pull
 request). You keep your copyright; the CLA only lets the maintainer also offer the
 code under other terms in the future. See [CONTRIBUTING.md](CONTRIBUTING.md).

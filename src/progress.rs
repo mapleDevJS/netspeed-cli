@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Terminal progress bars and spinners for test feedback.
 //!
 //! This module provides user interface components for test progress:

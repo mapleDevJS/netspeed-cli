@@ -74,37 +74,39 @@ permissions:
 with the job keeping `security-events: write` and the `pull_request` (not
 `pull_request_target`) trigger so untrusted PR code never runs with a privileged token.
 That swap needs the owner's approval; this document does not change the setting and
-the repository's manual-only workflow policy (see CONTRIBUTING.md) stays as it is.
+the repository's workflow policy (see CONTRIBUTING.md) stays as it is.
 
 ## Scorecard SAST
 
-A SAST score is **not recorded**, because the `Security Scorecard` workflow cannot produce
-one as written.
+First scored result, 2026-12-17, `main` at `bf8de23`, Scorecard v5.7.0
+([run 49986224068](https://github.com/mapleDevJS/netspeed-cli/actions/runs/49986224068)): **aggregate 7.9, SAST 10/10** ("SAST tool is run on all
+commits").
 
-| Run | Date | Commit | Result |
-|---|---|---|---|
-| [44556384053](https://github.com/mapleDevJS/netspeed-cli/actions/runs/44556384053) | 2026-11-19 | `3ccf072` | Succeeded; no per-check scores in its SARIF |
-| [49980734976](https://github.com/mapleDevJS/netspeed-cli/actions/runs/49980734976) | 2026-12-17 | `eef3ded` (`main`) | Succeeded; no per-check scores in its SARIF |
+| Check | Score | Reason reported by Scorecard |
+|---|---|---|
+| SAST | 10 | SAST tool is run on all commits |
+| CI-Tests | 9 | 27 of 30 merged PRs checked by a CI test |
+| Code-Review | 0 | 0 of 27 approved changesets (see [review-policy.md](review-policy.md)) |
+| CII-Best-Practices | 0 | No effort to earn an OpenSSF Best Practices badge detected (see [openssf-best-practices.md](openssf-best-practices.md)) |
+| Contributors | 0 | 0 contributing companies or organizations |
+| Signed-Releases | 0 | No signed releases or provenance |
+| Branch-Protection | not scored (-1) | Internal error: the workflow's token cannot read classic branch protection. Not a finding about the repository; excluded from the aggregate |
+| All other checks | 10 | Binary-Artifacts, Dangerous-Workflow, Dependency-Update-Tool, Fuzzing, License, Maintained, Packaging, Pinned-Dependencies, Security-Policy, Token-Permissions, Vulnerabilities |
 
-Both artifacts (`security-scorecard-results`) have the same shape: one rule
-(`Branch-Protection`), zero results, and no aggregate or per-check score. SARIF output
-lists findings, not scores, so SAST, Code-Review and the other checks do not appear in it. No
-before and after comparison is possible from these runs.
+**No before and after comparison is possible.** The earlier runs
+([44556384053](https://github.com/mapleDevJS/netspeed-cli/actions/runs/44556384053),
+2026-11-19, and [49980734976](https://github.com/mapleDevJS/netspeed-cli/actions/runs/49980734976),
+2026-12-17 before the workflow change) used SARIF, which carries no scores, so the previous
+SAST value is unknown. Do not read the 10 as an improvement.
 
-Two consequences for the workflow:
+The workflow now writes JSON, prints this table in the job summary, and fails when the
+aggregate is below the `min_score` input (default 7). Its threshold step is real: the
+old one read a score the SARIF never contained and could not fail. The 7.9 aggregate
+passes it today even with Code-Review, CII-Best-Practices, Contributors and Signed-Releases
+at 0. Those four are where the remaining points are. A drop in any of the 10s would be
+what turns the run red.
 
-- The `Fail if score is below threshold` step reads `.runs[0].properties.score`, which is
-  absent from the SARIF, so it evaluates `null` and **never fails**. A green run does
-  not mean the score is 7 or higher.
-- Getting numbers needs JSON output. Either set `results_format: json` in
-  `security-scorecard.yml` (and drop the SARIF upload and the `jq` steps that depend on
-  it), or run the CLI locally with a GitHub token:
-  `scorecard --repo=github.com/mapleDevJS/netspeed-cli --checks=SAST,Code-Review,CII-Best-Practices --format json`.
-  Both are the owner's call. The first changes a workflow file, and the second uses the
-  owner's token.
-
-Scorecard's SAST check inspects recent merged PRs for a CodeQL run, so the score should
-rise as the PRs listed above age into its window. Record the before and after numbers once
-they exist, rather than assuming.
+To refresh: dispatch `Security Scorecard` on `main` (the action refuses any other branch)
+and read the job summary or the `security-scorecard-results` artifact.
 
 Individual findings belong in the private security workflow, not in issues or this file.

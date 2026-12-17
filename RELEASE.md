@@ -153,3 +153,30 @@ This project follows Semantic Versioning:
 - **Major**: breaking changes.
 - **Minor**: backward-compatible features.
 - **Patch**: backward-compatible fixes, docs/package/release corrections.
+
+### Compatibility before 1.0
+
+In the `0.x` series, patch releases do not intentionally break existing CLI or
+automation contracts. A minor release may make an incompatible change only if
+the release notes name the affected behavior and explain how to migrate.
+Preserve old flags or output fields as deprecated aliases where practical.
+Check flag names and defaults, exit codes, machine-readable JSON/JSONL/CSV output,
+and the public Rust API when classifying the change. Consider the independent
+[`methodology_version` policy](docs/METHODOLOGY.md#versioning-and-stability-commitment)
+separately when measurement definitions change.
+
+### Version provenance and methodology
+
+- A development checkout keeps the last package version until release
+  preparation. For bug reports and benchmarks, record `netspeed-cli --version`
+  and `git rev-parse HEAD` (plus whether the checkout is dirty), not the package
+  number alone.
+- `netspeed-cli --methodology` points to the document at the corresponding
+  release tag. For untagged development builds, read the document at the
+  exact checkout. The normal release test suite checks that the printed URL
+  matches the package version and that the methodology identifier in the document
+  matches the identifier emitted by the CLI.
+- Before tagging, review the methodology prose against the candidate code;
+  automated checks cannot establish rule or formula equivalence. After
+  publication, open the methodology URL from the released binary and verify
+  the tag, then run `just release-sync` when the Homebrew formula PRs land.

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! # netspeed-cli
 //!
 //! A command-line internet bandwidth tester using speedtest.net servers.

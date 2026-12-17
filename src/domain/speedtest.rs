@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Full speed test lifecycle orchestration.
 //!
 //! This module provides the public API for running a complete speed test.

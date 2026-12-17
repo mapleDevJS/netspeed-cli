@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 use netspeed_cli::servers::ping_test;
 use netspeed_cli::types::Server;
 use reqwest::Client;

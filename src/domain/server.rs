@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Server discovery and selection.
 //!
 //! This module provides the core server discovery and selection logic.

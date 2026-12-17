@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Unit tests for the newly introduced SOLID abstractions.
 
 use netspeed_cli::config::Config;

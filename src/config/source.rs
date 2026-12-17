@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Raw CLI input types that bridge the CLI layer to the config layer.
 //!
 //! These structs carry unmerged, unvalidated values from [`crate::cli::Args`].

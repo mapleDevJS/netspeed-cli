@@ -26,7 +26,17 @@ netspeed-cli         # Run speed test
 
 ## Pre-Push Hook
 
-The pre-push hook runs `just ci-local` for the clean checked-out candidate before every push. Install once per clone with `just install-hooks`. Repository workflow files are manual-only outside tag publishing. Hosted default CodeQL is a separate setting. Local Linux and native checks do not establish Windows acceptance.
+The pre-push hook runs `just ci-local` for the clean checked-out candidate before every push. Install once per clone with `just install-hooks`. Repository workflow files are manual-only outside tag publishing and the light Ubuntu `tests.yml` (`cargo test` on pushes and PRs to develop and main). Hosted default CodeQL is a separate setting. Local Linux and native checks do not establish Windows acceptance.
+
+## Commit and PR attribution
+
+Follow [AI-assisted contributions](CONTRIBUTING.md#ai-assisted-contributions).
+On authorized changes, do not add a model or tool as `Co-authored-by:` just
+because it generated text, wrote code, or reviewed the diff. Keep actual human
+co-authors, genuine automation identities, and required notices. For substantial
+AI assistance, record the tool and its role in the PR verification record;
+do not claim the maintainer reviewed or approved work unless that happened.
+Do not rewrite published history to change the Contributors list.
 
 ## Architecture
 

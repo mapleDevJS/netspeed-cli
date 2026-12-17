@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Speedtest server endpoint derivation.
 //!
 //! The speedtest.net XML feed commonly publishes server URLs ending in

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 // Fuzz tests for security-critical parsing functions
 //
 // To set up fuzzing:

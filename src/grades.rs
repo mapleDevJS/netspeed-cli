@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Comprehensive quality grade system (A-F) for all connection metrics.
 //!
 //! Provides letter grades with color support for:

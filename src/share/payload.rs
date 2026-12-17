@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Builds the JSON document that is hashed, signed, uploaded and embedded.
 
 use serde_json::{Map, Value};

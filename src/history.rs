@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 use crate::common;
 use crate::error::Error;
 use crate::terminal;

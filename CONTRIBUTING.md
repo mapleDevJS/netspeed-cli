@@ -1,6 +1,33 @@
 # Contributing to netspeed-cli
 
-Thank you for your interest in contributing to netspeed-cli! All contributions are welcome.
+Plans and non-goals are in [ROADMAP.md](ROADMAP.md).
+
+## Start here
+
+| What you want to do | Where to go |
+|---|---|
+| Report an ordinary bug | Search [Issues](https://github.com/mapleDevJS/netspeed-cli/issues); include your CLI version, OS, and a minimal, redacted example. |
+| Ask a usage question or float an idea | Use [Discussions](https://github.com/mapleDevJS/netspeed-cli/discussions). For a substantial change, agree on the scope before implementation. |
+| Report a security vulnerability | Follow the [Security Policy](SECURITY.md#reporting-a-vulnerability) and report privately. |
+| Report harassment or another conduct concern | Follow the [Code of Conduct](CODE_OF_CONDUCT.md#report-a-concern-privately) and report privately. |
+| Submit a fix | Fork and branch from `develop`; open a focused PR back to `develop` and list what you verified. |
+
+## AI-assisted contributions
+
+Netspeed CLI is maintained by [mapleDevJS](https://github.com/mapleDevJS) and
+developed with AI assistance. The person submitting a change reviews it,
+verifies it, and is responsible for it. Disclose substantial AI assistance in
+the PR description: name the tool and briefly say what it helped produce.
+For example: “AI assistance: Claude Code helped draft the tests; I reviewed
+the diff and ran the checks below.” Routine completion, formatting, or typo
+corrections do not require a note.
+
+Use the commit's real author identity. Reserve `Co-authored-by:` for actual
+human co-authors, not tool suggestions, generated text, or bot review comments.
+An optional `Assisted-by:` trailer can record tool use without assigning human
+co-authorship. Preserve existing credits, required attribution, and the bot
+identity on genuine automated commits from Dependabot or GitHub Actions.
+AI output or automated review is not independent approval.
 
 ## Contributor License Agreement
 
@@ -22,54 +49,23 @@ Maintainers: bot setup and the manual test-PR check are in
 
 ## Getting Started
 
-### Prerequisites
-
-- Rust 1.86 or later
-- `cargo` package manager
-- Node.js (for commitlint, optional but recommended)
-
-### Setup
+For everyday development, use the Rust toolchain selected by
+[`rust-toolchain.toml`](rust-toolchain.toml). Rust 1.86 is the minimum supported
+version checked separately. Fork the repository first, then clone your fork:
 
 ```bash
-git clone https://github.com/mapleDevJS/netspeed-cli.git
+git clone --branch develop https://github.com/YOUR_GITHUB_USERNAME/netspeed-cli.git
 cd netspeed-cli
-cargo build
-
-# Install commitlint for commit message validation (optional but recommended)
-npm install -D @commitlint/config-conventional
-
-# Install pre-commit hooks
-pip install pre-commit
-pre-commit install
+cargo build --locked
+cargo test --locked
 ```
 
-Note: the repo includes `.cargo/config.toml` to set `SDKROOT` on macOS. This avoids sandbox-related `xcrun` SDK cache warnings during local builds and CI.
+Run `cargo fmt --check` before opening a Rust PR. For socket integration tests,
+use `just test-socket`. A smoke test on your machine is useful, but does not
+replace the verification below. Docker and `act` are for full-gate validation,
+not prerequisites for cloning or building the project.
 
-### Running Tests
-
-```bash
-just qa
-```
-
-Socket-binding integration tests are run separately:
-
-```bash
-just test-socket
-```
-
-### Code Style
-
-This project follows standard Rust formatting with clippy lints enabled:
-
-```bash
-cargo fmt          # Format code
-cargo clippy       # Run linter
-cargo clippy -- -D warnings  # Fail on any warning
-
-# Generate changelog from conventional commits (requires git-cliff)
-cargo install git-cliff
-just changelog     # Updates CHANGELOG.md
-```
+### Full local verification
 
 Local checks and CI use `scripts/ci-checks.sh` to avoid command drift. Install
 Python 3.11+, `just`, `actionlint`, `shellcheck`, and `cargo-deny`, plus Rust 1.86:
@@ -100,17 +96,49 @@ an immutable reference and the candidate serially on the same machine; no GitHub
 API is needed. Keep local `main` current. Regressions fail the gate.
 
 `just ci-local` runs `qa-full` followed by the Ubuntu test and quality jobs through
-Docker. The installed pre-push hook runs this entire gate, requires a clean
+Docker. The installed pre-push hook selects a gate by change scope, requires a clean
 candidate, rejects pushes of a different checked-out commit, and checks that the
-candidate did not change during validation. This is the local replacement for
-routine hosted CI. Install it in every clone with `just install-hooks`.
+candidate did not change during validation. Set it up from a trusted checkout
+with `just install-hooks`.
 
-A push that changes only `docs/*.md`, `CONTRIBUTING.md`, `SECURITY.md` and `CHANGELOG.md`
-cannot affect the build, so the hook runs `just docs-check` (script tests and a
-relative-link check) instead of the full gate. `README.md` is not on that list because
-`scripts/check_readme.py` verifies it against the built `--help`. Set
-`NETSPEED_FULL_GATE=1` to force `just ci-local`. Re-run `just install-hooks` to pick up
-changes to the hook.
+The hook picks the gate from what the push changed (`scripts/push-scope.sh`):
+
+| Push | Gate |
+|---|---|
+| No tree change against the push base (for example a merge of `main` into `develop` that only adds a squash commit) | None: there is nothing new to validate |
+| Only `docs/*.md`, `CONTRIBUTING.md`, `SECURITY.md` and `CHANGELOG.md` | `just docs-check` (script tests and a relative-link check) |
+| Only the files above plus release and security tooling (`release*.yml`, `security-*.yml`, `codeql.yml`,
+  `dependabot.yml`, issue and PR templates, release scripts, `check_doc_links.py`, `scripts/test_*.py`) | `just tooling-check` (docs check, actionlint and shellcheck) |
+| Anything else, or anything the script cannot classify | `just ci-local` |
+
+Files that define the gate itself (`ci.yml`, `ci-checks.sh`, `pre-push.sh`, `push-scope.sh`,
+`act-local.sh`, the `Justfile`) always take the full gate.
+
+`README.md` is not on the docs list because `scripts/check_readme.py` verifies it against
+the built `--help`. The base is the remote tip of the branch, or the merge-base with
+`origin/develop` for a new branch. Set `NETSPEED_FULL_GATE=1` to force `just ci-local`.
+
+The benchmark comparison in the full gate (`scripts/bench-compare.sh`) runs only when
+`src/`, `benches/`, `Cargo.toml`, `Cargo.lock`, `build.rs`, `.cargo/`,
+or `rust-toolchain.toml` differ from the reference (`main`);
+otherwise it would compare a tree against itself and can fail on noise. Set
+`NETSPEED_FORCE_BENCH=1` to force it. Re-run `just install-hooks` to pick up changes to
+the hook.
+
+`just ci-local` and `scripts/ci-checks.sh` print a per-stage timing table at the end.
+Measured on one idle machine with warm caches (2026-12-17, sum of stage times):
+
+| Stage group | Seconds |
+|---|---|
+| Native checks (fmt, clippy, doc, package, tests, coverage, publish dry run, script tests) | 135 |
+| Benchmark comparison (only when benchmark-relevant files differ) | 591 |
+| Docker `act-test` | 136 |
+| Docker `act-quality` | 112 |
+
+A full gate with a benchmark is about 16 minutes; without one, about 6.5 minutes. The
+benchmark run was measured against an out-of-date local `main`, so treat it as approximate.
+Tests run natively, again under coverage and again in Docker, but a native suite costs about
+20 seconds, so the repeats are not the main cost. The benchmark and Docker jobs are.
 
 For workflow debugging with Docker running:
 
@@ -132,11 +160,12 @@ also works with Colima's VM socket layout. They use the container's native archi
 checking x86 Linux on Apple Silicon. Containers approximate GitHub runners;
 local success does not replace exact-commit GitHub release validation.
 
-Routine pushes and PRs trigger **zero workflows from repository YAML files**. All
-non-release workflows are manual-only; there are no Actions schedules. Dependabot
-updates still arrive, but automatic merge enablement is now manual so it cannot
-assume hosted checks ran. Run `just release-sync` locally when checking released
-channel drift; there is no background drift monitor.
+The checked-in `tests.yml` workflow targets pushes and PRs for `develop` and
+`main` and runs locked Cargo tests on Ubuntu. Confirm that a check actually ran
+on the PR before recording it as passed. It does not replace the full local
+gate, managed CodeQL, or the manually dispatched release matrix. Dependency
+updates are managed by Dependabot. Use `just release-sync` to check release
+channel drift.
 
 Release publishing retains its manual preparation and tag-triggered publication,
 including successful exact-commit validation. `ci.yml` is available for explicit
@@ -150,8 +179,7 @@ automatic security runs separately. Disabling that security control requires
 explicit owner authorization. The prepared `Manual CodeQL` workflow requires
 default setup to be disabled first. Local clippy, workflow lint, and dependency
 checks do not provide equivalent CodeQL analysis.
-Repository rules are also separate. Remove required CI contexts from rules for branches
-that now use local validation; do not leave merges waiting for manual checks.
+Branch-protection settings are separate from these contributor instructions.
 Full local checks need network access for tools, dependencies, and advisories.
 
 ## Development Workflow
@@ -184,14 +212,14 @@ second reviewer exists. Static-analysis coverage is described in
 
 ### Pull request verification record
 
-Repository YAML workflows do not run automatically for pull requests. Before
-requesting review, record the candidate commit SHA and the result of
-`just ci-local` in the PR description. If the change needs platform-specific
-evidence, record each platform as PASS, FAIL, or NOT RUN; macOS checks do not
-establish Windows acceptance. For a release candidate, also dispatch `ci.yml`
-against the candidate branch and link the successful run only after confirming
-its head SHA matches the PR commit. A local hook or a self-reported pass is not
-hosted enforcement, so reviewers should treat missing evidence as unverified.
+Before requesting review, record the exact candidate SHA, commands run,
+and links to the checks that completed. Include the hosted Ubuntu test result
+when it ran; a green test alone does not satisfy the
+[review policy](docs/review-policy.md) for sensitive changes. For an applicable
+full local check, record the `just ci-local` result. Use PASS, FAIL, or NOT RUN
+for platform-specific checks. A Mac run does not establish native Windows
+acceptance. For release candidates, follow [RELEASE.md](RELEASE.md) and link
+the successful hosted run only after verifying it matches the candidate SHA.
 
 ### Branch Strategy
 
@@ -224,7 +252,32 @@ for the complete release workflow.
 
 `./scripts/release.sh <version>` is a non-mutating compatibility wrapper that
 prints the canonical workflow command. Hosted validation and maintenance are
-manual-only outside tag publication. Dependency updates are managed by Dependabot.
+manual-only outside tag publication and the light `tests.yml` run. Dependency updates are managed by Dependabot.
+
+## Source file headers
+
+Every Rust file starts with the SPDX identifier and copyright notice (two `//` lines).
+`python3 scripts/check_spdx_headers.py --fix` adds them to new files; the script tests fail
+when a tracked `.rs` file lacks them.
+
+## Issues
+
+Titles use the commit style: `type(scope): imperative summary`, with type one of `feat`, `fix`,
+`perf`, `refactor`, `docs`, `test`, `build`, `ci`, `chore`, or `tracking` for an umbrella issue.
+Use the issue forms; the Task form is for planned work (Why, To do, Acceptance criteria).
+
+| Kind | Where it lives |
+|---|---|
+| Type | One of `bug`, `enhancement`, `documentation`, `chore` |
+| Area | `ci`, `security`, `release`, `testing`, `openssf` (and `openssf: silver` / `openssf: gold`) |
+| Priority | `priority: high`, `priority: medium` or `priority: low` |
+| When | Milestone: **Near-term** (next few weeks), **Next release**, **Backlog** (accepted, not scheduled) |
+
+Every open issue has a type, a priority and a milestone. `Closes #N` in a commit only closes
+the issue once it reaches the default branch, and feature work merges into `develop` first.
+After a release reaches `main`, run
+`python3 scripts/close_shipped_issues.py <previous-tag> --release <tag>` to see which issues
+shipped, then add `--apply` to close them.
 
 ## What to Contribute
 
@@ -305,7 +358,9 @@ ci: add cargo-audit job
 
 **Commit types:** `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`
 
-A pre-commit hook validates commit messages. Use `npm install -D @commitlint/config-conventional` to enable local validation.
+Use the repository’s [commitlint configuration](commitlint.config.js) if you
+validate messages locally. `just install-hooks` installs the project’s Git hooks;
+it does not install Node tooling.
 
 Changelog PR generation is available on demand from `develop`:
 

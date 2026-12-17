@@ -36,47 +36,41 @@ Examples of unacceptable behavior include:
 * Other conduct which could reasonably be considered inappropriate in a
   professional setting
 
-## Enforcement Responsibilities
-
-Community leaders are responsible for clarifying and enforcing our standards of
-acceptable behavior and will take appropriate and fair corrective action in
-response to any behavior that they deem inappropriate, threatening, offensive,
-or harmful.
-
-Community leaders have the right and responsibility to remove, edit, or reject
-comments, commits, code, wiki edits, issues, and other contributions that are
-not aligned to this Code of Conduct, and will communicate reasons for moderation
-decisions when appropriate.
-
 ## Scope
 
-This Code of Conduct applies within all community spaces, and also applies when
-an individual is officially representing the community in public spaces.
-Examples of representing our community include using an official email address,
-posting via an official social media account, or acting as an appointed
-representative at an online or offline event.
+This policy applies to Netspeed CLI issues, pull requests, Discussions, and
+other interactions hosted by the project. It also applies when someone
+officially represents the project elsewhere. Respectful disagreement about
+a technical decision is welcome; personal attacks, retaliation, and attempts to
+identify a reporter are not.
 
-## Enforcement
+## Report a concern privately
 
-Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to the community leaders responsible for enforcement at
-alexey.ivanov.js@gmail.com.
-All complaints will be reviewed and investigated promptly and fairly.
+Email the [Netspeed CLI maintainer](mailto:alexey.ivanov.js@gmail.com). Do not open a
+public issue or confront the person involved. Include what happened, where it
+happened, and any relevant links or approximate dates, if available. You can
+say what would help you feel safe participating. You do not need to provide
+personal details or collect additional evidence to report a concern.
 
-All community leaders are obligated to respect the privacy and security of the
-reporter of any incident.
+If the report concerns the maintainer, or contacting them does not feel safe,
+you can [report the relevant content or account to GitHub][github-abuse].
+That is a separate platform reporting route, not a project appeal process.
+
+The maintainer handles project reports and may remove harmful content or limit
+participation. Reports are handled discreetly, with details shared only as
+needed to address the incident. The response depends on the severity and
+impact; the steps below are a guide, not a required sequence.
 
 ## Enforcement Guidelines
 
-Community leaders will follow these Community Impact Guidelines in determining
-the consequences for any action they deem in violation of this Code of Conduct:
+The maintainer uses these Community Impact Guidelines to choose a proportionate response.
 
 ### 1. Correction
 
 **Community Impact**: Use of inappropriate language or other behavior deemed
 unprofessional or unwelcome in the community.
 
-**Consequence**: A private, written warning from community leaders, providing
+**Consequence**: A private, written warning from the maintainer, providing
 clarity around the nature of the violation and an explanation of why the
 behavior was inappropriate. A public apology may be requested.
 
@@ -130,3 +124,4 @@ For answers to common questions about this code of conduct, see the FAQ at
 [Mozilla CoC]: https://github.com/mozilla/diversity
 [FAQ]: https://www.contributor-covenant.org/faq
 [translations]: https://www.contributor-covenant.org/translations
+[github-abuse]: https://docs.github.com/en/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam

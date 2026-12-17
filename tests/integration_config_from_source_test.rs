@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Integration tests for constructing [`Config`] from [`ConfigSource`].
 //!
 //! These tests verify the public API that external test crates would use:

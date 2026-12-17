@@ -1,0 +1,50 @@
+name: Bug Report
+description: Report a reproducible CLI bug or an accessibility barrier.
+title: "fix: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search open and closed issues first. For usage questions, use [Discussions](https://github.com/mapleDevJS/netspeed-cli/discussions).
+        Report security vulnerabilities [privately](https://github.com/mapleDevJS/netspeed-cli/security/advisories/new).
+        This form is public. Remove IP addresses, precise locations, hostnames, credentials, and private endpoints before posting. Do not paste an unredacted results file.
+  - type: input
+    id: version
+    attributes:
+      label: Netspeed CLI version
+      description: Run `netspeed-cli --version`. If built from source, include the commit if known.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Operating system, terminal, and install method
+      placeholder: e.g. Windows 11, Windows Terminal, prebuilt binary
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Include the redacted command and flags. For intermittent issues, say how often it happens.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and actual behavior
+      description: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Redacted output (optional)
+      description: Paste only the lines relevant to the issue. A screenshot is not required.
+      render: text
+  - type: textarea
+    id: accessibility
+    attributes:
+      label: Accessibility context (optional)
+      description: If relevant, share your terminal theme, assistive technology and version, and whether `--minimal --no-live-ui` changes the behavior.

@@ -93,6 +93,9 @@ representative PR, run `Security Scorecard` (or
 before and after values and the date, and note separately that earlier history still
 counts against the score.
 
+Baseline, 2026-12-17 ([run 49986224068](https://github.com/mapleDevJS/netspeed-cli/actions/runs/49986224068)): **Code-Review 0**, "0 of 27 approved
+changesets". Compare against that.
+
 ## Issue #156 status
 
 | Acceptance item | Status |
@@ -100,6 +103,6 @@ counts against the score.
 | Documented review path and emergency exception | Done (this file) |
 | Smallest ruleset, with rollback, shown to the owner | Done; owner chose not to apply it |
 | Representative PR approved by someone other than the author | **Not met**, no reviewer available |
-| Fresh Scorecard Code-Review comparison | **Not met**, nothing has changed to compare |
+| Fresh Scorecard Code-Review comparison | Baseline recorded (0 of 27 approved changesets, 2026-12-17). **Not met:** nothing has changed to compare |
 
 The issue should stay open or be closed as *deferred* with that reason, not as fixed.

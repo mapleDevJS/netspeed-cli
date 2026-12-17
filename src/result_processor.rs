@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Responsible for grading test results.
 use crate::{grades, profiles::UserProfile, types::TestResult};
 

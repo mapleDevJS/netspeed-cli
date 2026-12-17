@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Measurement methodology version.
 //!
 //! `docs/METHODOLOGY.md` defines how every metric is measured and how grades
@@ -25,6 +27,14 @@ pub const METHODOLOGY_VERSION: &str = "1.0.0";
 pub const METHODOLOGY_URL: &str =
     "https://github.com/mapleDevJS/netspeed-cli/blob/main/docs/METHODOLOGY.md";
 
+/// Methodology documentation at the tag matching the package version.
+pub const RELEASE_METHODOLOGY_URL: &str = concat!(
+    env!("CARGO_PKG_REPOSITORY"),
+    "/blob/v",
+    env!("CARGO_PKG_VERSION"),
+    "/docs/METHODOLOGY.md"
+);
+
 /// Methodology version assumed for results persisted before it was recorded.
 ///
 /// Results saved by releases up to 0.13.0 predate the field; they were produced
@@ -38,8 +48,8 @@ pub(crate) fn default_methodology_version() -> String {
 pub fn describe() -> String {
     format!(
         "netspeed-cli measurement methodology v{METHODOLOGY_VERSION}\n\
-         Document: {METHODOLOGY_URL}\n\
-         Source:   docs/METHODOLOGY.md in the repository\n\
+         Document: {RELEASE_METHODOLOGY_URL}\n\
+         Development builds: use docs/METHODOLOGY.md from the exact checkout\n\
          Every JSON, JSONL and CSV result carries this version as `methodology_version`."
     )
 }
@@ -59,7 +69,7 @@ mod tests {
     fn describe_mentions_version_and_url() {
         let text = describe();
         assert!(text.contains(METHODOLOGY_VERSION));
-        assert!(text.contains(METHODOLOGY_URL));
+        assert!(text.contains(RELEASE_METHODOLOGY_URL));
     }
 
     #[test]

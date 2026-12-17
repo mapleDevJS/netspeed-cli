@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Registry for phase functions allowing open/closed extension.
 use crate::orchestrator::Orchestrator;
 use crate::phases::{PhaseContext, PhaseFn, PhaseOutcome};

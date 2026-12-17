@@ -23,29 +23,31 @@ if [[ -n "$(git status --porcelain --untracked-files=normal)" ]]; then
   echo 'Commit or stash changes before pushing: local CI must check the committed candidate.' >&2
   exit 1
 fi
-# Docs-only pushes cannot change the build, so they skip the 10+ minute full gate.
-# The files must all be on the allowlist below; README.md is excluded on purpose
-# because scripts/check_readme.py checks it against the built --help.
-# Set NETSPEED_FULL_GATE=1 to force the full gate.
-docs_only_push() {
-  [[ "${NETSPEED_FULL_GATE:-0}" != 1 ]] || return 1
-  local base changed
-  if [[ ! "$remote_base_sha" =~ ^0*$ ]] && git cat-file -e "$remote_base_sha^{commit}" 2>/dev/null; then
-    base="$remote_base_sha"
-  else
-    base="$(git merge-base HEAD origin/develop 2>/dev/null || git merge-base HEAD origin/main 2>/dev/null || true)"
-  fi
-  [[ -n "$base" ]] || return 1
-  changed="$(git diff --name-only "$base" HEAD)"
-  [[ -n "$changed" ]] || return 1
-  ! grep -qvE '^(docs/[^/]+\.md|CONTRIBUTING\.md|SECURITY\.md|CHANGELOG\.md)$' <<<"$changed"
-}
-if docs_only_push; then
-  echo 'Docs-only push: running the light docs gate. NETSPEED_FULL_GATE=1 forces just ci-local.'
-  just docs-check
-else
-  just ci-local
+# Pick the gate from what the push changed (see scripts/push-scope.sh). An empty diff
+# has nothing new to validate; docs-only and tooling-only pushes cannot change the build;
+# everything else, and anything unclassifiable, runs the full gate. NETSPEED_FULL_GATE=1 forces the full gate.
+# The installed hook is a copy, so a candidate cut before push-scope.sh existed (or a
+# classifier failure) falls back to the full gate instead of blocking the push.
+scope=full
+if [[ -f scripts/push-scope.sh ]]; then
+  scope="$(bash scripts/push-scope.sh "$remote_base_sha")" || scope=full
 fi
+case "$scope" in
+  empty)
+    echo 'No tree change against the push base: nothing new to validate. NETSPEED_FULL_GATE=1 forces just ci-local.'
+    ;;
+  docs)
+    echo 'Docs-only push: running the light docs gate. NETSPEED_FULL_GATE=1 forces just ci-local.'
+    just docs-check
+    ;;
+  tooling)
+    echo 'Tooling-only push: running lint, script tests and link check. NETSPEED_FULL_GATE=1 forces just ci-local.'
+    just tooling-check
+    ;;
+  *)
+    just ci-local
+    ;;
+esac
 if [[ "$(git rev-parse HEAD)" != "$candidate_sha" || -n "$(git status --porcelain --untracked-files=normal)" ]]; then
   echo 'Candidate changed during local CI; rerun the push.' >&2
   exit 1

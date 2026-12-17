@@ -1,9 +1,10 @@
 # OpenSSF Best Practices Badge (Passing): Eligibility Assessment
 
-Status: **assessment only.** Nothing has been registered, submitted, attested or displayed.
-The badge is awarded only after the owner answers the questionnaire at
-[bestpractices.dev](https://www.bestpractices.dev/) and the answers pass. Self-attested
-items below marked *owner* cannot be answered from the repository.
+Status: **Passing badge awarded, 2026-12-17**, project
+[18288](https://www.bestpractices.dev/en/projects/18288/passing) (100% at the Passing level).
+The owner registered the project and gave the answers; the repository-side checks below were
+verified the same day. Silver and Gold are not pursued. The assessment below is kept as the
+evidence behind the answers.
 
 Criteria source: <https://www.bestpractices.dev/en/criteria/0> (read 2026-12-17). Re-read it
 before applying; the criteria change over time.
@@ -85,36 +86,43 @@ needs a check I could not make; **Owner** = attestation only the maintainer can 
 |---|---|---|
 | `static_analysis` | Met | CodeQL default setup (all 81 recent runs passed) plus clippy; see [static-analysis.md](static-analysis.md) |
 | `static_analysis_common_vulnerabilities`, `static_analysis_often` | Met (suggested) | CodeQL on every PR and push to `main`/`develop` |
-| `static_analysis_fixed` | Likely N/A | Confirm there are no open medium+ CodeQL alerts in the Security tab (*Owner*) |
-| `dynamic_analysis` | Met (suggested) | Test suite and `fuzz/` directory; confirm the fuzz targets are run before major releases |
+| `static_analysis_fixed` | Met | 0 open CodeQL alerts on 2026-12-17; the two Scorecard score alerts (#96, #124) are dismissed as score findings, not code defects |
+| `dynamic_analysis` | **Unmet** (suggested) | The `fuzz/` harness does not compile (it calls the private `parse_ip_from_xml`, has no `fuzz_targets/`, and is not run anywhere); the test suite is the only dynamic check |
 | `dynamic_analysis_unsafe` | N/A | Rust, memory-safe |
-| `dynamic_analysis_enable_assertions` | Met (suggested) | Tests run with debug assertions in `cargo test` |
+| `dynamic_analysis_enable_assertions` | N/A | No dynamic-analysis run to enable assertions in |
 | `dynamic_analysis_fixed` | Likely N/A | No findings known |
 
 ## Short gap list
 
-1. **Verify**: the bug and enhancement response rate for the last 2-12 months.
-2. **Verify**: private vulnerability reporting is enabled in repository settings.
-3. **Verify**: `cargo audit` / `cargo deny check` on the release commit; no open medium+ CodeQL alerts.
-4. **Verify**: fixture key in `tests/fixtures/` is test-only.
-5. **Owner**: attest to secure-design knowledge and common vulnerability classes.
+Results of the five verifications (2026-12-17):
+
+1. Response rate: no human-filed issues exist (the 18 issues not opened by the owner were
+   opened by `github-actions` and are closed), so the response criteria are N/A.
+2. Private vulnerability reporting: it was off; the owner approved enabling it and it is on.
+3. `cargo audit` and `cargo deny check advisories`: clean on 319 crates. No open CodeQL alerts.
+4. `tests/fixtures/tls-key.pem` is used only from `#[cfg(test)]` code and tests. The owner
+   attested it is a throwaway test key.
+5. Secure-design and common-error knowledge: attested by the owner on the form.
+
+Known gaps (answered honestly on the form): `test_continuous_integration` is Unmet because
+hosted CI is manual-only by design, and `dynamic_analysis` is Unmet because the fuzz harness
+is not functional. Both are SUGGESTED criteria, which may be Unmet with a justification.
 
 Already addressed in this change: `SECURITY.md` listed `0.10.x` as the supported version
 while the current release is 0.15.0; the test-policy sentence was missing from
 `CONTRIBUTING.md`.
 
-## Not done, on purpose
+## Scorecard
 
-- No account created, no project registered, no questionnaire answers submitted.
-- No badge or badge URL added to the README.
-- No Scorecard result recorded: the project is not on the public Scorecard API, so there is
-  no baseline to compare. After an award, dispatch `Security Scorecard` and confirm
-  `CII-Best-Practices` recognizes it before saying the check is fixed.
+Baseline 2026-12-17 ([run 49986224068](https://github.com/mapleDevJS/netspeed-cli/actions/runs/49986224068)):
+`CII-Best-Practices` was **0** ("no effort to earn an OpenSSF best practices badge detected").
+After the award, dispatch `Security Scorecard` on `main` and record the new result here before
+saying the check is fixed. The Scorecard SARIF upload was removed, so code-scanning alert #96
+(the old score) will not refresh; it stays dismissed.
 
-## If approved
+## Keeping the badge
 
-1. Owner signs in with GitHub at bestpractices.dev and adds `mapleDevJS/netspeed-cli`.
-2. Answer each criterion from the table above, with a URL for every Met item.
-3. When awarded, add the badge link from the official project page to the README and
-   record the project ID here.
-4. Re-run Scorecard and record the before and after `CII-Best-Practices` result.
+The badge is not permanent: the owner must re-answer the form if criteria change or a
+criterion stops being true (for example, if hosted CI stays manual-only, keep that
+justification current). Re-read <https://www.bestpractices.dev/en/criteria/0> before each
+major release.

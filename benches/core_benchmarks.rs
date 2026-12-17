@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Core performance benchmarks for netspeed-cli.
 //!
 //! Benchmarks critical pure functions in:

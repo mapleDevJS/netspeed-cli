@@ -56,7 +56,7 @@ git push origin test/pr-flow
 
 The project requires a signed [CLA](../CLA.md) before a PR is merged, collected by the
 hosted [CLA Assistant](https://cla-assistant.io) GitHub App. It adds no workflow YAML,
-so the manual-only workflow policy is unchanged. Do this once, before merging any
+so the workflow policy in CONTRIBUTING.md is unchanged. Do this once, before merging any
 external PR and before tagging v0.14.0:
 
 1. Sign in at cla-assistant.io with the repository owner account and link

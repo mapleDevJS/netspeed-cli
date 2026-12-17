@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 #![allow(
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,

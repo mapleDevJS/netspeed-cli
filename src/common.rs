@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Common shared utilities used across download, upload, formatting, and progress modules.
 //!
 //! This module consolidates duplicated functionality to follow DRY principles:

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Terminal environment detection and abstraction.
 //!
 //! This module provides terminal display environment detection functions

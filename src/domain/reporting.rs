@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Result assembly and grading.
 //!
 //! This module handles building test results from individual test runs

@@ -12,17 +12,26 @@ HOOK = Path(__file__).with_name("pre-push.sh").resolve()
 
 
 class WorkflowTriggerPolicyTests(unittest.TestCase):
-    def test_only_release_tags_can_start_repository_workflows_automatically(self):
+    def test_only_release_tags_and_the_light_test_workflow_start_automatically(self):
         workflows = HOOK.parent.parent / ".github" / "workflows"
         for path in workflows.glob("*.yml"):
             with self.subTest(workflow=path.name):
                 block = path.read_text().split("\non:\n", 1)[1].split("\n\n", 1)[0]
                 triggers = set(re.findall(r"^  ([a-z_]+):", block, re.MULTILINE))
-                expected = {"workflow_dispatch", "push"} if path.name == "release.yml" else {"workflow_dispatch"}
+                if path.name == "tests.yml":
+                    expected = {"workflow_dispatch", "push", "pull_request"}
+                elif path.name == "release.yml":
+                    expected = {"workflow_dispatch", "push"}
+                else:
+                    expected = {"workflow_dispatch"}
                 self.assertEqual(triggers, expected)
                 if path.name == "release.yml":
                     self.assertIn("    tags:\n      - 'v*'", block)
                     self.assertNotIn("branches:", block)
+                if path.name == "tests.yml":
+                    self.assertEqual(block.count("branches: [develop, main]"), 2)
+                    self.assertNotIn("pull_request_target", block)
+                    self.assertNotIn("schedule", block)
 
 
 class LocalCiHookTests(unittest.TestCase):
@@ -67,6 +76,68 @@ class LocalCiHookTests(unittest.TestCase):
 
     def test_clean_candidate_runs_complete_gate(self):
         result = self.hook()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.log.read_text(), "ci-local\n")
+
+    def install_scope_script(self):
+        """Commit scripts/push-scope.sh and treat that commit as origin/develop."""
+        script = self.repo / "scripts" / "push-scope.sh"
+        script.parent.mkdir()
+        shutil.copyfile(HOOK.with_name("push-scope.sh"), script)
+        self.git("add", "scripts")
+        self.git("commit", "-qm", "add classifier")
+        self.git("update-ref", "refs/remotes/origin/develop", self.git("rev-parse", "HEAD"))
+
+    def test_empty_diff_skips_gate(self):
+        self.install_scope_script()
+        self.git("commit", "-q", "--allow-empty", "-m", "empty merge stand-in")
+        result = self.hook(self.git("rev-parse", "HEAD"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("nothing new to validate", result.stdout)
+        self.assertFalse(self.log.exists())
+
+    def test_docs_only_push_runs_light_gate(self):
+        self.install_scope_script()
+        (self.repo / "docs").mkdir()
+        (self.repo / "docs" / "note.md").write_text("note\n")
+        self.git("add", "docs")
+        self.git("commit", "-qm", "docs")
+        result = self.hook(self.git("rev-parse", "HEAD"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.log.read_text(), "docs-check\n")
+
+    def test_tooling_push_runs_tooling_check(self):
+        self.install_scope_script()
+        workflow = self.repo / ".github" / "workflows" / "security-scorecard.yml"
+        workflow.parent.mkdir(parents=True)
+        workflow.write_text("name: x\n")
+        self.git("add", ".github")
+        self.git("commit", "-qm", "scorecard workflow")
+        result = self.hook(self.git("rev-parse", "HEAD"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.log.read_text(), "tooling-check\n")
+
+    def test_code_push_runs_complete_gate_when_classifier_present(self):
+        self.install_scope_script()
+        (self.repo / "fixture").write_text("changed\n")
+        self.git("commit", "-qam", "code")
+        result = self.hook(self.git("rev-parse", "HEAD"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.log.read_text(), "ci-local\n")
+
+    def test_failing_classifier_falls_back_to_complete_gate(self):
+        self.install_scope_script()
+        (self.repo / "scripts" / "push-scope.sh").write_text("exit 9\n")
+        self.git("commit", "-qam", "broken classifier")
+        result = self.hook(self.git("rev-parse", "HEAD"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.log.read_text(), "ci-local\n")
+
+    def test_force_full_gate_overrides_empty_diff(self):
+        self.install_scope_script()
+        self.git("commit", "-q", "--allow-empty", "-m", "empty")
+        self.env["NETSPEED_FULL_GATE"] = "1"
+        result = self.hook(self.git("rev-parse", "HEAD"))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.log.read_text(), "ci-local\n")
 

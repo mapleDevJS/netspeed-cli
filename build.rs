@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 use clap::CommandFactory;
 use clap_complete::{Shell, generate_to};
 use std::env;
