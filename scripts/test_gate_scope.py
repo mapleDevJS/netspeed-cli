@@ -183,6 +183,81 @@ class PushScopeTest(unittest.TestCase):
         self.assertEqual(self.scope("1" * 40), "full")
 
 
+class PushScopeExplainTest(unittest.TestCase):
+    """--explain keeps the scope word first and adds the reason the hook prints."""
+
+    def setUp(self):
+        self.repo = TempRepo()
+        self.addCleanup(self.repo.close)
+
+    def explain(self, remote_sha="", **env):
+        result = self.repo.run(PUSH_SCOPE, "--explain", remote_sha, **env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        scope, _, reason = result.stdout.rstrip("\n").partition("\t")
+        return scope, reason
+
+    def test_default_output_stays_one_bare_word(self):
+        self.repo.commit("empty")
+        self.assertEqual(self.repo.run(PUSH_SCOPE, "").stdout, "empty\n")
+
+    def test_empty_diff(self):
+        self.repo.commit("empty")
+        self.assertEqual(self.explain(), ("empty", "candidate tree equals the push base"))
+
+    def test_allowlisted_docs(self):
+        self.repo.write("docs/guide.md", "v2\n")
+        self.repo.commit("docs")
+        scope, reason = self.explain()
+        self.assertEqual(scope, "docs")
+        self.assertIn("allowlisted documentation", reason)
+
+    def test_tooling_only(self):
+        self.repo.write("scripts/prepare-release.py", "print(1)\n")
+        self.repo.commit("tooling")
+        scope, reason = self.explain()
+        self.assertEqual(scope, "tooling")
+        self.assertIn("release/security tooling", reason)
+
+    def test_readme_is_a_deliberate_full_route(self):
+        self.repo.write("README.md", "changed\n")
+        self.repo.commit("readme")
+        scope, reason = self.explain()
+        self.assertEqual(scope, "full")
+        self.assertIn("README.md", reason)
+        self.assertIn("built CLI", reason)
+
+    def test_mixed_diff_names_the_files_that_forced_full(self):
+        self.repo.write("docs/guide.md", "v2\n")
+        self.repo.write("src/main.rs", "fn main() { 1; }\n")
+        self.repo.commit("mixed")
+        scope, reason = self.explain()
+        self.assertEqual(scope, "full")
+        self.assertIn("src/main.rs", reason)
+        self.assertNotIn("docs/guide.md", reason)
+        self.assertNotIn("README.md", reason)
+
+    def test_long_list_of_offenders_is_truncated(self):
+        for i in range(6):
+            self.repo.write(f"src/mod{i}.rs", "x\n")
+        self.repo.commit("many")
+        _, reason = self.explain()
+        self.assertIn("(+3 more)", reason)
+
+    def test_forced_full(self):
+        self.repo.commit("empty")
+        scope, reason = self.explain(NETSPEED_FULL_GATE="1")
+        self.assertEqual(scope, "full")
+        self.assertIn("NETSPEED_FULL_GATE=1", reason)
+
+    def test_missing_base_is_full(self):
+        self.repo.git("update-ref", "-d", "refs/remotes/origin/develop")
+        self.repo.git("update-ref", "-d", "refs/remotes/origin/main")
+        self.repo.commit("empty")
+        scope, reason = self.explain()
+        self.assertEqual(scope, "full")
+        self.assertIn("no push base", reason)
+
+
 class BenchRelevantTest(unittest.TestCase):
     def setUp(self):
         self.repo = TempRepo()

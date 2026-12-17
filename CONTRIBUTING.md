@@ -122,8 +122,32 @@ The benchmark comparison in the full gate (`scripts/bench-compare.sh`) runs only
 `src/`, `benches/`, `Cargo.toml`, `Cargo.lock`, `build.rs`, `.cargo/`,
 or `rust-toolchain.toml` differ from the reference (`main`);
 otherwise it would compare a tree against itself and can fail on noise. Set
-`NETSPEED_FORCE_BENCH=1` to force it. Re-run `just install-hooks` to pick up changes to
-the hook.
+`NETSPEED_FORCE_BENCH=1` to force it.
+
+Before any check runs, the hook prints its route and why, for example
+`pre-push: scope=full (changed files outside the docs and tooling allowlists: README.md; README.md is checked against the built CLI, so it always takes the full gate)`.
+The reason distinguishes a forced full gate (`NETSPEED_FULL_GATE=1`), a missing or failing classifier,
+a deliberate full route (README, mixed or gate-defining files, with the first files named), and the
+`empty`, `docs` and `tooling` routes. A full route is never downgraded: anything the hook cannot
+classify runs `just ci-local`.
+
+### Keeping the installed hook current
+
+`.githooks/` holds copies, so a checkout can contain a newer `scripts/pre-push.sh` while Git still
+runs an older installed one that cannot warn about itself. Check without changing anything:
+
+```bash
+just hooks-status     # exit 1 unless every installed hook matches the tracked script
+just install-hooks    # install missing hooks, upgrade known older copies, change nothing else
+```
+
+`hooks-status` reports each hook as current, missing, stale (an earlier committed version of the
+tracked script) or custom, and flags a `core.hooksPath` other than `.githooks`. `just install-hooks`
+is idempotent. It refuses to overwrite a custom hook or a different `core.hooksPath`, and changes
+nothing in that case. After reviewing the custom hook, `NETSPEED_HOOKS_FORCE=1 just install-hooks`
+moves it to `<hook>.custom-<timestamp>` and installs the tracked one. Run it only from a trusted
+checkout: it installs that checkout's scripts. A current hook also prints a warning when it differs
+from the checkout's `scripts/pre-push.sh`; it never runs or replaces another copy itself.
 
 `just ci-local` and `scripts/ci-checks.sh` print a per-stage timing table at the end.
 Measured on one idle machine with warm caches (2026-12-17, sum of stage times):
