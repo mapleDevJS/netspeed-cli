@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Grouped, category-based internet usage scenario display.
 //!
 //! Replaces the flat usage checklist with a visually grouped TUI showing

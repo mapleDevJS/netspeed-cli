@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Multi-stream download bandwidth measurement.
 //!
 //! This module handles downloading test files from speedtest.net servers

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Rating helper functions for speed test results.
 
 use crate::terminal::no_emoji;

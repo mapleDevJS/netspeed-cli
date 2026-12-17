@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The project holds the OpenSSF Best Practices Passing badge (project 18288); the README shows it
   and `docs/openssf-best-practices.md` records the evidence. The fuzz harness is documented as not
   functional instead of claiming runnable targets.
+- Add `ROADMAP.md` (next 12 months and non-goals), SPDX and copyright headers on every Rust file
+  with a script-test check (`scripts/check_spdx_headers.py`), and a build-hardening section in
+  `docs/security-audit.md`. `unsafe_code` is now denied crate-wide; the existing terminal, start-up
+  and test `unsafe` blocks opt in explicitly.
 
 ### Changed
 

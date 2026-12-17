@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Scoped inline dashboard for a CLI run.
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -24,6 +26,7 @@ impl Output {
         }
     }
     #[cfg(unix)]
+    #[allow(unsafe_code)]
     fn open_terminal(descriptor: libc::c_int) -> std::io::Result<Self> {
         use std::os::unix::{ffi::OsStrExt, fs::OpenOptionsExt};
         let mut name = [0u8; 1024];
@@ -466,6 +469,7 @@ mod tests {
     }
     #[cfg(unix)]
     #[test]
+    #[allow(unsafe_code)]
     fn full_terminal_buffer_returns_without_blocking_or_changing_stream_flags() {
         use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
         let mut master = -1;

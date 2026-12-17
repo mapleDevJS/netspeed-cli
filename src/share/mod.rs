@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Opt-in result sharing (`--share`).
 //!
 //! A run can be published as a permalink on a self-hosted result service, or

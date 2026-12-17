@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Shared bandwidth measurement loop for download/upload tests.
 //!
 //! Eliminates duplication between `download.rs` and `upload.rs` by providing:

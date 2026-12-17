@@ -78,6 +78,21 @@ This document provides a comprehensive security audit framework for netspeed-cli
 | Advisory database | RUSTSEC | ✅ Configured |
 | Lock file committed | `Cargo.lock` | ✅ Required |
 
+### Build and code hardening
+
+- **No unsafe in production paths by default.** `[lints.rust] unsafe_code = "deny"` in
+  `Cargo.toml` makes every `unsafe` block fail the build unless it opts in with
+  `#[allow(unsafe_code)]` and a `SAFETY` comment. Current opt-ins: `ttyname_r` in
+  `src/live.rs` (terminal detection), `set_var` at start-up in `src/main.rs` (before any thread
+  exists), and test-only code (`src/live.rs` and `src/progress.rs` tests, `tests/pty_lifecycle_test.rs`).
+- **Reproducible inputs.** `Cargo.lock` is committed and every gate command uses `--locked`;
+  `cargo deny` and `cargo audit` check advisories, licenses and sources.
+- **Compiler defaults relied on.** Rust's bounds checking, and the platform linker defaults
+  (position-independent executables on macOS; PIE and full RELRO are rustc's defaults on Linux
+  targets). The shipped Linux binary has not been inspected with a tool such as `checksec`.
+- **Not enabled, not evaluated.** `overflow-checks = true` and `panic = "abort"` in
+  `[profile.release]` have not been measured against the benchmark suite and are not set.
+
 ## Testing Procedures
 
 ### Static Analysis

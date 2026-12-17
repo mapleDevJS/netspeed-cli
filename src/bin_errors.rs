@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Binary-level error handling for netspeed-cli.
 //!
 //! This module contains the error presentation logic that is specific to

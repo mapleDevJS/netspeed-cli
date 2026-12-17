@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Optional Ed25519 signature over a result's content hash.
 //!
 //! Scheme (documented for verifiers in `docs/SHARE_SERVER.md`):

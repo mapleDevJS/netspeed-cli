@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 use clap::Parser;
 use netspeed_cli::bin_errors::{
     exit_codes, is_config_error, is_list_sentinel, is_network_error, machine_error_format,
@@ -36,6 +38,7 @@ fn main() {
 
     if args.no_emoji {
         // SAFETY: called before any threads are spawned; set_var is UB only under data races.
+        #[allow(unsafe_code)]
         unsafe {
             std::env::set_var("NO_EMOJI", "1");
         }

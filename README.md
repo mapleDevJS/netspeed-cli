@@ -590,6 +590,8 @@ To report a security vulnerability, please follow our [Security Policy](SECURITY
 
 ## License and contributions
 
+What is planned and what is out of scope: [ROADMAP.md](ROADMAP.md).
+
 netspeed-cli is licensed under the MIT License - see [LICENSE](LICENSE). Every
 existing release remains MIT forever.
 

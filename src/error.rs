@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 use thiserror::Error;
 
 /// Error category for machine-readable error classification.

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Structured logging infrastructure for netspeed-cli.
 //!
 //! This module provides logging utilities that can be used throughout the application.

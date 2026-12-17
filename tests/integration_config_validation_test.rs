@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Integration tests for config validation with strict mode.
 //!
 //! These tests verify that invalid config file values are handled correctly

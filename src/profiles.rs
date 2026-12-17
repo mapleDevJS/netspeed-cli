@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! User profiles/roles that customize output based on use case.
 //!
 //! Each profile adjusts:

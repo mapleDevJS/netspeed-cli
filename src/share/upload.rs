@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Permalink upload to a self-hosted result service.
 //!
 //! The wire contract is specified in `docs/SHARE_SERVER.md`. The request body

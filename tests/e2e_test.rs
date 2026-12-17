@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! End-to-end integration test with full mocked speedtest flow.
 //!
 //! Tests the complete pipeline: server selection, ping test, and

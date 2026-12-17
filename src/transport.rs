@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Transport abstraction for speed test data transfer.
 //!
 //! Provides a unified interface for different transport protocols:

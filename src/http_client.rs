@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Abstraction over HTTP client used by phases.
 
 use crate::error::Error;

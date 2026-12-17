@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Trait to run all test phases. Allows custom implementations for testing.
 use crate::{error::Error, orchestrator::Orchestrator};
 

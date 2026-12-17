@@ -1,5 +1,7 @@
 # Contributing to netspeed-cli
 
+Plans and non-goals are in [ROADMAP.md](ROADMAP.md).
+
 Thank you for your interest in contributing to netspeed-cli! All contributions are welcome.
 
 ## Contributor License Agreement
@@ -259,6 +261,12 @@ for the complete release workflow.
 `./scripts/release.sh <version>` is a non-mutating compatibility wrapper that
 prints the canonical workflow command. Hosted validation and maintenance are
 manual-only outside tag publication and the light `tests.yml` run. Dependency updates are managed by Dependabot.
+
+## Source file headers
+
+Every Rust file starts with the SPDX identifier and copyright notice (two `//` lines).
+`python3 scripts/check_spdx_headers.py --fix` adds them to new files; the script tests fail
+when a tracked `.rs` file lacks them.
 
 ## What to Contribute
 

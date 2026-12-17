@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Service abstractions for dependency injection.
 //!
 //! All traits use `async_trait` for dyn-compatibility,

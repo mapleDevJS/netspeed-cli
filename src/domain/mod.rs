@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Domain layer for netspeed-cli.
 //!
 //! This module contains the core business logic extracted from the broader

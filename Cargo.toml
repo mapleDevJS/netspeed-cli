@@ -85,6 +85,11 @@ libc = "0.2"
 name = "core_benchmarks"
 harness = false
 
+[lints.rust]
+# Production code is safe Rust. The few unsafe blocks (libc terminal calls, process-start
+# environment setup) opt in with #[allow(unsafe_code)] and carry a SAFETY comment.
+unsafe_code = "deny"
+
 [profile.release]
 # Enable Link Time Optimization for better performance and smaller binaries
 lto = "thin"

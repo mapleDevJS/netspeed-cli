@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Supported embedding API for running a speed test and receiving its report.
 //!
 //! The CLI remains the primary user interface. This module provides a small,
