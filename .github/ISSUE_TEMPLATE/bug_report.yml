@@ -1,6 +1,6 @@
 name: Bug Report
 description: Report a reproducible CLI bug or an accessibility barrier.
-title: "[Bug]: "
+title: "fix: "
 labels: ["bug"]
 body:
   - type: markdown
