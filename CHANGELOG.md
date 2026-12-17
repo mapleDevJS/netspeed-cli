@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 
+- Use release-tag links for `--methodology`, correct the 0.15.0 methodology
+  reference, and verify the documented methodology version in the release test
+  suite. Document pre-1.0 compatibility without changing measurement behavior.
 - README: state that the MIT License covers the software and does not grant permission to use
   Speedtest.net or third-party test servers, and link the Speedtest Terms of Use next to the
   network disclosure. The README no longer says that using the CLI needs no agreement beyond MIT.

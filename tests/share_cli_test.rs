@@ -35,8 +35,30 @@ fn methodology_flag_prints_version_and_document_location() {
     assert_eq!(output.status.code(), Some(0));
     let text = String::from_utf8_lossy(&output.stdout);
     assert!(text.contains(netspeed_cli::methodology::METHODOLOGY_VERSION));
-    assert!(text.contains("docs/METHODOLOGY.md"));
+    let expected_release_url = format!(
+        "Document: https://github.com/mapleDevJS/netspeed-cli/blob/v{}/docs/METHODOLOGY.md",
+        env!("CARGO_PKG_VERSION")
+    );
+    assert!(text.lines().any(|line| line == expected_release_url));
+    assert!(text.contains("exact checkout"));
     assert!(text.contains("methodology_version"));
+}
+
+#[test]
+fn methodology_reference_matches_the_emitted_version() {
+    let doc = include_str!("../docs/METHODOLOGY.md");
+    let declarations: Vec<_> = doc
+        .lines()
+        .filter_map(|line| {
+            line.strip_prefix("**Measurement methodology version: ")
+                .and_then(|version| version.split_once(".**"))
+                .map(|(version, _)| version)
+        })
+        .collect();
+    assert_eq!(
+        declarations,
+        [netspeed_cli::methodology::METHODOLOGY_VERSION]
+    );
 }
 
 #[test]
