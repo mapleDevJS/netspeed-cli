@@ -6,6 +6,7 @@ Command line interface for testing internet bandwidth using speedtest.net
 [![GitHub Release](https://img.shields.io/github/v/release/mapleDevJS/netspeed-cli?label=github&sort=semver)](https://github.com/mapleDevJS/netspeed-cli/releases)
 [![Homebrew Tap](https://img.shields.io/badge/homebrew-tap-orange?logo=homebrew)](https://github.com/mapleDevJS/homebrew-tap)
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18288/badge)](https://www.bestpractices.dev/projects/18288)
 
 ## Quick start
 

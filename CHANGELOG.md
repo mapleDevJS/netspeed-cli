@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Document the review policy for a solo maintainer, static-analysis coverage, and an OpenSSF
   Best Practices assessment (`docs/review-policy.md`, `docs/static-analysis.md`,
   `docs/openssf-best-practices.md`). `SECURITY.md` no longer lists a stale supported version.
+- The project holds the OpenSSF Best Practices Passing badge (project 18288); the README shows it
+  and `docs/openssf-best-practices.md` records the evidence. The fuzz harness is documented as not
+  functional instead of claiming runnable targets.
 
 ### Changed
 
