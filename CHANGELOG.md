@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The pre-push hook runs a light `just docs-check` for pushes that change only documentation
   files, instead of the full `just ci-local` gate. `NETSPEED_FULL_GATE=1` forces the full gate.
+- The pre-push hook skips the gate for a push with no tree change, such as a sync merge,
+  and the full gate skips the benchmark comparison unless `src/`, `benches/` or build
+  configuration differ from `main`. A tree compared with itself can only fail on noise.
+  `NETSPEED_FULL_GATE=1` and `NETSPEED_FORCE_BENCH=1` force the full gate and the benchmark.
 - The manual `Security Scorecard` workflow now writes JSON instead of SARIF, prints per-check
   scores in the job summary, and enforces a real minimum score (`min_score` input, default 7).
   The old threshold step read a score the SARIF never contained and could not fail. Scorecard
