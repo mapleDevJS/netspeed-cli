@@ -116,9 +116,12 @@ while the current release is 0.15.0; the test-policy sentence was missing from
 
 Baseline 2026-12-17 ([run 49986224068](https://github.com/mapleDevJS/netspeed-cli/actions/runs/49986224068)):
 `CII-Best-Practices` was **0** ("no effort to earn an OpenSSF best practices badge detected").
-After the award, dispatch `Security Scorecard` on `main` and record the new result here before
-saying the check is fixed. The Scorecard SARIF upload was removed, so code-scanning alert #96
-(the old score) will not refresh; it stays dismissed.
+After the award ([run 50098266142](https://github.com/mapleDevJS/netspeed-cli/actions/runs/50098266142),
+`main` at `6b7c99a`) it is **5** ("badge detected: Passing") and the aggregate went from 7.9 to
+8.1; the full table is in [static-analysis.md](static-analysis.md#after-the-openssf-passing-badge).
+Scorecard's `Fuzzing` check scores 10 only because a `fuzz/` setup exists, which does not
+contradict the Unmet `dynamic_analysis` answer above. The Scorecard SARIF upload was removed, so
+code-scanning alert #96 (the old score) will not refresh; it stays dismissed.
 
 ## Keeping the badge
 

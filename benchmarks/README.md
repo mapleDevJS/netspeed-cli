@@ -160,7 +160,7 @@ Stated up front, and the suite will surface it if it holds:
   library. It can bottleneck before the link does at very high speeds, which would
   lower netspeed-cli's number and not iperf3's. Compare against a faster server before
   blaming the client.
-- **Sustained reads high.** Trimming the bottom 30% and taking P90 means sustained can
+- **Sustained can read above the average.** Trimming the bottom 30% means sustained can
   exceed the plain average (and iperf3's average) on a link with dips. `summary.md`
   flags a result above iperf3 as suspicious instead of calling it a win.
 

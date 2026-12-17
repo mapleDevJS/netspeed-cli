@@ -166,8 +166,8 @@ def summarize(run_dir: Path) -> dict[str, Any]:
         elif ratio > 1.0 + (1.0 - UNDERPERFORM_RATIO):
             findings.append(
                 f"{direction}: netspeed-cli sustained is {ratio * 100:.1f}% of iperf3. "
-                "Higher than iperf3 is suspicious: the sustained value trims low samples "
-                "and takes a high percentile, so it can read above the plain average. "
+                "Higher than iperf3 is suspicious: the sustained value trims low samples, "
+                "so it can read above the plain average. "
                 "Compare the average and median before drawing conclusions."
             )
         else:

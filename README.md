@@ -8,6 +8,12 @@ Command line interface for testing internet bandwidth using speedtest.net
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18288/badge)](https://www.bestpractices.dev/projects/18288)
 
+> **Windows testers wanted (10 minutes).** Have Windows 10 or 11 on an x64 PC? Try a fresh install and one run in Windows Terminal. No Rust or coding needed. [Share how it went in Discussion #200](https://github.com/mapleDevJS/netspeed-cli/discussions/200).
+
+[![Support Netspeed CLI with a one-time tip on Ko-fi](https://img.shields.io/badge/Support_on_Ko--fi-8B2942?style=for-the-badge&logo=kofi&logoColor=white)](https://ko-fi.com/netspeedcli)
+
+One-time tips help test releases across platforms. Netspeed CLI stays free.
+
 ## Quick start
 
 Install from crates.io and run a test:
@@ -78,13 +84,13 @@ Use `--duration 30s` to run each measurement phase for that wall-clock duration,
 
 ### Measurement methodology
 
-Warm-up traffic is excluded from measurement. Throughput is sampled at intervals during the measurement phase, including zero-throughput stalls. The report keeps the phase average (total measured bytes × 8 divided by the measurement time, `*_avg_bps`; not the mean of the interval samples) for compatibility, and reports the median, P90, peak, sample count, and a sustained headline. Sustained throughput sorts the interval samples, discards the bottom 30% and top 10%, then takes the 90th percentile of the remaining middle band. With fewer than five samples it falls back to the median. Confidence is low when fewer than ten samples are available or the 256 MiB byte cap ended the phase; capped phases therefore explicitly warn that the limit constrained the evidence. These statistics describe the observed run and are not a guarantee of long-term service performance.
+Warm-up traffic is excluded from measurement. Throughput is sampled at intervals during the measurement phase, including zero-throughput stalls. The report keeps the phase average (total measured bytes × 8 divided by the measurement time, `*_avg_bps`; not the mean of the interval samples) for compatibility, and reports the median, P90, peak, sample count, and a sustained headline. Sustained throughput sorts the interval samples, discards the bottom 30% and top 10%, then takes the median of the remaining middle band. With fewer than five samples it falls back to the median. Confidence is low when fewer than ten samples are available or the 256 MiB byte cap ended the phase; capped phases therefore explicitly warn that the limit constrained the evidence. These statistics describe the observed run and are not a guarantee of long-term service performance.
 
 JSON/JSONL preserve the existing fields and add `transport`, `download_sustained_bps` / `upload_sustained_bps`, median and P90 fields, per-phase sample counts and confidence, and per-phase `termination_reason` (`max_bytes`, `duration`, or `safety_timeout`). `sustained_bps` and `median_bps` are download aliases for consumers that want the headline metric without a direction prefix. Prefer sustained throughput for the headline; `download` / `upload` and `*_avg_bps` remain the phase average (bit/s) for backward compatibility.
 
 Latency under load is measured concurrently with each transfer, and reported durations include setup and upload warm-up. Speeds, ping, jitter, and transfer diagnostics are measurements from this run; grades, ratings, and the short conclusion are calculations that depend on the selected profile and are not provider-certified service grades.
 
-The full definitions live in [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md). **Current methodology version: 1.0.0.** Every JSON, JSONL, and CSV result carries it as `methodology_version`, the human-readable report shows it in the footer, and `netspeed-cli --methodology` prints it. Breaking changes to a metric definition bump the major version and are announced in the [changelog](CHANGELOG.md).
+The full definitions live in [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md). **Current methodology version: 2.0.0.** Every JSON, JSONL, and CSV result carries it as `methodology_version`, the human-readable report shows it in the footer, and `netspeed-cli --methodology` prints it. Breaking changes to a metric definition bump the major version and are announced in the [changelog](CHANGELOG.md).
 
 ## Trust signals
 
@@ -394,7 +400,7 @@ B+  450.2v  120.5^  12ms
 
 One-line JSON object:
 ```json
-{"status":"ok","methodology_version":"1.0.0","server":{"id":"1234",...},"ping":5.2,"download":450230000,"phases":{"ping":{"state":"completed"},"download":{"state":"completed"},"upload":{"state":"completed"}}}
+{"status":"ok","methodology_version":"2.0.0","server":{"id":"1234",...},"ping":5.2,"download":450230000,"phases":{"ping":{"state":"completed"},"download":{"state":"completed"},"upload":{"state":"completed"}}}
 ```
 
 Runtime failures in JSON mode also emit a JSON object with a stable error envelope and a non-zero exit code:
@@ -417,7 +423,7 @@ Successful JSON and JSONL payloads also include per-phase state so scripts can d
 
 ```
 Server ID,Sponsor,Server Name,Timestamp,Distance,Ping,Jitter,Packet Loss,Download,Download Peak,Upload,Upload Peak,IP Address,Methodology Version
-1234,Rogers,Toronto,2026-04-04T12:00:00Z,12.0,5.2,1.3,0.0,450230000.0,520100000.0,120450000.0,145800000.0,192.168.1.1,1.0.0
+1234,Rogers,Toronto,2026-04-04T12:00:00Z,12.0,5.2,1.3,0.0,450230000.0,520100000.0,120450000.0,145800000.0,192.168.1.1,2.0.0
 ```
 
 `Methodology Version` is the last column, added in 0.14.0. Parsers that read columns by position are unaffected as long as they ignore extra trailing columns.

@@ -21,6 +21,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The project holds the OpenSSF Best Practices Passing badge (project 18288); the README shows it
   and `docs/openssf-best-practices.md` records the evidence. The fuzz harness is documented as not
   functional instead of claiming runnable targets.
+- README: add a "Windows testers wanted" callout (a fresh install and one run in Windows Terminal,
+  reported in Discussion #200; it does not replace the native acceptance in #153) and a one-time
+  Ko-fi support badge in place of the footer link; add the Ko-fi page to `.github/FUNDING.yml`.
+  The CLI, licence and release process are unchanged.
+- Record the OpenSSF Scorecard result after the Passing badge (aggregate 7.9 to 8.1,
+  `CII-Best-Practices` 0 to 5) in `docs/static-analysis.md`, and note that its `Fuzzing` score does
+  not mean the fuzz harness runs.
 - Add `ROADMAP.md` (next 12 months and non-goals), SPDX and copyright headers on every Rust file
   with a script-test check (`scripts/check_spdx_headers.py`), and a build-hardening section in
   `docs/security-audit.md`. `unsafe_code` is now denied crate-wide; the existing terminal, start-up
@@ -28,6 +35,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Methodology 2.0.0: `sustained` is now the median of the trimmed band** (bottom 30 % and top
+  10 % removed), not its 90th percentile ([#135](https://github.com/mapleDevJS/netspeed-cli/issues/135)).
+  On a bursty series the P90 landed in the upper tail: replaying the published real-server data
+  gave sustained at 1.73 times the average for raw upload and 1.38 for download (median of runs),
+  against 1.19 and 1.23 with the median, and loopback at most 1.17 instead of 1.50. The average,
+  median, untrimmed P90, peak, confidence, grades and all field names are unchanged. Results
+  carry `methodology_version` `2.0.0`; **`sustained` is not comparable with 1.x results**. Results
+  saved without the field still load as `1.0.0` and are no longer relabelled with the current
+  version. The dashboard labels read "sustained median of P30-P90 band", and the bursty-upload
+  note now fires on about 16 % of real-server raw uploads instead of most of them. The replay is
+  of old samples, not a new measurement; see `docs/METHODOLOGY.md`.
+  **Migration:** anything that reads `sustained_bps`, `download_sustained_bps` or
+  `upload_sustained_bps` sees lower values, about 30 % lower for a typical real-server raw upload
+  and about 10 % lower for download, and `methodology_version` is `2.0.0`. To compare with a run
+  from 0.15.0 or earlier, use `download` / `upload` (the phase average), `*_median_bps`,
+  `*_p90_bps` or the peak, which are unchanged, or re-run both on this version. Do not mix 1.x and
+  2.x `sustained` values in one series.
 - A light `tests.yml` workflow runs `cargo test` on Ubuntu for pushes and pull requests to `develop`
   and `main`, so every commit on a shared branch has an automatic test run. All other non-release
   workflows stay manual-only, and the full gate is still the local `just ci-local`.

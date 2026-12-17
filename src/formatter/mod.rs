@@ -1070,7 +1070,7 @@ mod tests {
     fn csv_fixture_preserves_fields_units_and_legacy_header_behavior() {
         let result = make_test_result();
         let header = "server_id,sponsor,server_name,timestamp,distance,ping,jitter,packet_loss,download,download_peak,upload,upload_peak,ip_address,methodology_version\n";
-        let row = "1,Test ISP,Test,2026-01-01T00:00:00Z,10.0,15.0,1.5,0.0,100000000.0,120000000.0,50000000.0,60000000.0,192.168.1.100,1.0.0\n";
+        let row = "1,Test ISP,Test,2026-01-01T00:00:00Z,10.0,15.0,1.5,0.0,100000000.0,120000000.0,50000000.0,60000000.0,192.168.1.100,2.0.0\n";
         for explicit_header in [false, true] {
             let mut output = Vec::new();
             write_csv(&result, ',', explicit_header, &mut output).unwrap();
@@ -1114,12 +1114,13 @@ mod tests {
     }
 
     #[test]
-    fn legacy_result_without_methodology_version_deserializes_with_current_default() {
+    fn legacy_result_without_methodology_version_deserializes_as_1_0_0() {
         let result = make_test_result();
         let mut value = serde_json::to_value(&result).unwrap();
         value.as_object_mut().unwrap().remove("methodology_version");
         let restored: TestResult = serde_json::from_value(value).unwrap();
-        assert_eq!(
+        assert_eq!(restored.methodology_version, "1.0.0");
+        assert_ne!(
             restored.methodology_version,
             crate::methodology::METHODOLOGY_VERSION
         );
