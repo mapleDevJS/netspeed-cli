@@ -111,7 +111,12 @@ The hook picks the gate from what the push changed (`scripts/push-scope.sh`):
 |---|---|
 | No tree change against the push base (for example a merge of `main` into `develop` that only adds a squash commit) | None: there is nothing new to validate |
 | Only `docs/*.md`, `CONTRIBUTING.md`, `SECURITY.md` and `CHANGELOG.md` | `just docs-check` (script tests and a relative-link check) |
+| Only the files above plus release and security tooling (`release*.yml`, `security-*.yml`, `codeql.yml`,
+  `dependabot.yml`, issue and PR templates, release scripts, `check_doc_links.py`, `scripts/test_*.py`) | `just tooling-check` (docs check, actionlint and shellcheck) |
 | Anything else, or anything the script cannot classify | `just ci-local` |
+
+Files that define the gate itself (`ci.yml`, `ci-checks.sh`, `pre-push.sh`, `push-scope.sh`,
+`act-local.sh`, the `Justfile`) always take the full gate.
 
 `README.md` is not on the docs list because `scripts/check_readme.py` verifies it against
 the built `--help`. The base is the remote tip of the branch, or the merge-base with
@@ -123,6 +128,21 @@ or `rust-toolchain.toml` differ from the reference (`main`);
 otherwise it would compare a tree against itself and can fail on noise. Set
 `NETSPEED_FORCE_BENCH=1` to force it. Re-run `just install-hooks` to pick up changes to
 the hook.
+
+`just ci-local` and `scripts/ci-checks.sh` print a per-stage timing table at the end.
+Measured on one idle machine with warm caches (2026-12-17, sum of stage times):
+
+| Stage group | Seconds |
+|---|---|
+| Native checks (fmt, clippy, doc, package, tests, coverage, publish dry run, script tests) | 135 |
+| Benchmark comparison (only when benchmark-relevant files differ) | 591 |
+| Docker `act-test` | 136 |
+| Docker `act-quality` | 112 |
+
+A full gate with a benchmark is about 16 minutes; without one, about 6.5 minutes. The
+benchmark run was measured against an out-of-date local `main`, so treat it as approximate.
+Tests run natively, again under coverage and again in Docker, but a native suite costs about
+20 seconds, so the repeats are not the main cost. The benchmark and Docker jobs are.
 
 For workflow debugging with Docker running:
 
