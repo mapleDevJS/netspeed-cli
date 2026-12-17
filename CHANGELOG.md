@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Document the review policy for a solo maintainer, static-analysis coverage, and an OpenSSF
   Best Practices assessment (`docs/review-policy.md`, `docs/static-analysis.md`,
   `docs/openssf-best-practices.md`). `SECURITY.md` no longer lists a stale supported version.
+- The project holds the OpenSSF Best Practices Passing badge (project 18288); the README shows it
+  and `docs/openssf-best-practices.md` records the evidence. The fuzz harness is documented as not
+  functional instead of claiming runnable targets.
 - Add `ROADMAP.md` (next 12 months and non-goals), SPDX and copyright headers on every Rust file
   with a script-test check (`scripts/check_spdx_headers.py`), and a build-hardening section in
   `docs/security-audit.md`. `unsafe_code` is now denied crate-wide; the existing terminal, start-up
@@ -19,6 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A light `tests.yml` workflow runs `cargo test` on Ubuntu for pushes and pull requests to `develop`
+  and `main`, so every commit on a shared branch has an automatic test run. All other non-release
+  workflows stay manual-only, and the full gate is still the local `just ci-local`.
 - The pre-push hook runs a light `just docs-check` for pushes that change only documentation
   files, instead of the full `just ci-local` gate. `NETSPEED_FULL_GATE=1` forces the full gate.
 - The pre-push hook skips the gate for a push with no tree change, such as a sync merge,

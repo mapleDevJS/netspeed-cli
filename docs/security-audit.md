@@ -126,11 +126,10 @@ cargo audit --fetch-index
 
 ### Fuzz Testing
 
-```bash
-# Run fuzz tests (requires corpus)
-cargo fuzz run parse_ip_from_xml
-cargo fuzz run parse_server_url
-```
+The `fuzz/` directory is **not functional** and is not run in CI or before releases: it calls
+`parse_ip_from_xml`, which is private to `src/http.rs`, it has no `fuzz_targets/` layout, and the
+source has syntax errors. The `cargo fuzz run` targets formerly listed here do not exist. Fixing it
+needs `cargo-fuzz` and a nightly toolchain, and the parsing functions must be exposed to the fuzz crate.
 
 ### Integration Testing
 
