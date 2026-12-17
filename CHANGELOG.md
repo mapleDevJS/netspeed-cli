@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 
+- README: state that the MIT License covers the software and does not grant permission to use
+  Speedtest.net or third-party test servers, and link the Speedtest Terms of Use next to the
+  network disclosure. The README no longer says that using the CLI needs no agreement beyond MIT.
 - Document the review policy for a solo maintainer, static-analysis coverage, and an OpenSSF
   Best Practices assessment (`docs/review-policy.md`, `docs/static-analysis.md`,
   `docs/openssf-best-practices.md`). `SECURITY.md` no longer lists a stale supported version.
