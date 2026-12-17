@@ -28,6 +28,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A light `tests.yml` workflow runs `cargo test` on Ubuntu for pushes and pull requests to `develop`
   and `main`, so every commit on a shared branch has an automatic test run. All other non-release
   workflows stay manual-only, and the full gate is still the local `just ci-local`.
+- Issue forms use `fix:` / `feat:` title prefixes, a Task form is added (Why, To do, Acceptance
+  criteria, Out of scope), and blank issues are off. `CONTRIBUTING.md` documents the title
+  convention, labels and milestones, and `scripts/close_shipped_issues.py` closes the issues a
+  release shipped.
 - The pre-push hook runs a light `just docs-check` for pushes that change only documentation
   files, instead of the full `just ci-local` gate. `NETSPEED_FULL_GATE=1` forces the full gate.
 - The pre-push hook skips the gate for a push with no tree change, such as a sync merge,

@@ -268,6 +268,25 @@ Every Rust file starts with the SPDX identifier and copyright notice (two `//` l
 `python3 scripts/check_spdx_headers.py --fix` adds them to new files; the script tests fail
 when a tracked `.rs` file lacks them.
 
+## Issues
+
+Titles use the commit style: `type(scope): imperative summary`, with type one of `feat`, `fix`,
+`perf`, `refactor`, `docs`, `test`, `build`, `ci`, `chore`, or `tracking` for an umbrella issue.
+Use the issue forms; the Task form is for planned work (Why, To do, Acceptance criteria).
+
+| Kind | Where it lives |
+|---|---|
+| Type | One of `bug`, `enhancement`, `documentation`, `chore` |
+| Area | `ci`, `security`, `release`, `testing`, `openssf` (and `openssf: silver` / `openssf: gold`) |
+| Priority | `priority: high`, `priority: medium` or `priority: low` |
+| When | Milestone: **Near-term** (next few weeks), **Next release**, **Backlog** (accepted, not scheduled) |
+
+Every open issue has a type, a priority and a milestone. `Closes #N` in a commit only closes
+the issue once it reaches the default branch, and feature work merges into `develop` first.
+After a release reaches `main`, run
+`python3 scripts/close_shipped_issues.py <previous-tag> --release <tag>` to see which issues
+shipped, then add `--apply` to close them.
+
 ## What to Contribute
 
 ### Bug Fixes
