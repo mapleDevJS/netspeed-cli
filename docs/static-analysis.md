@@ -11,7 +11,7 @@ covers pull requests and pushes. Adding a second CodeQL scanner would duplicate 
 | CodeQL, `.github/workflows/codeql.yml` ("Manual CodeQL") | Actions | `workflow_dispatch` only | Fallback. Cannot upload results while default setup is on (GitHub allows one setup at a time). |
 | `cargo clippy -D warnings` | `just lint`, `just qa`, `just ci-local` (and `ci.yml` on demand) | Local / pre-push hook | Linter, runs on the pushed candidate commit. |
 | `cargo audit`, `cargo deny` | `just qa`; `security-audit.yml` | Local / manual | Dependency advisories, licenses, sources. |
-| OpenSSF Scorecard | `security-scorecard.yml` | Manual; `publish_results: false` | Results go to code scanning when run manually. |
+| OpenSSF Scorecard | `security-scorecard.yml` | Manual; `publish_results: false` | JSON artifact and job summary with a `min_score` threshold; not uploaded to code scanning. |
 | detect-secrets | `.pre-commit-config.yaml`, `.secrets.baseline` | Local pre-commit | Secret scanning, not SAST. |
 
 Hosted CodeQL languages come from GitHub's own detection; the checked-in fallback lists
@@ -105,6 +105,27 @@ old one read a score the SARIF never contained and could not fail. The 7.9 aggre
 passes it today even with Code-Review, CII-Best-Practices, Contributors and Signed-Releases
 at 0. Those four are where the remaining points are. A drop in any of the 10s would be
 what turns the run red.
+
+### After the OpenSSF Passing badge
+
+Second result, 2026-12-17, `main` at `6b7c99a` (the release merge of #201), Scorecard v5.7.0
+([run 50098266142](https://github.com/mapleDevJS/netspeed-cli/actions/runs/50098266142)):
+**aggregate 8.1** (was 7.9). The comparison is valid this time: both runs are JSON.
+
+| Check | First result | Now | Reason now |
+|---|---|---|---|
+| CII-Best-Practices | 0 | **5** | Badge detected: Passing (project 18288) |
+| CI-Tests | 9 | 9 | 27 of 30 merged PRs checked by a CI test; the hosted `tests.yml` (#190) covers later PRs |
+| Code-Review | 0 | 0 | 0 of 27 approved changesets |
+| Contributors | 0 | 0 | No contributing companies or organizations |
+| Signed-Releases | 0 | 0 | Tracked in #174 |
+| Branch-Protection | -1 | -1 | Token cannot read classic branch protection |
+| Every other check | 10 | 10 | Including SAST, Pinned-Dependencies, Token-Permissions, Vulnerabilities |
+
+`Fuzzing` scores 10 ("project is fuzzed") but should not be cited as evidence: Scorecard only
+detects that a `fuzz/` setup exists. The harness does not compile and is not run anywhere (see
+[security-audit.md](security-audit.md#fuzz-testing)). The 5 for `CII-Best-Practices` is the
+Passing level; the Silver and Gold levels score higher if they are ever earned.
 
 To refresh: dispatch `Security Scorecard` on `main` (the action refuses any other branch)
 and read the job summary or the `security-scorecard-results` artifact.
