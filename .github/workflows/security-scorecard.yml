@@ -2,6 +2,12 @@ name: Security Scorecard
 
 on:
   workflow_dispatch:
+    inputs:
+      min_score:
+        description: Fail the run if the aggregate Scorecard score is below this value (0-10)
+        required: false
+        default: "7"
+        type: string
 
 permissions:
   contents: read
@@ -13,7 +19,6 @@ jobs:
     permissions:
       id-token: write
       contents: read
-      security-events: write
 
     steps:
       - name: Checkout code
@@ -21,41 +26,50 @@ jobs:
         with:
           persist-credentials: false
 
+      # JSON, not SARIF: SARIF lists findings only, with no per-check or aggregate score.
       - name: Run Security Scorecard
         uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
         id: scorecard
         with:
-          results_file: results.sarif
-          results_format: sarif
+          results_file: results.json
+          results_format: json
           publish_results: false
-
-      - name: Upload results to GitHub
-        if: steps.scorecard.outcome == 'success'
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
-        with:
-          sarif_file: results.sarif
-          category: security-scorecard
 
       - name: Upload results as artifact
         if: steps.scorecard.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: security-scorecard-results
-          path: results.sarif
+          path: results.json
           retention-days: 30
 
-      - name: Display Scorecard results
+      - name: Summarize Scorecard results
         if: steps.scorecard.outcome == 'success'
         run: |
-          cat results.sarif | jq -r '.runs[0].results[] | select(.ruleId | contains("Scorecard")) | .message.text'
+          {
+            echo "### OpenSSF Scorecard: $(jq -r '.score' results.json)"
+            echo
+            echo "| Check | Score |"
+            echo "|---|---|"
+            jq -r '.checks | sort_by(.name)[] | "| \(.name) | \(.score) |"' results.json
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Fail if score is below threshold
         if: steps.scorecard.outcome == 'success'
+        env:
+          MIN_SCORE: ${{ inputs.min_score }}
         run: |
-          SCORE=$(cat results.sarif | jq -r '.runs[0].properties.score')
-          echo "Current Security Score: $SCORE"
-          if [ "$SCORE" != "null" ] && awk "BEGIN { exit !($SCORE < 7) }"; then
-            echo "Security Score is below threshold (7)"
-            echo "Please review and improve security controls: https://github.com/ossf/scorecard/"
+          if ! [[ "$MIN_SCORE" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
+            echo "min_score must be a number, got: $MIN_SCORE" >&2
+            exit 2
+          fi
+          SCORE=$(jq -r '.score' results.json)
+          echo "Aggregate score: $SCORE (minimum $MIN_SCORE)"
+          if ! [[ "$SCORE" =~ ^-?[0-9]+(\.[0-9]+)?$ ]]; then
+            echo "No numeric score in results.json" >&2
+            exit 2
+          fi
+          if awk -v s="$SCORE" -v m="$MIN_SCORE" 'BEGIN { exit !(s < m) }'; then
+            echo "Score $SCORE is below $MIN_SCORE: https://github.com/ossf/scorecard/blob/main/docs/checks.md"
             exit 1
           fi

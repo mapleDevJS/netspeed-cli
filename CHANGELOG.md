@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The pre-push hook runs a light `just docs-check` for pushes that change only documentation
   files, instead of the full `just ci-local` gate. `NETSPEED_FULL_GATE=1` forces the full gate.
+- The manual `Security Scorecard` workflow now writes JSON instead of SARIF, prints per-check
+  scores in the job summary, and enforces a real minimum score (`min_score` input, default 7).
+  The old threshold step read a score the SARIF never contained and could not fail. Scorecard
+  results are no longer uploaded to code scanning.
 
 ## [0.15.0] - 2026-12-17
 
