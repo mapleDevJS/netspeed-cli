@@ -606,3 +606,7 @@ documentation or other changes, you must agree to the
 [Contributor License Agreement](CLA.md) first (a bot prompts you on your first pull
 request). You keep your copyright; the CLA only lets the maintainer also offer the
 code under other terms in the future. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Support
+
+If Netspeed CLI saved you time, [support its maintenance and testing on Ko-fi](https://ko-fi.com/netspeedcli). Support is optional; the CLI stays free.
