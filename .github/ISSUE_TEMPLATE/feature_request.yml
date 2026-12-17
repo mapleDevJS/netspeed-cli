@@ -1,0 +1,29 @@
+name: Feature Request
+description: Suggest an improvement and explain the problem it would solve.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search open and closed issues first. Use [Discussions](https://github.com/mapleDevJS/netspeed-cli/discussions) for early ideas or questions.
+        This form is public. Leave out private network details and credentials.
+  - type: textarea
+    id: use-case
+    attributes:
+      label: What are you trying to do?
+      description: Describe your workflow, where you get stuck, and why it matters.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would a good result look like?
+      description: Explain how you would know the problem was solved. You do not need to propose an implementation.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Workaround or alternatives (optional)
+      description: If relevant, include your current workaround and any platform, output, or accessibility constraints.
