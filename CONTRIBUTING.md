@@ -12,6 +12,23 @@ Plans and non-goals are in [ROADMAP.md](ROADMAP.md).
 | Report harassment or another conduct concern | Follow the [Code of Conduct](CODE_OF_CONDUCT.md#report-a-concern-privately) and report privately. |
 | Submit a fix | Fork and branch from `develop`; open a focused PR back to `develop` and list what you verified. |
 
+## AI-assisted contributions
+
+Netspeed CLI is maintained by [mapleDevJS](https://github.com/mapleDevJS) and
+developed with AI assistance. The person submitting a change reviews it,
+verifies it, and is responsible for it. Disclose substantial AI assistance in
+the PR description: name the tool and briefly say what it helped produce.
+For example: “AI assistance: Claude Code helped draft the tests; I reviewed
+the diff and ran the checks below.” Routine completion, formatting, or typo
+corrections do not require a note.
+
+Use the commit's real author identity. Reserve `Co-authored-by:` for actual
+human co-authors, not tool suggestions, generated text, or bot review comments.
+An optional `Assisted-by:` trailer can record tool use without assigning human
+co-authorship. Preserve existing credits, required attribution, and the bot
+identity on genuine automated commits from Dependabot or GitHub Actions.
+AI output or automated review is not independent approval.
+
 ## Contributor License Agreement
 
 Before a pull request can be merged, you must agree to the
