@@ -60,6 +60,11 @@ ci-local:
 	just act-test
 	just act-quality
 
+# Light gate for docs-only pushes (used by the pre-push hook): script tests and relative links.
+docs-check:
+	python3 -m unittest discover -s scripts -p 'test_*.py'
+	python3 scripts/check_doc_links.py docs/*.md CONTRIBUTING.md SECURITY.md CHANGELOG.md
+
 # Compare main and the candidate on this machine without GitHub API calls.
 bench-compare reference="main":
 	bash scripts/bench-compare.sh {{quote(reference)}}

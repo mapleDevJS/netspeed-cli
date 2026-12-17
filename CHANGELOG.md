@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Best Practices assessment (`docs/review-policy.md`, `docs/static-analysis.md`,
   `docs/openssf-best-practices.md`). `SECURITY.md` no longer lists a stale supported version.
 
+### Changed
+
+- The pre-push hook runs a light `just docs-check` for pushes that change only documentation
+  files, instead of the full `just ci-local` gate. `NETSPEED_FULL_GATE=1` forces the full gate.
+
 ## [0.15.0] - 2026-12-17
 
 ### Changed

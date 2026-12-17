@@ -105,6 +105,13 @@ candidate, rejects pushes of a different checked-out commit, and checks that the
 candidate did not change during validation. This is the local replacement for
 routine hosted CI. Install it in every clone with `just install-hooks`.
 
+A push that changes only `docs/*.md`, `CONTRIBUTING.md`, `SECURITY.md` and `CHANGELOG.md`
+cannot affect the build, so the hook runs `just docs-check` (script tests and a
+relative-link check) instead of the full gate. `README.md` is not on that list because
+`scripts/check_readme.py` verifies it against the built `--help`. Set
+`NETSPEED_FULL_GATE=1` to force `just ci-local`. Re-run `just install-hooks` to pick up
+changes to the hook.
+
 For workflow debugging with Docker running:
 
 ```bash
