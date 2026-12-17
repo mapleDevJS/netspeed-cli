@@ -23,12 +23,13 @@ case "${1:-qa}" in
     RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps --workspace
     cargo package "${package_args[@]}"
     bash scripts/check-generated-docs.sh
+    python3 scripts/check_readme.py
     python3 -m unittest discover -s scripts -p 'test_*.py'
     cargo deny check
     ;;
   workflows)
     actionlint
-    shellcheck scripts/ci-checks.sh scripts/act-local.sh scripts/pre-push.sh scripts/bench-compare.sh scripts/check-local-ci-tools.sh benchmarks/run.sh benchmarks/ookla.sh
+    shellcheck scripts/ci-checks.sh scripts/act-local.sh scripts/pre-push.sh scripts/check-commit-identity.sh scripts/bench-compare.sh scripts/check-local-ci-tools.sh benchmarks/run.sh benchmarks/ookla.sh
     ;;
   msrv)
     RUSTC="$(rustup which --toolchain 1.86 rustc)" rustup run 1.86 cargo check --locked

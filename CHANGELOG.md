@@ -5,6 +5,80 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- `--format dashboard` headlines the sustained speed, like the default format, and falls
+  back to the average when a phase has no sustained value. Display only: no metric, JSON
+  field, grade or confidence changes.
+
+- The dashboard prints a note, with the average, when a raw TCP upload's sustained value is
+  at least 1.3 times its average (across four real servers it read 1.2 to 2.8 times, and
+  download read 1.06 to 1.64 times). Display only: no metric, JSON field, grade or
+  confidence changes.
+
+- Raw TCP uploads send 4 MiB per `UPLOAD` command after a 512 KiB first command (was
+  512 KiB throughout), so a fast link is not left idle waiting for each `OK`. On a
+  loopback benchmark against the bundled `bench_server`, single-stream raw upload rose
+  from 47,798.3 to 83,210.4 Mbit/s (43.4 % to 75.6 % of `iperf3`). The result is in
+  [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md). Against one speedtest.net server the
+  average raw upload rose from 449.7 to 1,038.6 Mbit/s (default streams) and from 130.8
+  to 700.0 Mbit/s (`--single`); there, the `sustained` upload figure reads 1.6 to 1.85
+  times the average (1.2 to 2.8 times across four servers), so quote the average.
+  Raw download changes separately (next entry); the HTTP transport is unchanged.
+
+- Raw TCP downloads request 4 MiB per `DOWNLOAD` command (was 1 MiB), so each request
+  round trip costs less on real paths. Unlike upload, no smaller first command is needed:
+  reads are deadline-bounded and counted as they arrive. On four speedtest.net servers
+  (3 repetitions each, builds interleaved), single-stream (`--single`) raw download rose 39 %
+  to 78 % (for example 454 to 809 Mbit/s and 198 to 337 Mbit/s) and the default four
+  streams 6 % to 21 %; on two servers the default-stream ranges overlap, so those are weak
+  evidence alone. Upload and the HTTP transport are unchanged. Raw TCP results from before
+  and after this change are not like-for-like. See
+  [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md#download-chunk-size-check).
+
+- Raw TCP transfers open and handshake their measurement connections before the measurement
+  clock and phase deadline start. Previously each stream connected inside the measured
+  window, so connection setup lowered the average, could add zero-rate first samples, and on
+  a slow handshake could consume the whole deadline. Raw TCP averages therefore read higher,
+  most on short or high-latency runs; raw results from before and after are not like-for-like.
+  No metric definition, JSON field, grade or confidence rule changes (methodology 1.0.0).
+  With the handshake delayed 150 ms and 400 ms and 5 s phases, the old window lost about 4 %
+  and 9 % of the average and the new one under 1 %; loopback runs cannot separate the change
+  from noise, and real servers were not re-run. See
+  [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md#raw-tcp-connect-outside-the-measurement-window).
+
+### Documentation
+
+- The README no longer says server URLs come from the XML feed (discovery uses the JSON
+  list) and documents `--protocol`, `--duration` and `--unlimited-bytes`.
+  `docs/METHODOLOGY.md` states that the JSON `download`/`upload` fields are bit/s.
+- `scripts/check_readme.py` (run by `just qa`) fails when the README's flags, value lists,
+  defaults or relative links drift from `--help` and the repository, or when the README or
+  description inside the built `.crate` differ from the source.
+- `docs/METHODOLOGY.md`: audited against the 0.14.1 source. Corrects the even-count median
+  (the upper middle sample), sampling intervals, the measurement clock (raw TCP connect is
+  inside the window), HTTP upload payload sizing, how the termination reason is inferred and
+  field units. Adds a worked example, reported-field and comparability sections, and marks
+  changes made after 0.14.1. No measurement behavior or methodology version change.
+- Published the first benchmark results: a loopback comparison against `iperf3` with
+  raw data, environment and an explicit list of where netspeed-cli underperforms. See
+  [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md). The first run compared different
+  stream counts and was corrected with single-stream and 4-stream like-for-like runs.
+- Published a four-server before/after check of the raw-upload change, with redacted raw
+  data for each server. Sustained read 1.25 to 1.64 times the average for download on
+  three of the four servers, so the earlier "about 1.1" (one server) is corrected. See
+  [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md#four-server-check).
+- Published a real-server before/after check of the raw-upload change, with redacted raw
+  data and a documented caveat about `sustained` on bursty upload. See
+  [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md#real-server-check-before-and-after-the-raw-upload-change).
+- Published a four-server before/after check of the raw download command size (1 MiB vs
+  4 MiB), with redacted raw data. See
+  [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md#download-chunk-size-check).
+- `benchmarks/run.sh` writes a `run.log` (commands, UTC times, exit codes), interleaves
+  the tools, and gains `NS_SINGLE` and `IPERF_STREAMS` for equal stream counts.
+
 ## [0.14.1] - 2026-12-15
 
 ### Fixed

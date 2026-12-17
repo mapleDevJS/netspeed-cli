@@ -277,11 +277,19 @@ pub fn raw_endpoint_from_url(url: &str) -> Result<(String, u16), Error> {
     Ok((host.to_string(), port))
 }
 
-/// Bytes requested per `DOWNLOAD` command on one raw stream.
-const RAW_DOWNLOAD_CHUNK: u64 = 1024 * 1024;
-/// Payload bytes per `UPLOAD` command on one raw stream.
-const RAW_UPLOAD_CHUNK: u64 = 512 * 1024;
-/// Slice size for raw upload writes.
+/// Bytes requested per `DOWNLOAD` command on one raw stream. Larger commands mean fewer
+/// request round trips per stream. Safe on slow links, unlike upload: reads are
+/// deadline-bounded and counted as they arrive, so one command never has to finish.
+const RAW_DOWNLOAD_CHUNK: u64 = 4 * 1024 * 1024;
+/// Payload bytes of the first `UPLOAD` command on a raw stream. Kept small so a slow
+/// link still completes one command (and is not reported as a failed upload) before
+/// the phase deadline.
+const RAW_UPLOAD_FIRST_CHUNK: u64 = 512 * 1024;
+/// Payload bytes per `UPLOAD` command after the first. Each command waits for the
+/// server's `OK`, so small commands leave a fast link idle between them.
+const RAW_UPLOAD_CHUNK: u64 = 4 * 1024 * 1024;
+/// Slice size for raw upload writes. Bytes are counted per slice, so this also sets
+/// the granularity of throughput samples; keep it small relative to the sample interval.
 const RAW_WRITE_SLICE: usize = 64 * 1024;
 
 /// Raw TCP transport using the Speedtest.net socket protocol on port 8080.
@@ -345,6 +353,18 @@ impl RawTcpTransport {
         Ok(stream)
     }
 
+    /// Open and handshake one connection per measurement stream before the clock starts, so
+    /// connection setup is not counted in the measured window or its deadline.
+    async fn connect_all(
+        endpoint: &(String, u16),
+        streams: usize,
+    ) -> Result<Vec<Option<tokio::net::TcpStream>>, Error> {
+        let connections =
+            futures::future::try_join_all((0..streams).map(|_| Self::connect(endpoint, false)))
+                .await?;
+        Ok(connections.into_iter().map(Some).collect())
+    }
+
     async fn quit(stream: &mut tokio::net::TcpStream) {
         let _ = tokio::time::timeout(Duration::from_secs(2), stream.write_all(b"QUIT\n")).await;
     }
@@ -372,6 +392,8 @@ impl RawTcpTransport {
         }))
         .await?;
 
+        // Connect before the measurement clock and deadline start (see `connect_all`).
+        let mut connections = Self::connect_all(&endpoint, streams).await?;
         let deadline = tokio::time::Instant::now() + config.measurement_duration;
         let budget = config.measurement_bytes / streams as u64;
         let mut result = run_concurrent_streams(
@@ -379,10 +401,12 @@ impl RawTcpTransport {
             streams,
             progress,
             "download",
-            |_, state, interval| {
-                let endpoint = endpoint.clone();
+            |i, state, interval| {
+                let connection = connections[i].take();
                 tokio::spawn(async move {
-                    let mut stream = Self::connect(&endpoint, false).await?;
+                    let mut stream = connection.ok_or_else(|| {
+                        Error::context("raw TCP transport: measurement connection missing")
+                    })?;
                     let result =
                         measurement_download(&mut stream, deadline, budget, &state, interval).await;
                     Self::quit(&mut stream).await;
@@ -418,6 +442,8 @@ impl RawTcpTransport {
         }))
         .await?;
 
+        // Connect before the measurement clock and deadline start (see `connect_all`).
+        let mut connections = Self::connect_all(&endpoint, streams).await?;
         let deadline = tokio::time::Instant::now() + config.measurement_duration;
         let budget = config.measurement_bytes / streams as u64;
         let mut result = run_concurrent_streams(
@@ -425,10 +451,12 @@ impl RawTcpTransport {
             streams,
             progress,
             "upload",
-            |_, state, interval| {
-                let endpoint = endpoint.clone();
+            |i, state, interval| {
+                let connection = connections[i].take();
                 tokio::spawn(async move {
-                    let mut stream = Self::connect(&endpoint, false).await?;
+                    let mut stream = connection.ok_or_else(|| {
+                        Error::context("raw TCP transport: measurement connection missing")
+                    })?;
                     let result =
                         measurement_upload(&mut stream, deadline, budget, &state, interval).await;
                     Self::quit(&mut stream).await;
@@ -614,6 +642,17 @@ fn upload_declared_total(payload_len: u64) -> (u64, String) {
     }
 }
 
+/// Payload size of the next `UPLOAD` command given how many bytes this stream has
+/// already completed, never exceeding the stream's remaining `budget`.
+fn next_upload_chunk(sent: u64, budget: u64) -> u64 {
+    let size = if sent == 0 {
+        RAW_UPLOAD_FIRST_CHUNK
+    } else {
+        RAW_UPLOAD_CHUNK
+    };
+    size.min(budget.saturating_sub(sent))
+}
+
 async fn send_upload_block(
     stream: &mut tokio::net::TcpStream,
     deadline: tokio::time::Instant,
@@ -668,7 +707,7 @@ async fn warmup_upload(
 ) -> Result<(), Error> {
     let mut sent: u64 = 0;
     while sent < budget && tokio::time::Instant::now() < deadline {
-        let chunk = RAW_UPLOAD_CHUNK.min(budget - sent);
+        let chunk = next_upload_chunk(sent, budget);
         match send_upload_block(stream, deadline, chunk, None).await {
             Ok(true) => sent += chunk,
             _ => break,
@@ -686,7 +725,7 @@ async fn measurement_upload(
 ) -> Result<(), Error> {
     let mut sent: u64 = 0;
     while sent < budget && tokio::time::Instant::now() < deadline {
-        let chunk = RAW_UPLOAD_CHUNK.min(budget - sent);
+        let chunk = next_upload_chunk(sent, budget);
         match send_upload_block(stream, deadline, chunk, Some((state, interval))).await {
             Ok(true) => sent += chunk,
             Ok(false) => break,
@@ -945,6 +984,45 @@ mod tests {
     }
 
     #[test]
+    fn upload_chunk_starts_small_then_grows() {
+        let budget = 64 * 1024 * 1024;
+        assert_eq!(next_upload_chunk(0, budget), RAW_UPLOAD_FIRST_CHUNK);
+        assert_eq!(
+            next_upload_chunk(RAW_UPLOAD_FIRST_CHUNK, budget),
+            RAW_UPLOAD_CHUNK
+        );
+        const { assert!(RAW_UPLOAD_FIRST_CHUNK < RAW_UPLOAD_CHUNK) };
+    }
+
+    #[test]
+    fn upload_chunk_never_exceeds_remaining_budget() {
+        assert_eq!(next_upload_chunk(0, 100), 100);
+        assert_eq!(
+            next_upload_chunk(RAW_UPLOAD_FIRST_CHUNK, RAW_UPLOAD_FIRST_CHUNK + 7),
+            7
+        );
+        assert_eq!(next_upload_chunk(10, 10), 0);
+        // A cap smaller than what was already sent must not underflow.
+        assert_eq!(next_upload_chunk(20, 10), 0);
+    }
+
+    #[test]
+    fn upload_chunks_cover_the_budget_exactly() {
+        let budget = 20 * 1024 * 1024 + 123;
+        let (mut sent, mut commands) = (0u64, 0u32);
+        while sent < budget {
+            let chunk = next_upload_chunk(sent, budget);
+            assert!(chunk > 0);
+            sent += chunk;
+            commands += 1;
+        }
+        assert_eq!(sent, budget);
+        // One small first command, then 4 MiB commands: far fewer round trips than
+        // the 41 that fixed 512 KiB commands needed.
+        assert!(commands < 12, "{commands} commands");
+    }
+
+    #[test]
     fn transport_type_default_is_http() {
         assert_eq!(
             crate::cli::TransportType::default(),
@@ -976,6 +1054,13 @@ mod tests {
 
     /// Minimal fake Speedtest.net raw TCP server for loopback tests.
     async fn fake_raw_server() -> (String, tokio::task::JoinHandle<()>) {
+        fake_raw_server_with_hello_delay(Duration::ZERO).await
+    }
+
+    /// Fake raw server whose `HELLO` reply is delayed, to model slow connection setup.
+    async fn fake_raw_server_with_hello_delay(
+        hello_delay: Duration,
+    ) -> (String, tokio::task::JoinHandle<()>) {
         use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
         async fn read_line(stream: &mut tokio::net::TcpStream) -> Option<String> {
             let mut line = Vec::new();
@@ -1006,6 +1091,7 @@ mod tests {
                         let mut fields = line.split_whitespace();
                         match fields.next() {
                             Some("HI") => {
+                                tokio::time::sleep(hello_delay).await;
                                 let _ = socket.write_all(b"HELLO 2.11 (test)\n").await;
                             }
                             Some("PING") => {
@@ -1123,6 +1209,43 @@ mod tests {
         );
         assert_eq!(result.termination_reason, TerminationReason::Duration);
         assert!(result.total_bytes > 0);
+        handle.abort();
+    }
+
+    #[tokio::test]
+    #[ignore = "requires local socket binding"]
+    async fn raw_measurement_window_excludes_connection_setup() {
+        use crate::progress::Tracker;
+        let hello_delay = Duration::from_millis(400);
+        let (url, handle) = fake_raw_server_with_hello_delay(hello_delay).await;
+        let server = test_server(url);
+        let mut config =
+            TransferConfig::from_policy(1, TerminationPolicy::Duration(Duration::from_millis(200)));
+        config.warmup_bytes = 0;
+        config.warmup_duration = Duration::ZERO;
+        let transport = RawTcpTransport::new();
+
+        let result = transport
+            .download(&server, &config, Arc::new(Tracker::new("download")), 50)
+            .await
+            .expect("a slow handshake must not consume the measurement window");
+        assert!(result.total_bytes > 0);
+        assert!(
+            result.duration_secs < hello_delay.as_secs_f64(),
+            "measured window {}s includes the {hello_delay:?} handshake",
+            result.duration_secs
+        );
+
+        let result = transport
+            .upload(&server, &config, Arc::new(Tracker::new("upload")), 50)
+            .await
+            .expect("a slow handshake must not consume the measurement window");
+        assert!(result.total_bytes > 0);
+        assert!(
+            result.duration_secs < hello_delay.as_secs_f64(),
+            "measured window {}s includes the {hello_delay:?} handshake",
+            result.duration_secs
+        );
         handle.abort();
     }
 

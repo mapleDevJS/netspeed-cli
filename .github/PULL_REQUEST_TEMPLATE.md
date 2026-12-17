@@ -20,7 +20,7 @@ Fixes #(issue)
 - [ ] My code follows the project's style guidelines (cargo fmt, clippy clean)
 - [ ] I have added tests that prove my fix is effective or that my feature works
 - [ ] New and existing unit tests pass locally with my changes
-- [ ] I have updated the documentation (README, CHANGELOG) if needed
+- [ ] I have updated the documentation (README, Cargo `description`, `--help`, CHANGELOG) for any user-visible change, or explained below why none is needed
 - [ ] I have added my changes to the CHANGELOG under the "Unreleased" section
 
 ## Testing

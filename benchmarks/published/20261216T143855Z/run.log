@@ -1,0 +1,13 @@
+2026-12-16T14:38:55Z 2026-12-16T14:39:17Z rc=0 <before-build>/netspeed-cli --server 46145 --protocol raw --duration 10s --no-history --quiet --format json --timeout 15
+2026-12-16T14:39:17Z 2026-12-16T14:39:38Z rc=0 <after-build>/netspeed-cli --server 46145 --protocol raw --duration 10s --no-history --quiet --format json --timeout 15
+2026-12-16T14:39:38Z 2026-12-16T14:40:00Z rc=0 <after-build>/netspeed-cli --server 46145 --protocol raw --duration 10s --no-history --quiet --format json --timeout 15
+2026-12-16T14:40:00Z 2026-12-16T14:40:22Z rc=0 <before-build>/netspeed-cli --server 46145 --protocol raw --duration 10s --no-history --quiet --format json --timeout 15
+2026-12-16T14:40:22Z 2026-12-16T14:40:43Z rc=0 <before-build>/netspeed-cli --server 46145 --protocol raw --duration 10s --no-history --quiet --format json --timeout 15
+2026-12-16T14:40:43Z 2026-12-16T14:41:05Z rc=0 <after-build>/netspeed-cli --server 46145 --protocol raw --duration 10s --no-history --quiet --format json --timeout 15
+2026-12-16T14:41:05Z 2026-12-16T14:41:27Z rc=0 <before-build>/netspeed-cli --server 46145 --protocol raw --duration 10s --no-history --quiet --format json --timeout 15 --single
+2026-12-16T14:41:27Z 2026-12-16T14:41:49Z rc=0 <after-build>/netspeed-cli --server 46145 --protocol raw --duration 10s --no-history --quiet --format json --timeout 15 --single
+2026-12-16T14:41:49Z 2026-12-16T14:42:10Z rc=0 <after-build>/netspeed-cli --server 46145 --protocol raw --duration 10s --no-history --quiet --format json --timeout 15 --single
+2026-12-16T14:42:10Z 2026-12-16T14:42:32Z rc=0 <before-build>/netspeed-cli --server 46145 --protocol raw --duration 10s --no-history --quiet --format json --timeout 15 --single
+2026-12-16T14:42:32Z 2026-12-16T14:42:55Z rc=0 <before-build>/netspeed-cli --server 46145 --protocol raw --duration 10s --no-history --quiet --format json --timeout 15 --single
+2026-12-16T14:42:55Z 2026-12-16T14:43:16Z rc=0 <after-build>/netspeed-cli --server 46145 --protocol raw --duration 10s --no-history --quiet --format json --timeout 15 --single
+DONE

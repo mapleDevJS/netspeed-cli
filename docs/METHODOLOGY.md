@@ -3,8 +3,13 @@
 **Measurement methodology version: 1.0.0.** Introduced in crate 0.14.0.
 This reference describes the implementation in crate **0.14.1** (tag
 [`v0.14.1`](https://github.com/mapleDevJS/netspeed-cli/tree/v0.14.1)). Source links
-point at that tag. Code after 0.14.1 may differ. Read the copy of this document at a
-release's own tag for that release.
+point at that tag. Read the copy of this document at a release's own tag for that
+release.
+
+This copy also covers changes made after 0.14.1 and not yet released. Each is marked
+**Unreleased** where it applies and summarized in
+[Changes after 0.14.1](#changes-after-0141-unreleased). None of them changes a metric
+definition, so the methodology version is still 1.0.0.
 
 JSON, JSONL, and CSV results carry `methodology_version`. Human-readable
 reports show the version in the footer. `netspeed-cli --methodology` prints
@@ -27,7 +32,8 @@ the version and a link to this document on the default branch. The version const
 10. [Differences from Ookla Speedtest](#differences-from-ookla-speedtest)
 11. [Validation: benchmark suite](#validation-benchmark-suite)
 12. [Versioning and stability commitment](#versioning-and-stability-commitment)
-13. [Version history](#version-history)
+13. [Changes after 0.14.1 (unreleased)](#changes-after-0141-unreleased)
+14. [Version history](#version-history)
 
 ## Scope and status
 
@@ -78,15 +84,15 @@ Each transfer phase has a warm-up followed by a measurement window.
 | Transport | `transport` is `http` (default) or `raw_tcp`. `--protocol raw` uses the speedtest.net socket protocol (`HI`, `DOWNLOAD <n>`, `UPLOAD <n> 0`) on the server URL's port, which defaults to 8080. `--protocol auto` tries raw first and falls back to HTTP with a warning. The `transport` field records what was actually used. |
 | Streams | 4 concurrent streams by default; 1 with `--single`. |
 | Warm-up | Up to 1 second and 16 MiB in total (split evenly across streams). Warm-up bytes are never counted and never produce samples. HTTP warm-up runs on the same client, so the measurement can reuse its pooled connections. Raw TCP warm-up uses throwaway connections (see the clock row). |
-| Measurement clock | Starts when the sampler is created, just before the measurement streams are spawned, and stops when every stream has finished ([`run_concurrent_streams`](https://github.com/mapleDevJS/netspeed-cli/blob/v0.14.1/src/bandwidth_loop.rs#L189)). With raw TCP, every measurement stream opens a **new** connection and performs the `HI`/`HELLO` handshake inside this window, so connection setup is included in the average and can produce zero-rate first samples. |
+| Measurement clock | Starts when the sampler is created, just before the measurement streams are spawned, and stops when every stream has finished ([`run_concurrent_streams`](https://github.com/mapleDevJS/netspeed-cli/blob/v0.14.1/src/bandwidth_loop.rs#L189)). **0.14.1:** with raw TCP, every measurement stream opened a **new** connection and performed the `HI`/`HELLO` handshake inside this window, so connection setup was included in the average and could produce zero-rate first samples. **Unreleased:** raw TCP connections are opened and handshaken before the clock and the phase deadline start; HTTP is unchanged. |
 | Sampling | A sample is taken when at least 50 ms have passed since the previous sample. The check runs whenever a stream records bytes and on a 50 ms timer (missed ticks are skipped). A sample is the bytes added across all streams since the previous sample × 8, divided by the actual elapsed time, in bit/s. Intervals are therefore **at least** 50 ms and not exactly equal. Zero-rate intervals are retained. See [`sample_interval`](https://github.com/mapleDevJS/netspeed-cli/blob/v0.14.1/src/bandwidth_loop.rs#L90). |
 | Final interval | When the phase ends, the remaining interval is sampled if it lasted at least 50 ms. A shorter remainder is dropped (its bytes still count toward the average) unless the phase has no sample at all. See [`finish`](https://github.com/mapleDevJS/netspeed-cli/blob/v0.14.1/src/bandwidth_loop.rs#L119). |
 | Average (`download`, `upload`, `*_avg_bps`) | Measured bytes × 8 divided by the measurement clock's elapsed seconds, in bit/s. Because intervals differ in length and a short tail is dropped, the average is in general **not** the mean of the samples. |
 | Peak (`*_peak`) | The larger of the phase average and the highest sample. The highest sample is stored as whole bit/s (truncated). |
 | HTTP download | Streams `random2000x2000.jpg` … `random4000x4000.jpg` responses (four sizes, rotating). Bytes are counted as response chunks arrive, capped at each stream's share of the byte cap. A request still in flight at the deadline is abandoned; bytes it already delivered stay counted. |
 | HTTP upload | `POST` to `upload.php`. The payload starts at 200,000 bytes, doubles after a request that took under 200 ms, halves (minimum 1,024 bytes) after one that took over 400 ms, and never exceeds 2,000,000 bytes. Measurement continues from the size reached in warm-up. Bytes are counted in 16 KiB chunks as the HTTP client consumes the request body, not when the server acknowledges. Bytes of a request cut off at the deadline stay counted. Each stream must complete at least one request. Each stream's deadline starts when that stream starts. |
-| Raw download | `DOWNLOAD 1048576` commands (1 MiB, smaller at the end of a stream's budget). Bytes are counted as they are read from the socket. |
-| Raw upload | `UPLOAD` commands carrying 512 KiB each. Bytes are counted as they are written, in 64 KiB slices. Each command then waits for the server's `OK`. |
+| Raw download | **0.14.1:** `DOWNLOAD 1048576` commands (1 MiB, smaller at the end of a stream's budget). **Unreleased:** 4 MiB per command. Bytes are counted as they are read from the socket. |
+| Raw upload | **0.14.1:** `UPLOAD` commands carrying 512 KiB each. **Unreleased:** the first command on each stream carries 512 KiB and later ones 4 MiB. Bytes are counted as they are written, in 64 KiB slices. Each command then waits for the server's `OK`, so smaller commands leave a fast link idle between round trips. |
 
 See the transfer implementations in [`download.rs`](https://github.com/mapleDevJS/netspeed-cli/blob/v0.14.1/src/download.rs#L158),
 [`upload.rs`](https://github.com/mapleDevJS/netspeed-cli/blob/v0.14.1/src/upload.rs#L195) and
@@ -185,6 +191,17 @@ early stream end. Read `*_cv`, the gap between average and sustained, and
 
 Throughput values in JSON and JSONL are in bit/s.
 
+**Sustained can read well above the average.** It trims stalls by design, so on a
+link with dips it reports the rate while data is flowing, not the rate over the
+phase. That is intended, and it is why the average and median are reported next to it.
+The gap can be large on real servers. The published four-server check (raw TCP, builds
+after 0.14.1) found sustained at 1.2 to 2.8 times the average for upload and 1.06 to
+1.64 for download (loopback: 1.01); see
+[`benchmarks/RESULTS.md`](../benchmarks/RESULTS.md#four-server-check). Confidence does
+not account for variance: that data shows no threshold that separates a bursty upload
+from ordinary download variation. Quote the average or median alongside sustained,
+and prefer them for raw upload.
+
 ### Worked example
 
 A synthetic download has 12 consecutive 50 ms intervals that cover the whole
@@ -280,6 +297,13 @@ has one row with server, timestamp, distance, ping, jitter, packet loss, the
 median, transport, sample count, confidence or termination reason, so a CSV row is
 not enough to judge comparability.
 
+**Display headline.** The default report headlines the **sustained** value and falls
+back to the average when a phase has no sustained value. In 0.14.1, `--format
+dashboard` headlined the **average**. **Unreleased:** the dashboard headlines
+sustained like the default, and prints a note with the average when a raw TCP
+upload's sustained value is at least 1.3 times its average. These are display
+changes only: no metric, JSON field, grade or confidence changes.
+
 ## Latency under load and bufferbloat
 
 - **Load**: the download and upload transfers themselves. There is no separate
@@ -315,9 +339,12 @@ under 50 ms, D under 100 ms, otherwise F. Both are heuristics.
 ## Grades and ratings
 
 All grades below are **interpretations** (see [Scope and status](#scope-and-status)).
-Throughput grades are computed from `download` / `upload` (the **average**, in Mbit/s),
+Throughput grades are computed from `download` / `upload` (the phase **average**),
 **not** from the sustained value
 ([`result_processor.rs`](https://github.com/mapleDevJS/netspeed-cli/blob/v0.14.1/src/result_processor.rs#L40)).
+Those fields hold bit/s, like `download_avg_bps` and `upload_avg_bps`; the grader
+divides by 1,000,000 and compares **Mbit/s** with the thresholds below. For example,
+a JSON `download` of `100000000` (bit/s) is 100 Mbit/s when it is graded.
 The same run can therefore show a sustained headline above the speed its grade
 reflects. Changing the grade input would be a major methodology change.
 
@@ -406,8 +433,11 @@ are recorded:
 
 Transfer details that are not metric definitions can change between crate
 versions without a methodology bump. Examples are the server list and selection
-in 0.14.1, and the size of raw protocol commands. Compare the crate version as
-well as `methodology_version`.
+in 0.14.1, and the size of raw protocol commands (see
+[Changes after 0.14.1](#changes-after-0141-unreleased)). Raw TCP results from before
+and after that change are not like-for-like: single-stream raw upload against the
+bundled loopback server rose from 43.4% to 75.6% of `iperf3`. Compare the crate
+version, and for an unreleased build the commit, as well as `methodology_version`.
 
 The fields not in the result make JSON from the default and fixed-duration modes
 look alike. CSV has fewer fields still; see [Reported fields and units](#reported-fields-and-units).
@@ -420,9 +450,10 @@ they were produced.
 - **Byte cap.** At measured rates above roughly 430 Mbit/s, the default cap
   ends the phase before 5 s (`max_bytes`, `low` confidence). A fixed duration
   gives the test a longer window and can increase traffic.
-- **Raw TCP connection setup inside the window.** See the measurement-clock row in
-  [Download and upload](#download-and-upload). It lowers the raw TCP average and
-  can add zero-rate samples, most visibly on short or high-latency runs.
+- **Raw TCP connection setup inside the window (0.14.1).** See the measurement-clock
+  row in [Download and upload](#download-and-upload). In 0.14.1 it lowers the raw TCP
+  average and can add zero-rate samples, most visibly on short or high-latency runs.
+  Fixed in the unreleased build.
 - **Inferred termination reason.** `duration` does not prove the full window
   elapsed; see [Termination](#termination).
 - **HTTP overhead.** The default transport is HTTP with per-request overhead.
@@ -445,7 +476,8 @@ they were produced.
   small (8 probes), so both are coarse.
 - **Heuristic grades.** Thresholds are opinionated, were not derived from a
   standard, and use the average rather than the sustained throughput.
-- **Validation.** No benchmark was published for 0.14.1; see below.
+- **Validation.** Published benchmarks cover one macOS host and compare against
+  `iperf3` only; see [Validation](#validation-benchmark-suite).
 
 ## Differences from Ookla Speedtest
 
@@ -462,7 +494,7 @@ differences:
 See [Ookla's public measurement guide](https://ooklaserver.org/help/guides/how-does-speedtest-measure-my-network-speeds)
 for its description of the Speedtest service. Any statement that netspeed-cli
 matches Ookla would need a published, reproducible benchmark in this repository.
-There is none.
+The only published benchmark compares against `iperf3`, not Ookla.
 
 ## Validation: benchmark suite
 
@@ -472,11 +504,28 @@ with a fixed duration to measure the effect of the test settings. The results
 template requires raw data, the environment, and observed limitations. The
 harness README documents the conditions for the optional Ookla script.
 
-**Status for 0.14.1:** at the `v0.14.1` tag,
-[`benchmarks/RESULTS.md`](../benchmarks/RESULTS.md) reports **no published run**.
-Nothing in this document has been validated against `iperf3` or any other tool for
-this release. Benchmarks published after 0.14.1 were measured with later builds,
-whose raw TCP command sizes differ. They do not describe 0.14.1 raw TCP results.
+**Status.** At the `v0.14.1` tag, [`benchmarks/RESULTS.md`](../benchmarks/RESULTS.md)
+reported **no published run**: nothing about 0.14.1 had been validated against
+`iperf3` or any other tool. Since then, results have been published for one macOS
+host: a loopback comparison with `iperf3` (raw data in
+[`benchmarks/published/`](../benchmarks/published/20261216T034937Z/)) and before/after
+checks against four speedtest.net servers. They are labelled `netspeed-cli 0.14.1`,
+but only the first two loopback runs (commits `5020e88` and `23c190d`) used source
+identical to the tag. Later runs used the unreleased raw-command changes.
+
+What those results do and do not show:
+
+- On loopback, one stream each, the sustained value read **below** `iperf3`: 82.5%
+  (download) and 75.6% (upload, after the raw-upload change; 43.4% before it). They
+  do **not** show that the sustained definition matches `iperf3`. They show the
+  measurement is repeatable (spread 0.1% to 2.5%) and document a gap whose cause has
+  not been established.
+- Four-stream ratios above 100% reflect `iperf3 -P 4` degrading on that host and are not
+  evidence of higher accuracy.
+- Real-server runs validate nothing about accuracy: no reference tool ran on the
+  same path.
+- An earlier run compared different stream counts and is kept, labelled, in the same
+  file.
 
 A synthetic example such as the [worked example](#worked-example) verifies only
 that the reported values follow from the samples. Agreement with another tool can
@@ -506,11 +555,30 @@ Commitments:
    version `1.0.0`. A missing field does not establish the original version
    or the settings under which that result was recorded.
 
+## Changes after 0.14.1 (unreleased)
+
+Present on the development branch, not in the 0.14.1 release. None changes a metric
+definition, a reported field, a grade input or the confidence rule, so the
+methodology version is unchanged. They do change measured values on raw TCP, so
+results are not like-for-like across them.
+
+| Change | Effect |
+|---|---|
+| Raw upload: 512 KiB first command, then 4 MiB per command | Fewer idle round trips on fast links. Loopback single-stream upload 47.8 to 83.2 Gbit/s; one real server 449.7 to 1,038.6 Mbit/s average with default streams. HTTP is unaffected. |
+| Raw download: 4 MiB per `DOWNLOAD` command (was 1 MiB) | Single-stream real-server download rose 39% to 78% on four servers, default streams 6% to 21%. Upload is unaffected. |
+| Raw TCP connects and handshakes before the measurement clock and deadline start | Connection setup no longer counts in the raw TCP average, and a slow handshake can no longer use up the phase deadline. Raises raw TCP averages, most on short or high-latency runs: with a synthetic 150 ms and 400 ms handshake delay and 5 s phases, the old window lost about 4% and 9% and the new one under 1% ([results](../benchmarks/RESULTS.md#raw-tcp-connect-outside-the-measurement-window)). Not measured on real servers. HTTP is unaffected. |
+| `--format dashboard` headlines sustained; bursty-upload note | Display only (see [Reported fields and units](#reported-fields-and-units)). |
+
+Evidence and limits are in [`benchmarks/RESULTS.md`](../benchmarks/RESULTS.md).
+
 ## Version history
 
 | Version | Crate | Change |
 |---|---|---|
 | 1.0.0 | 0.14.0 | First versioned statement of the existing definitions and first release to emit `methodology_version`. |
+
+The raw TCP command-size changes listed above leave the version at 1.0.0 because they
+are transfer details, not definitions; see [Comparing runs](#comparing-runs).
 
 Documentation errata for 0.14.1 (no change to measurement behavior or to the
 emitted version): HTTP probe timing and success rule; the meaning of `packet_loss`;

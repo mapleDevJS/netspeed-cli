@@ -2,10 +2,10 @@
 #
 # Compare netspeed-cli with iperf3 on one controlled link.
 #
-# Per run it measures, in this order and never concurrently:
+# Per run it measures, in this order and never concurrently (tools interleaved):
 #   1. iperf3 download   (iperf3 -R: server sends, client receives)
-#   2. iperf3 upload     (client sends, server receives)
-#   3. netspeed-cli      (--protocol raw, download then upload, same host)
+#   2. netspeed-cli      (--protocol raw, download then upload, same host)
+#   3. iperf3 upload     (client sends, server receives)
 #
 # Raw data, the environment and a summary are written to
 # benchmarks/results/<UTC timestamp>/. See benchmarks/README.md.
@@ -19,6 +19,11 @@
 #   IPERF_OMIT     iperf3 -O warm-up seconds               (default 0)
 #   NS_PROTOCOL    netspeed-cli --protocol: raw | http | auto (default raw).
 #                  Use http to quantify the HTTP transport overhead.
+#   NS_SINGLE      1 = pass --single to netspeed-cli (one TCP connection per
+#                  direction)                              (default 0: its default,
+#                  4 streams). Pair it with IPERF_STREAMS so both tools use the
+#                  same number of connections.
+#   IPERF_STREAMS  iperf3 -P parallel streams              (default 1, iperf3's default)
 #   START_SERVERS  1 = start iperf3 -s and bench_server here (default: 1 for a
 #                  local HOST, 0 otherwise: start them on HOST yourself)
 #   BUILD          0 = skip cargo build                    (default 1)
@@ -35,6 +40,8 @@ IPERF_PORT="${IPERF_PORT:-5201}"
 NS_PORT="${NS_PORT:-8080}"
 IPERF_OMIT="${IPERF_OMIT:-0}"
 NS_PROTOCOL="${NS_PROTOCOL:-raw}"
+NS_SINGLE="${NS_SINGLE:-0}"
+IPERF_STREAMS="${IPERF_STREAMS:-1}"
 BUILD="${BUILD:-1}"
 RESULTS_ROOT="${RESULTS_ROOT:-${ROOT}/benchmarks/results}"
 
@@ -66,6 +73,13 @@ fi
 if ! is_int "${IPERF_OMIT}"; then
     die "IPERF_OMIT must be a non-negative integer"
 fi
+if ! is_int "${IPERF_STREAMS}" || ((IPERF_STREAMS < 1)); then
+    die "IPERF_STREAMS must be a positive integer"
+fi
+case "${NS_SINGLE}" in
+    0 | 1) ;;
+    *) die "NS_SINGLE must be 0 or 1" ;;
+esac
 if ! is_int "${IPERF_PORT}" || ! is_int "${NS_PORT}"; then
     die "ports must be integers"
 fi
@@ -136,7 +150,7 @@ wait_for_port "${HOST}" "${NS_PORT}" || die "no bench_server answering on ${HOST
 echo "==> Recording environment"
 HOST="${HOST}" RUNS="${RUNS}" DURATION="${DURATION}" IPERF_OMIT="${IPERF_OMIT}" \
     IPERF_PORT="${IPERF_PORT}" NS_PORT="${NS_PORT}" START_SERVERS="${START_SERVERS}" \
-    NS_PROTOCOL="${NS_PROTOCOL}" \
+    NS_PROTOCOL="${NS_PROTOCOL}" NS_SINGLE="${NS_SINGLE}" IPERF_STREAMS="${IPERF_STREAMS}" \
     NETSPEED="${NETSPEED}" ROOT="${ROOT}" python3 - "${OUT}/meta.json" <<'PY'
 import json, os, platform, re, subprocess, sys, datetime
 
@@ -206,32 +220,53 @@ meta = {
     "iperf3_port": int(os.environ["IPERF_PORT"]),
     "bench_server_port": int(os.environ["NS_PORT"]),
     "netspeed_protocol_requested": os.environ["NS_PROTOCOL"],
+    "netspeed_single_connection": os.environ["NS_SINGLE"] == "1",
+    "iperf3_parallel_streams": int(os.environ["IPERF_STREAMS"]),
     "netspeed_command": f"netspeed-cli --server-url http://{host}:{os.environ['NS_PORT']} "
                         f"--protocol {os.environ['NS_PROTOCOL']} --duration {os.environ['DURATION']}s "
-                        "--format json --no-history",
+                        + ("--single " if os.environ["NS_SINGLE"] == "1" else "")
+                        + "--format json --no-history",
 }
 with open(sys.argv[1], "w") as handle:
     json.dump(meta, handle, indent=2, sort_keys=True)
     handle.write("\n")
 PY
 
+# Run one measured command with stdout/stderr sent to files, and append its UTC start
+# and end time, exit code and exact command line to ${OUT}/run.log.
+run_logged() {
+    local out="$1" err="$2" start end rc=0
+    shift 2
+    start="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    "$@" >"${out}" 2>"${err}" || rc=$?
+    end="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    printf '%s\t%s\texit=%d\t%s\n' "${start}" "${end}" "${rc}" "$*" >>"${OUT}/run.log"
+    return "${rc}"
+}
+printf 'start_utc\tend_utc\texit\tcommand (stdout -> *.json, stderr -> *.err)\n' >"${OUT}/run.log"
+
+ns_single_args=()
+if [[ "${NS_SINGLE}" == 1 ]]; then
+    ns_single_args=(--single)
+fi
+
 failures=0
 for ((i = 1; i <= RUNS; i++)); do
     echo "==> Run ${i}/${RUNS}: iperf3 download"
-    iperf3 -c "${HOST}" -p "${IPERF_PORT}" -t "${DURATION}" -O "${IPERF_OMIT}" -R -J \
-        >"${OUT}/iperf3-download-${i}.json" 2>"${OUT}/iperf3-download-${i}.err" ||
+    run_logged "${OUT}/iperf3-download-${i}.json" "${OUT}/iperf3-download-${i}.err" \
+        iperf3 -c "${HOST}" -p "${IPERF_PORT}" -t "${DURATION}" -P "${IPERF_STREAMS}" -O "${IPERF_OMIT}" -R -J ||
         { echo "    iperf3 download run ${i} failed (see ${OUT}/iperf3-download-${i}.err)" >&2; failures=$((failures + 1)); }
 
-    echo "==> Run ${i}/${RUNS}: iperf3 upload"
-    iperf3 -c "${HOST}" -p "${IPERF_PORT}" -t "${DURATION}" -O "${IPERF_OMIT}" -J \
-        >"${OUT}/iperf3-upload-${i}.json" 2>"${OUT}/iperf3-upload-${i}.err" ||
-        { echo "    iperf3 upload run ${i} failed (see ${OUT}/iperf3-upload-${i}.err)" >&2; failures=$((failures + 1)); }
-
     echo "==> Run ${i}/${RUNS}: netspeed-cli (--protocol ${NS_PROTOCOL}, ${DURATION}s per direction)"
-    "${NETSPEED}" --server-url "http://${HOST}:${NS_PORT}" --protocol "${NS_PROTOCOL}" \
-        --duration "${DURATION}s" --format json --no-history --no-live-ui \
-        >"${OUT}/netspeed-${i}.json" 2>"${OUT}/netspeed-${i}.err" ||
+    run_logged "${OUT}/netspeed-${i}.json" "${OUT}/netspeed-${i}.err" \
+        "${NETSPEED}" --server-url "http://${HOST}:${NS_PORT}" --protocol "${NS_PROTOCOL}" \
+        --duration "${DURATION}s" ${ns_single_args[@]+"${ns_single_args[@]}"} --format json --no-history --no-live-ui ||
         { echo "    netspeed-cli run ${i} failed (see ${OUT}/netspeed-${i}.err)" >&2; failures=$((failures + 1)); }
+
+    echo "==> Run ${i}/${RUNS}: iperf3 upload"
+    run_logged "${OUT}/iperf3-upload-${i}.json" "${OUT}/iperf3-upload-${i}.err" \
+        iperf3 -c "${HOST}" -p "${IPERF_PORT}" -t "${DURATION}" -P "${IPERF_STREAMS}" -O "${IPERF_OMIT}" -J ||
+        { echo "    iperf3 upload run ${i} failed (see ${OUT}/iperf3-upload-${i}.err)" >&2; failures=$((failures + 1)); }
 done
 
 echo "==> Summarizing"

@@ -59,7 +59,7 @@ netspeed-cli is a Rust-based command line tool for estimating internet bandwidth
 
 Runtime behavior highlights:
 - CLI configuration precedence is `CLI flags > config file > built-in defaults`.
-- Speedtest server URLs from the XML feed are normalized internally, so latency, download, and upload endpoints are derived from the same canonical server definition.
+- Speedtest server URLs from the speedtest.net JSON server list are normalized internally, so latency, download, and upload endpoints are derived from the same canonical server definition.
 - Corrupted local history files fail safely instead of being silently overwritten.
 - Human-readable formats output to **stderr** (so they don't interfere with pipes); machine-readable formats (JSON, JSONL, CSV) output to **stdout**.
 
@@ -67,15 +67,15 @@ Runtime behavior highlights:
 
 Download and upload each warm connections for up to one second (16 MiB total), then measure for up to five seconds (256 MiB total). Upload payloads adapt from 200 KB to 2 MB to reduce request overhead. These caps apply across all streams, including `--single`; hitting a data cap ends the phase early. Download bytes are capped as response chunks arrive. Warm-up is excluded from measured bytes and samples. Upload bytes are counted as HTTP consumes request-body chunks, excluding warm-up traffic; at least one request must complete successfully. Slow requests are cancelled at the phase deadline.
 
-For gigabit+ measurements, `--protocol raw` selects the Speedtest.net raw TCP socket transport on port 8080; HTTP remains the default. Raw mode fails with a diagnostic if the socket endpoint is unavailable. `--protocol auto` tries raw TCP and prints a warning before falling back to HTTP. Raw TCP is opt-in because server and network support varies.
+For gigabit+ measurements, `--protocol raw` selects the Speedtest.net raw TCP socket transport on the server URL's port (8080 when the URL has none); HTTP remains the default. Raw mode fails with a diagnostic if the socket endpoint is unavailable. `--protocol auto` tries raw TCP and prints a warning before falling back to HTTP. Raw TCP is opt-in because server and network support varies.
 
 Use `--duration 30s` to run each measurement phase for that wall-clock duration, or `--unlimited-bytes` to remove the byte cap while retaining a 120 second safety timeout. Duration runs also have a 120 second hard ceiling. These modes can transfer substantially more data and are intended for controlled sustained-throughput tests. Example: `netspeed-cli --protocol raw --duration 30s`.
 
 ### Measurement methodology
 
-Warm-up traffic is excluded from measurement. Throughput is sampled at intervals during the measurement phase, including zero-throughput stalls. The report retains the arithmetic mean (`avg_bps`) for compatibility, and reports the median, P90, peak, sample count, and a sustained headline. Sustained throughput sorts the interval samples, discards the bottom 30% and top 10%, then takes the 90th percentile of the remaining middle band. With fewer than five samples it falls back to the median. Confidence is low when fewer than ten samples are available or the 256 MiB byte cap ended the phase; capped phases therefore explicitly warn that the limit constrained the evidence. These statistics describe the observed run and are not a guarantee of long-term service performance.
+Warm-up traffic is excluded from measurement. Throughput is sampled at intervals during the measurement phase, including zero-throughput stalls. The report keeps the phase average (total measured bytes × 8 divided by the measurement time, `*_avg_bps`; not the mean of the interval samples) for compatibility, and reports the median, P90, peak, sample count, and a sustained headline. Sustained throughput sorts the interval samples, discards the bottom 30% and top 10%, then takes the 90th percentile of the remaining middle band. With fewer than five samples it falls back to the median. Confidence is low when fewer than ten samples are available or the 256 MiB byte cap ended the phase; capped phases therefore explicitly warn that the limit constrained the evidence. These statistics describe the observed run and are not a guarantee of long-term service performance.
 
-JSON/JSONL preserve the existing fields and add `transport`, `download_sustained_bps` / `upload_sustained_bps`, median and P90 fields, per-phase sample counts and confidence, and per-phase `termination_reason` (`max_bytes`, `duration`, or `safety_timeout`). `sustained_bps` and `median_bps` are download aliases for consumers that want the headline metric without a direction prefix. Prefer sustained throughput for the headline; `download` / `upload` and `*_avg_bps` remain arithmetic means for backward compatibility.
+JSON/JSONL preserve the existing fields and add `transport`, `download_sustained_bps` / `upload_sustained_bps`, median and P90 fields, per-phase sample counts and confidence, and per-phase `termination_reason` (`max_bytes`, `duration`, or `safety_timeout`). `sustained_bps` and `median_bps` are download aliases for consumers that want the headline metric without a direction prefix. Prefer sustained throughput for the headline; `download` / `upload` and `*_avg_bps` remain the phase average (bit/s) for backward compatibility.
 
 Latency under load is measured concurrently with each transfer, and reported durations include setup and upload warm-up. Speeds, ping, jitter, and transfer diagnostics are measurements from this run; grades, ratings, and the short conclusion are calculations that depend on the selected profile and are not provider-certified service grades.
 
@@ -91,7 +91,7 @@ netspeed-cli is a young, community-maintained project and is not certified by an
 | **Shareable, verifiable results** | `--share` publishes a result to a result service you choose, or writes a self-contained HTML report with a SHA-256 content hash and an optional Ed25519 signature. Opt-in; nothing is uploaded or written without it. | [Sharing a result](#sharing-a-result), [`docs/SHARE_SERVER.md`](docs/SHARE_SERVER.md) |
 | **Transparent benchmarks** | A reproducible harness comparing netspeed-cli with `iperf3` on a controlled link, publishing raw data and the cases where netspeed-cli loses. | [`benchmarks/`](benchmarks/README.md), [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md) |
 
-Be clear about the current state: the benchmark harness is in the repository, but **no comparison run has been published yet** (see [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md)). Until one is, nothing here claims that netspeed-cli's numbers match `iperf3`, Ookla Speedtest, or any other tool. Grades are heuristic interpretations, not provider-certified.
+The published benchmark ([`benchmarks/RESULTS.md`](benchmarks/RESULTS.md)) is a loopback comparison on one macOS host. With one stream per tool, netspeed-cli's raw transport read **lower** than `iperf3` (82.5 % download, 75.6 % upload; upload was 43.4 % before a raw-upload fix), and the results page lists that and every other unfavorable finding with the raw data. It also records that its first run was not like-for-like and was corrected. It shows repeatability, not equivalence: nothing here claims that netspeed-cli's numbers match `iperf3`, Ookla Speedtest, or any other tool. Grades are heuristic interpretations, not provider-certified.
 
 ## Installation
 
@@ -221,6 +221,9 @@ netspeed-cli --show-config-path
 | `--list` | List available servers |
 | `--server ID` | Test against specific server (can be used multiple times) |
 | `--exclude ID` | Exclude server from selection (can be used multiple times) |
+| `--protocol PROTO` | Transfer protocol: `http`, `raw`, `auto` (default: `http`). `raw` uses the speedtest.net socket protocol on the server's port (8080 by default) for gigabit-class links; `auto` tries raw first and falls back to HTTP with a warning |
+| `--duration DURATION` | Run each measurement phase for a fixed time (for example `10s`, `30s`), instead of the default 256 MiB byte cap; capped at 120 seconds |
+| `--unlimited-bytes` | Remove the 256 MiB byte cap; a 120-second safety timeout still applies |
 | `--source IP` | Bind to source IP address |
 | `--timeout SEC` | HTTP timeout in seconds (default: 10, range: 1-300) |
 | `--theme THEME` | Color theme: `dark`, `light`, `high-contrast`, `monochrome` (default: `dark`) |

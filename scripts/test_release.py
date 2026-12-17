@@ -5,6 +5,7 @@ import subprocess
 import tempfile
 import unittest
 
+FIXTURE_IDENTITY = ("-c", "user.name=Test", "-c", "user.email=test@example.invalid")
 SCRIPT = Path(__file__).with_name("validate-release.py").resolve()
 spec = importlib.util.spec_from_file_location("validate_release", SCRIPT)
 release = importlib.util.module_from_spec(spec)
@@ -17,8 +18,6 @@ class ReleaseValidationTests(unittest.TestCase):
         self.previous = os.getcwd()
         os.chdir(self.temp.name)
         self.git("init", "-b", "main")
-        self.git("config", "user.email", "test@example.invalid")
-        self.git("config", "user.name", "Test")
         Path("Cargo.toml").write_text('[package]\nname = "test"\nversion = "1.2.3"\n')
         self.git("add", "Cargo.toml")
         self.git("commit", "-m", "fixture")
@@ -30,7 +29,8 @@ class ReleaseValidationTests(unittest.TestCase):
         self.temp.cleanup()
 
     def git(self, *args):
-        subprocess.run(["git", *args], check=True, capture_output=True)
+        # Pass the fixture identity per command: nothing is ever written to a repo's config.
+        subprocess.run(["git", *FIXTURE_IDENTITY, *args], check=True, capture_output=True)
 
     def test_matching_version(self):
         self.assertEqual(release.validate("v1.2.3"), "1.2.3")
