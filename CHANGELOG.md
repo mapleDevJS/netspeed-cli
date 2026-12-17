@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A light `tests.yml` workflow runs `cargo test` on Ubuntu for pushes and pull requests to `develop`
+  and `main`, so every commit on a shared branch has an automatic test run. All other non-release
+  workflows stay manual-only, and the full gate is still the local `just ci-local`.
 - The pre-push hook runs a light `just docs-check` for pushes that change only documentation
   files, instead of the full `just ci-local` gate. `NETSPEED_FULL_GATE=1` forces the full gate.
 - The pre-push hook skips the gate for a push with no tree change, such as a sync merge,

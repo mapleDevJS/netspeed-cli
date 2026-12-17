@@ -74,7 +74,7 @@ permissions:
 with the job keeping `security-events: write` and the `pull_request` (not
 `pull_request_target`) trigger so untrusted PR code never runs with a privileged token.
 That swap needs the owner's approval; this document does not change the setting and
-the repository's manual-only workflow policy (see CONTRIBUTING.md) stays as it is.
+the repository's workflow policy (see CONTRIBUTING.md) stays as it is.
 
 ## Scorecard SAST
 
