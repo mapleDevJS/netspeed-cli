@@ -253,6 +253,9 @@ jobs:
             found && /^## / { exit }
             found { print }
           ' CHANGELOG.md > release-notes.md
+          # Relative links (for example benchmarks/RESULTS.md) resolve against the
+          # release page and break there, so point them at the tagged tree.
+          sed -E -i "s#\]\((\./)?([^):#/][^):]*)\)#](https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/\2)#g" release-notes.md
           if ! grep -q '[^[:space:]]' release-notes.md; then
             echo "::error::Missing release notes for ${TAG}."
             exit 1

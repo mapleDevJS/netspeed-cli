@@ -2,7 +2,12 @@
 
 Brief description of changes made.
 
-Fixes #(issue)
+Refs #(issue)
+
+<!-- Use `Closes #N` only for a PR into main: GitHub closes issues only when the
+change reaches the default branch. For PRs into develop, use `Refs #N`; shipped
+issues are closed after the release with scripts/close_shipped_issues.py
+(see CONTRIBUTING.md, Issues). -->
 
 ## Type of Change
 
