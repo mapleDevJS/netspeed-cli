@@ -1,55 +1,67 @@
 # Branch Protection Setup — SEC-04 Runbook
 
 ## Context
-Branch protection prevents force-pushes, requires CI to pass, and enforces code review.
 
-## Steps (GitHub UI)
+Branch protection blocks force-pushes and deletions of the long-lived branches and
+decides which checks a pull request must pass. The project has one maintainer, so
+required approvals stay at 0; [review-policy.md](review-policy.md) explains why and
+holds the ruleset to apply once a second reviewer exists.
 
-### 1. Enable for `main` branch
+Only two long-lived branches exist: `main` (releases) and `develop` (integration).
+There is no `staging` branch.
 
-1. Go to: `https://github.com/mapleDevJS/netspeed-cli/settings/branches`
-2. Click **"Add rule"** for branch: `main` (or `master`)
-3. Enable these settings:
-   - ✅ **Require a pull request before merging**
-     - Required approvals: `1`
-     - ✅ Require approvals
-     - ✅ Dismiss stale pull request approvals when new commits are pushed
-   - ✅ **Require status checks to pass before merging**
-     - ✅ Require branches to be up to date before merging
-     - Required status checks: `CI` (or `quick-checks`, `build`, `test`)
-   - ✅ **Require conversation resolution before merging**
-   - ✅ **Restrict who can push to matching branches** (optional — only admins)
-   - ✅ **Do not allow bypassing the above settings**
-   - ✅ **Require linear history** (prevents merge commits — use rebase/squash)
-   - ✅ **Restrict pushes that create new branches** (optional)
-4. Click **"Save changes"**
+## Current settings (read from the GitHub API on 2026-12-17)
 
-### 2. Enable for `staging` branch
+| Setting | `main` | `develop` |
+|---|---|---|
+| Pull request required | Yes, 0 approvals, stale approvals dismissed | Yes, 0 approvals |
+| Required status checks | None | `license/cla` |
+| Require branch up to date | Yes | No |
+| Conversation resolution | Required | Not required |
+| Linear history | Required | Not required |
+| Applies to admins | Yes | No |
+| Force-push and deletion | Blocked | Blocked |
 
-Repeat step 1 for branch `staging` with the same settings.
+## Check names you can require
 
-### 3. Enable for `develop` branch
+Only checks that run on every pull request can be required. `ci.yml`, CodeQL's
+manual workflow and the other `workflow_dispatch` workflows do not, so requiring
+`CI` would block every merge.
 
-Repeat step 1 for branch `develop` with the same settings.
+| Check | Comes from | Runs on |
+|---|---|---|
+| `Test (ubuntu-latest)` | `.github/workflows/tests.yml` | Pushes and PRs to `develop` and `main` |
+| `license/cla` | CLA Assistant app | Every PR |
+| `Analyze (rust)`, `Analyze (actions)`, `Analyze (python)`, `Analyze (ruby)` | CodeQL default setup | Every PR |
+
+## Suggested changes (owner decision, not applied)
+
+1. Add `Test (ubuntu-latest)` as a required check on `main` and `develop`, so a
+   failing test run blocks the merge instead of only showing red.
+2. Add `license/cla` as a required check on `main` too, as step 4 of the CLA section
+   below already says.
+3. Turn on **Automatically delete head branches** (Settings → General) so merged
+   release and feature branches do not pile up.
+
+To apply 1 and 2 in the GitHub UI: Settings → Branches → edit the rule for the branch →
+**Require status checks to pass before merging** → search for the check name → Save.
+To undo, remove the check from the list.
 
 ## Verification
 
-After enabling, test the rules:
-
 ```bash
-# Should fail — direct push to main blocked
+# Should fail: direct push to main is blocked
 git checkout main
 echo "test" >> README.md
 git commit -am "test: direct push"
-git push origin main  # Should be rejected by GitHub
+git push origin main  # rejected by GitHub
 
-# Should succeed — via PR
+# Should succeed: through a PR
 git checkout -b test/pr-flow
 echo "test" >> README.md
 git commit -am "test: PR flow"
 git push origin test/pr-flow
-# Create PR: test/pr-flow → main
-# Wait for CI to pass, then merge
+# Open a PR into develop, wait for the required checks, then close it unmerged
 ```
 
 ## CLA Assistant (owner-only setup)
@@ -79,7 +91,8 @@ external PR and before tagging v0.14.0:
 4. Close the test PR without merging.
 
 ## Expected Result
-- Direct pushes to `main`, `staging`, `develop` are blocked
-- All changes must go through PRs with passing CI
-- No force-pushes allowed
-- Linear git history (no merge bubbles)
+
+- Direct pushes to `main` and `develop` are blocked.
+- Every change reaches them through a PR that passes the required checks.
+- No force-pushes or deletions of either branch.
+- `main` keeps a linear history.
