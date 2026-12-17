@@ -8,6 +8,12 @@ Command line interface for testing internet bandwidth using speedtest.net
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18288/badge)](https://www.bestpractices.dev/projects/18288)
 
+> **Windows testers wanted (10 minutes).** Have Windows 10 or 11 on an x64 PC? Try a fresh install and one run in Windows Terminal. No Rust or coding needed. [Share how it went in Discussion #200](https://github.com/mapleDevJS/netspeed-cli/discussions/200).
+
+[![Support Netspeed CLI with a one-time tip on Ko-fi](https://img.shields.io/badge/Support_on_Ko--fi-8B2942?style=for-the-badge&logo=kofi&logoColor=white)](https://ko-fi.com/netspeedcli)
+
+One-time tips help test releases across platforms. Netspeed CLI stays free.
+
 ## Quick start
 
 Install from crates.io and run a test:
@@ -606,7 +612,3 @@ documentation or other changes, you must agree to the
 [Contributor License Agreement](CLA.md) first (a bot prompts you on your first pull
 request). You keep your copyright; the CLA only lets the maintainer also offer the
 code under other terms in the future. See [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## Support
-
-If Netspeed CLI saved you time, [support its maintenance and testing on Ko-fi](https://ko-fi.com/netspeedcli). Support is optional; the CLI stays free.
