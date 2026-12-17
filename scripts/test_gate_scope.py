@@ -114,6 +114,45 @@ class PushScopeTest(unittest.TestCase):
         self.repo.commit("nested")
         self.assertEqual(self.scope(), "full")
 
+    def test_release_workflow_change_is_tooling(self):
+        self.repo.write(".github/workflows/security-scorecard.yml", "name: x\n")
+        self.repo.commit("scorecard workflow")
+        self.assertEqual(self.scope(), "tooling")
+
+    def test_tooling_plus_docs_is_tooling(self):
+        self.repo.write("scripts/prepare-release.py", "print(1)\n")
+        self.repo.write("docs/guide.md", "guide v2\n")
+        self.repo.commit("both")
+        self.assertEqual(self.scope(), "tooling")
+
+    def test_new_script_test_file_is_tooling(self):
+        self.repo.write("scripts/test_something.py", "x = 1\n")
+        self.repo.commit("test")
+        self.assertEqual(self.scope(), "tooling")
+
+    def test_tooling_plus_source_is_full(self):
+        self.repo.write(".github/dependabot.yml", "version: 2\n")
+        self.repo.write("src/main.rs", "fn main() { println!(); }\n")
+        self.repo.commit("mixed")
+        self.assertEqual(self.scope(), "full")
+
+    def test_gate_defining_files_are_full(self):
+        for name in (
+            ".github/workflows/ci.yml",
+            "scripts/ci-checks.sh",
+            "scripts/pre-push.sh",
+            "scripts/push-scope.sh",
+            "scripts/act-local.sh",
+            "Justfile",
+        ):
+            with self.subTest(name=name):
+                repo = TempRepo()
+                self.addCleanup(repo.close)
+                repo.write(name, "x\n")
+                repo.commit(name)
+                result = repo.run(PUSH_SCOPE, "")
+                self.assertEqual(result.stdout.strip(), "full")
+
     def test_force_full_gate_overrides_empty(self):
         self.repo.commit("empty")
         self.assertEqual(self.scope(NETSPEED_FULL_GATE="1"), "full")
