@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+
+- Document the review policy for a solo maintainer, static-analysis coverage, and an OpenSSF
+  Best Practices assessment (`docs/review-policy.md`, `docs/static-analysis.md`,
+  `docs/openssf-best-practices.md`). `SECURITY.md` no longer lists a stale supported version.
+
 ## [0.15.0] - 2026-12-17
 
 ### Changed

@@ -166,6 +166,15 @@ cannot judge explanatory prose such as how servers are selected, so review that 
 hand and record it in the PR. Never edit `--help` to match the README; the code is the
 source of truth.
 
+### Review
+
+The project has one maintainer, so independent human review is not available. Changes to
+network/TLS code, dependencies, CI and release tooling, and security policy get an
+automated review and the checks listed in [docs/review-policy.md](docs/review-policy.md),
+which also covers the emergency exception and the repository ruleset to apply once a
+second reviewer exists. Static-analysis coverage is described in
+[docs/static-analysis.md](docs/static-analysis.md).
+
 ### Pull request verification record
 
 Repository YAML workflows do not run automatically for pull requests. Before
@@ -249,6 +258,8 @@ The README includes live version badges that auto-update on every release:
 
 ## Testing Guidelines
 
+- New functionality and bug fixes come with tests in the same PR. A PR that adds behavior
+  without a test must say why in its description.
 - Write unit tests for pure functions
 - Write integration tests for CLI behavior
 - Use `wiremock` for HTTP mocking in network tests
