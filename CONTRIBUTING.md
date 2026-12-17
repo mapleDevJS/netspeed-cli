@@ -119,7 +119,7 @@ the built `--help`. The base is the remote tip of the branch, or the merge-base 
 
 The benchmark comparison in the full gate (`scripts/bench-compare.sh`) runs only when
 `src/`, `benches/`, `Cargo.toml`, `Cargo.lock`, `build.rs`, `.cargo/`,
-`rust-toolchain.toml` or the benchmark scripts differ from the reference (`main`);
+or `rust-toolchain.toml` differ from the reference (`main`);
 otherwise it would compare a tree against itself and can fail on noise. Set
 `NETSPEED_FORCE_BENCH=1` to force it. Re-run `just install-hooks` to pick up changes to
 the hook.

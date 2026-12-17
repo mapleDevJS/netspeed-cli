@@ -216,6 +216,12 @@ class BenchRelevantTest(unittest.TestCase):
                 repo.commit(name)
                 self.assertEqual(repo.run(BENCH_RELEVANT, "main").returncode, 0)
 
+    def test_benchmark_script_changes_are_skipped(self):
+        self.repo.write("scripts/bench-compare.sh", "echo changed\n")
+        self.repo.write("scripts/check-benchmarks.py", "print(1)\n")
+        self.repo.commit("benchmark tooling only")
+        self.assertEqual(self.relevant(), 1)
+
     def test_benches_change_runs(self):
         self.repo.write("benches/core_benchmarks.rs", "fn main() {}\n")
         self.repo.commit("bench")
