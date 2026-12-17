@@ -25,6 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reported in Discussion #200; it does not replace the native acceptance in #153) and a one-time
   Ko-fi support badge in place of the footer link; add the Ko-fi page to `.github/FUNDING.yml`.
   The CLI, licence and release process are unchanged.
+- `ROADMAP.md` matches the issue tracker: done items (#164, #173) and items closed as not planned
+  (#178, #180, #182) have their own sections. `docs/openssf-best-practices.md` no longer calls
+  `test_continuous_integration` both Met and Unmet: `tests.yml` meets it. The fuzz-harness gap
+  links its issue (#209).
 - Record the OpenSSF Scorecard result after the Passing badge (aggregate 7.9 to 8.1,
   `CII-Best-Practices` 0 to 5) in `docs/static-analysis.md`, and note that its `Fuzzing` score does
   not mean the fuzz harness runs.
