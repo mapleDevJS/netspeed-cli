@@ -23,6 +23,8 @@ Fixes #(issue)
 - [ ] I have updated the documentation (README, Cargo `description`, `--help`, CHANGELOG) for any user-visible change, or explained below why none is needed
 - [ ] I have added my changes to the CHANGELOG under the "Unreleased" section
 
+- [ ] Commit credits reflect the actual contributors or automation; substantial AI assistance is noted below.
+
 ## Testing
 
 Describe the tests you ran to verify your changes:
@@ -34,15 +36,16 @@ Describe the tests you ran to verify your changes:
 
 ## Verification record
 
+- AI assistance (if substantial, name the tool and what it helped produce):
 - Candidate commit SHA:
 - `just ci-local` result:
 - Manual platform workflow, if needed (run link and matching head SHA):
 - Native/platform checks: PASS / FAIL / NOT RUN (include evidence or reason):
 - Accessibility or participant checks, if applicable: PASS / FAIL / NOT RUN:
 
-Repository YAML workflows are manual-only for pull requests; GitHub default
-CodeQL may run separately. Local hooks are bypassable, and missing verification
-evidence is unverified, not an implicit pass.
+The hosted Ubuntu test and GitHub-managed CodeQL checks are separate from the
+local gate. Link only checks that actually ran on the candidate commit; missing
+evidence is unverified. AI attribution is not a review or an approval.
 
 ## Screenshots (if applicable)
 
