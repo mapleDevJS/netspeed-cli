@@ -6,12 +6,17 @@
 #   docs     only allowlisted documentation files changed
 #   tooling  only documentation plus release/security tooling that the full gate would merely
 #            lint and unit-test (see the allowlist below) changed
-#   full     anything else, or anything that cannot be classified
+#   fast     a code or config change that leaves the gate itself alone: the hook runs the native
+#            `just qa` gate (about a minute and a half) and leaves coverage, the publish dry run,
+#            the benchmark comparison and the Docker jobs to `just ci-local` before merge
+#   full     changed files that define the gate itself (see gate_re), or anything that cannot be
+#            classified: the hook runs `just ci-local`
 # With --explain the output is "<scope><TAB><short reason>" instead. Without it the
 # output stays one bare word, because older installed hooks parse exactly that.
 # The base is the remote tip when the branch exists, else the merge-base with
 # origin/develop (then origin/main). NETSPEED_FULL_GATE=1 always prints full.
-# README.md is not on the docs allowlist: scripts/check_readme.py checks it against --help.
+# README.md is not on the docs allowlist: scripts/check_readme.py checks it against --help,
+# which the fast gate (`just qa`) runs as readme-check.
 set -euo pipefail
 explain=false
 if [[ "${1:-}" == --explain ]]; then
@@ -58,13 +63,19 @@ elif ! grep -qvE "$docs_re|$tooling_re" <<<"$changed"; then
   emit tooling 'only documentation and allowlisted release/security tooling changed'
 fi
 
-# Name the files that forced the full gate (first few), and why README is special.
+# Files that change what the gate does (or the Docker jobs only the full gate runs) are validated
+# by the full gate itself, because the fast gate would not exercise them.
+gate_re='^(\.github/workflows/(ci|tests)\.yml|Justfile|rust-toolchain\.toml|deny\.toml'
+gate_re+='|scripts/(ci-checks|pre-push|push-scope|act-local|stage-timer|check-local-ci-tools|bench-compare|bench-relevant|install-hooks)\.sh)$'
+gate_files="$(grep -E "$gate_re" <<<"$changed" || true)"
+if [[ -n "$gate_files" ]]; then
+  shown="$(head -n 3 <<<"$gate_files" | paste -sd ',' - | sed 's/,/, /g')"
+  extra=$(( $(wc -l <<<"$gate_files") - 3 ))
+  [[ "$extra" -le 0 ]] || shown+=" (+$extra more)"
+  emit full "changed files that define the gate itself: $shown"
+fi
 outside="$(grep -vE "$docs_re|$tooling_re" <<<"$changed")"
 shown="$(head -n 3 <<<"$outside" | paste -sd ',' - | sed 's/,/, /g')"
 extra=$(( $(wc -l <<<"$outside") - 3 ))
 [[ "$extra" -le 0 ]] || shown+=" (+$extra more)"
-reason="changed files outside the docs and tooling allowlists: $shown"
-if grep -qx 'README.md' <<<"$outside"; then
-  reason+='; README.md is checked against the built CLI, so it always takes the full gate'
-fi
-emit full "$reason"
+emit fast "changed files outside the docs and tooling allowlists: $shown"

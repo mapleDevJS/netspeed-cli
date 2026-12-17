@@ -20,13 +20,13 @@ cargo fmt --check    # Format check
 just lint            # Format + clippy (mirrors CI exactly)
 just qa              # Native QA: fmt + clippy + tests + docs + package + deny
 just ci-local        # Native full QA + local Ubuntu workflow jobs
-just install-hooks   # Install pre-push hook (runs `just ci-local` before every push)
+just install-hooks   # Install pre-push hook (fast `just qa` for code pushes; `just ci-local` for gate changes)
 netspeed-cli         # Run speed test
 ```
 
 ## Pre-Push Hook
 
-The pre-push hook runs `just ci-local` for the clean checked-out candidate before every push. Install once per clone with `just install-hooks`. Repository workflow files are manual-only outside tag publishing and the light Ubuntu `tests.yml` (`cargo test` on pushes and PRs to develop and main). Hosted default CodeQL is a separate setting. Local Linux and native checks do not establish Windows acceptance.
+The pre-push hook validates the clean checked-out candidate before every push: `just qa` (fast native gate) for code changes, `just ci-local` for changes to the gate itself or when `NETSPEED_FULL_GATE=1`, and light checks for docs/tooling. Run `just ci-local` on the candidate before merging a PR. Install once per clone with `just install-hooks`. Repository workflow files are manual-only outside tag publishing and the light Ubuntu `tests.yml` (`cargo test` on pushes and PRs to develop and main). Hosted default CodeQL is a separate setting. Local Linux and native checks do not establish Windows acceptance.
 
 ## Commit and PR attribution
 

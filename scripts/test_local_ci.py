@@ -117,12 +117,35 @@ class LocalCiHookTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.log.read_text(), "tooling-check\n")
 
-    def test_code_push_runs_complete_gate_when_classifier_present(self):
+    def test_code_push_runs_fast_gate_when_classifier_present(self):
         self.install_scope_script()
         (self.repo / "fixture").write_text("changed\n")
         self.git("commit", "-qam", "code")
         result = self.hook(self.git("rev-parse", "HEAD"))
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.log.read_text(), "qa\n")
+
+    def test_gate_defining_push_runs_complete_gate(self):
+        self.install_scope_script()
+        self.commit_file("Justfile")
+        result = self.hook(self.git("rev-parse", "HEAD"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.log.read_text(), "ci-local\n")
+
+    def test_force_full_gate_overrides_fast_route(self):
+        self.install_scope_script()
+        self.commit_file("src/lib.rs")
+        self.env["NETSPEED_FULL_GATE"] = "1"
+        result = self.hook(self.git("rev-parse", "HEAD"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.log.read_text(), "ci-local\n")
+
+    def test_older_classifier_scope_never_downgrades_unknown_words(self):
+        """An unrecognised scope word still runs the complete gate."""
+        self.install_scope_script()
+        (self.repo / "scripts" / "push-scope.sh").write_text("printf 'mystery\\treason\\n'\n")
+        self.git("commit", "-qam", "odd classifier")
+        result = self.hook(self.git("rev-parse", "HEAD"))
         self.assertEqual(self.log.read_text(), "ci-local\n")
 
     def test_failing_classifier_falls_back_to_complete_gate(self):
@@ -161,8 +184,9 @@ class LocalCiHookTests(unittest.TestCase):
             "empty": (None, "scope=empty (candidate tree equals the push base)", None),
             "docs": ("docs/note.md", "scope=docs (only allowlisted documentation changed)", "docs-check\n"),
             "tooling": ("scripts/test_x.py", "scope=tooling (only documentation and allowlisted", "tooling-check\n"),
-            "readme": ("README.md", "scope=full (changed files outside the docs and tooling allowlists: README.md; README.md is checked", "ci-local\n"),
-            "mixed": ("src/lib.rs", "scope=full (changed files outside the docs and tooling allowlists: src/lib.rs", "ci-local\n"),
+            "readme": ("README.md", "scope=fast (changed files outside the docs and tooling allowlists: README.md)", "qa\n"),
+            "mixed": ("src/lib.rs", "scope=fast (changed files outside the docs and tooling allowlists: src/lib.rs", "qa\n"),
+            "gate": ("Justfile", "scope=full (changed files that define the gate itself: Justfile)", "ci-local\n"),
         }
         for label, (name, expected, ran) in cases.items():
             with self.subTest(route=label):

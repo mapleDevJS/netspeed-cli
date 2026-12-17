@@ -45,7 +45,7 @@ release:
 	cargo package --locked
 	cargo build --release
 
-# Native local gate; platform matrix and GitHub services still require CI.
+# Native local gate and the pre-push hook's fast gate; platform matrix and GitHub services still require CI.
 qa:
 	NETSPEED_ALLOW_DIRTY=1 bash scripts/ci-checks.sh qa
 
@@ -53,7 +53,7 @@ qa:
 qa-full:
 	NETSPEED_ALLOW_DIRTY=1 bash scripts/ci-checks.sh full
 
-# Complete native and Linux checks; used by the installed pre-push hook.
+# Complete native and Linux checks. The pre-push hook runs it for gate-defining changes or NETSPEED_FULL_GATE=1; run it before merging.
 ci-local:
 	#!/usr/bin/env bash
 	set -euo pipefail
