@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 
+- `docs/METHODOLOGY.md` says methodology 2.0.0 was introduced in crate 0.16.0. The copy at the
+  `v0.16.0` tag, which `--methodology` links to, still reads "not yet in a release" and lists 2.0.0
+  as "unreleased"; that wording is wrong for 0.16.0, and the tag is not changed.
 - `ROADMAP.md` matches the issue tracker: done items (#164, #173) and items closed as not planned
   (#178, #180, #182) have their own sections. `docs/openssf-best-practices.md` no longer calls
   `test_continuous_integration` both Met and Unmet: `tests.yml` meets it. The fuzz-harness gap

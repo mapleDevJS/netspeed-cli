@@ -1,7 +1,7 @@
 # netspeed-cli measurement methodology
 
-**Measurement methodology version: 2.0.0.** Version 2.0.0 is not yet in a release; it changes
-the sustained definition (see [Version history](#version-history)). Version 1.0.0 was introduced in crate 0.14.0.
+**Measurement methodology version: 2.0.0.** Introduced in crate 0.16.0; it changes the
+sustained definition (see [Version history](#version-history)). Version 1.0.0 was introduced in crate 0.14.0.
 This reference describes the implementation in the same tag or checkout as
 this file. Source links below are relative to that revision. For historical
 comparisons, see [the v0.14.1 source tree](https://github.com/mapleDevJS/netspeed-cli/tree/v0.14.1)
@@ -588,7 +588,7 @@ Evidence and limits are in [`benchmarks/RESULTS.md`](../benchmarks/RESULTS.md).
 | Version | Crate | Change |
 |---|---|---|
 | 1.0.0 | 0.14.0 | First versioned statement of the existing definitions and first release to emit `methodology_version`. |
-| 2.0.0 | unreleased | Sustained is the median of the trimmed band, not its 90th percentile ([#135](https://github.com/mapleDevJS/netspeed-cli/issues/135)). Average, median, untrimmed P90, peak, confidence, grades and every field name are unchanged. |
+| 2.0.0 | 0.16.0 | Sustained is the median of the trimmed band, not its 90th percentile ([#135](https://github.com/mapleDevJS/netspeed-cli/issues/135)). Average, median, untrimmed P90, peak, confidence, grades and every field name are unchanged. |
 
 The raw TCP command-size changes listed above leave the version at 1.0.0 because they
 are transfer details, not definitions; see [Comparing runs](#comparing-runs).
