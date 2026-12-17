@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Multi-stream upload bandwidth measurement.
 //!
 //! This module handles uploading test data to speedtest.net servers

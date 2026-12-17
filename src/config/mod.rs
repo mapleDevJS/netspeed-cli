@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 use crate::theme::Theme;
 use serde::Deserialize;
 use std::path::PathBuf;

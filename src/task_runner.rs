@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Test runner orchestration for download and upload bandwidth tests.
 //!
 //! This module provides a reusable template for running bandwidth tests,

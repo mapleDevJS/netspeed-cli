@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Self-contained HTML report for a shared result.
 //!
 //! The file has no external assets and no scripts. The canonical payload is

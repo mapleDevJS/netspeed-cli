@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Orchestrates the full speed test lifecycle.
 //!
 //! Delegates phase execution to the [`phases`](crate::phases) module,

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 pub use clap::ArgAction;
 use clap::{Parser, ValueEnum};
 

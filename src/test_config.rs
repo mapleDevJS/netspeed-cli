@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Centralized test configuration constants.
 //!
 //! This module consolidates all magic numbers used across download/upload tests,

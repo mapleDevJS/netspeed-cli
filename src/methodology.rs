@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Measurement methodology version.
 //!
 //! `docs/METHODOLOGY.md` defines how every metric is measured and how grades

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Binary-level tests for `--methodology` and `--share`.
 //!
 //! The first group needs no network. The last test starts the `bench_server`

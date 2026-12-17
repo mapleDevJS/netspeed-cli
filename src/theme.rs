@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Color theme system for terminal output.
 //!
 //! Provides theme-aware coloring that adapts to different terminal backgrounds.

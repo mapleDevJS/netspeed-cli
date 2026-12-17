@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 use std::process::Command;
 
 // Execute the built binary; dry-run validates configuration without network I/O.

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Config validation types and functions.
 //!
 //! [`ValidationResult`] uses a builder pattern — start with [`ValidationResult::ok()`]

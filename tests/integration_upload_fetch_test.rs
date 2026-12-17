@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Integration tests for upload and server parsing using wiremock + direct deserialization.
 
 use netspeed_cli::config::File;

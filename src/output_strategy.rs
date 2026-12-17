@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Output format resolution — extracts format selection from Config into
 //! an `OutputFormat` strategy (Strategy pattern, OCP-compliant).
 //!

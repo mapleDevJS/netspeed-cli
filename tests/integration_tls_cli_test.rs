@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Integration tests for TLS CLI options.
 //!
 //! Tests cover:

@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Document the review policy for a solo maintainer, static-analysis coverage, and an OpenSSF
   Best Practices assessment (`docs/review-policy.md`, `docs/static-analysis.md`,
   `docs/openssf-best-practices.md`). `SECURITY.md` no longer lists a stale supported version.
+- Add `ROADMAP.md` (next 12 months and non-goals), SPDX and copyright headers on every Rust file
+  with a script-test check (`scripts/check_spdx_headers.py`), and a build-hardening section in
+  `docs/security-audit.md`. `unsafe_code` is now denied crate-wide; the existing terminal, start-up
+  and test `unsafe` blocks opt in explicitly.
 
 ### Changed
 

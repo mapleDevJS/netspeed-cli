@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Output formatting for speed test results.
 //!
 //! This module is organized into submodules:

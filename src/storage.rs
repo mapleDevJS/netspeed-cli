@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Result storage trait for test results.
 //!
 //! Enables dependency injection for different storage backends.

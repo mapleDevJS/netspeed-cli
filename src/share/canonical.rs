@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Canonical JSON serialization and content hashing for shared results.
 //!
 //! The canonical form is what gets hashed, signed, uploaded and embedded in the

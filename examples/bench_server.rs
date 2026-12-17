@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Minimal speedtest-compatible server for controlled benchmarks.
 //!
 //! Serves the endpoints netspeed-cli uses, so it can be measured against a link

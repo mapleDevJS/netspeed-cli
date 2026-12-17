@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Output handling trait for extensibility.
 //!
 //! Enables different output strategies and testing.

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 //! Dashboard output formatting — rich single-screen summary with gauges and sparklines.
 
 use crate::common;

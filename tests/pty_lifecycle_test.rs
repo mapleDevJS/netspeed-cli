@@ -1,4 +1,8 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 #![cfg(unix)]
+// Raw libc calls drive the pseudo-terminal; each carries its own SAFETY reasoning.
+#![allow(unsafe_code)]
 
 use async_trait::async_trait;
 use netspeed_cli::cli::Args;

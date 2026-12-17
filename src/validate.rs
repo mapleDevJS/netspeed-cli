@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
 /// Shared validation functions for CLI argument parsing.
 ///
 /// This file is `include!()`-ed by both `build.rs` (via `cli.rs`) and the
