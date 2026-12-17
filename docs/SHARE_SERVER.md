@@ -33,7 +33,7 @@ service must store and serve those exact bytes: the hash covers them.
 {
   "schema": "netspeed-share/1",
   "netspeed_cli_version": "0.14.0",
-  "methodology_version": "1.0.0",
+  "methodology_version": "2.0.0",
   "anonymized": false,
   "server_host": "speedtest.example.net",
   "client_isp": "Example ISP",

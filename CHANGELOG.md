@@ -28,6 +28,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Methodology 2.0.0: `sustained` is now the median of the trimmed band** (bottom 30 % and top
+  10 % removed), not its 90th percentile ([#135](https://github.com/mapleDevJS/netspeed-cli/issues/135)).
+  On a bursty series the P90 landed in the upper tail: replaying the published real-server data
+  gave sustained at 1.73 times the average for raw upload and 1.38 for download (median of runs),
+  against 1.19 and 1.23 with the median, and loopback at most 1.17 instead of 1.50. The average,
+  median, untrimmed P90, peak, confidence, grades and all field names are unchanged. Results
+  carry `methodology_version` `2.0.0`; **`sustained` is not comparable with 1.x results**. Results
+  saved without the field still load as `1.0.0` and are no longer relabelled with the current
+  version. The dashboard labels read "sustained median of P30-P90 band", and the bursty-upload
+  note now fires on about 16 % of real-server raw uploads instead of most of them. The replay is
+  of old samples, not a new measurement; see `docs/METHODOLOGY.md`.
 - A light `tests.yml` workflow runs `cargo test` on Ubuntu for pushes and pull requests to `develop`
   and `main`, so every commit on a shared branch has an automatic test run. All other non-release
   workflows stay manual-only, and the full gate is still the local `just ci-local`.
