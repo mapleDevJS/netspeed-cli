@@ -105,6 +105,13 @@ candidate, rejects pushes of a different checked-out commit, and checks that the
 candidate did not change during validation. This is the local replacement for
 routine hosted CI. Install it in every clone with `just install-hooks`.
 
+A push that changes only `docs/*.md`, `CONTRIBUTING.md`, `SECURITY.md` and `CHANGELOG.md`
+cannot affect the build, so the hook runs `just docs-check` (script tests and a
+relative-link check) instead of the full gate. `README.md` is not on that list because
+`scripts/check_readme.py` verifies it against the built `--help`. Set
+`NETSPEED_FULL_GATE=1` to force `just ci-local`. Re-run `just install-hooks` to pick up
+changes to the hook.
+
 For workflow debugging with Docker running:
 
 ```bash
@@ -165,6 +172,15 @@ and anchors, and the README and description inside the `.crate` Cargo builds. It
 cannot judge explanatory prose such as how servers are selected, so review that by
 hand and record it in the PR. Never edit `--help` to match the README; the code is the
 source of truth.
+
+### Review
+
+The project has one maintainer, so independent human review is not available. Changes to
+network/TLS code, dependencies, CI and release tooling, and security policy get an
+automated review and the checks listed in [docs/review-policy.md](docs/review-policy.md),
+which also covers the emergency exception and the repository ruleset to apply once a
+second reviewer exists. Static-analysis coverage is described in
+[docs/static-analysis.md](docs/static-analysis.md).
 
 ### Pull request verification record
 
@@ -249,6 +265,8 @@ The README includes live version badges that auto-update on every release:
 
 ## Testing Guidelines
 
+- New functionality and bug fixes come with tests in the same PR. A PR that adds behavior
+  without a test must say why in its description.
 - Write unit tests for pure functions
 - Write integration tests for CLI behavior
 - Use `wiremock` for HTTP mocking in network tests
