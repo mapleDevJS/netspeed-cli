@@ -55,10 +55,18 @@ qa-full:
 
 # Complete native and Linux checks; used by the installed pre-push hook.
 ci-local:
+	#!/usr/bin/env bash
+	set -euo pipefail
+	export NETSPEED_TIMINGS_FILE="$(mktemp)"
+	trap 'bash scripts/stage-timer.sh report; rm -f "$NETSPEED_TIMINGS_FILE"' EXIT
 	bash scripts/check-local-ci-tools.sh
 	just qa-full
-	just act-test
-	just act-quality
+	bash scripts/stage-timer.sh run act-test just act-test
+	bash scripts/stage-timer.sh run act-quality just act-quality
+
+# Light gate for pushes that only touch release/security tooling: lint, script tests, links.
+tooling-check: docs-check
+	bash scripts/ci-checks.sh workflows
 
 # Light gate for docs-only pushes (used by the pre-push hook): script tests and relative links.
 docs-check:

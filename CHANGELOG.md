@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the full gate skips the benchmark comparison unless `src/`, `benches/` or build
   configuration differ from `main`. A tree compared with itself can only fail on noise.
   `NETSPEED_FULL_GATE=1` and `NETSPEED_FORCE_BENCH=1` force the full gate and the benchmark.
+- `just ci-local` and `scripts/ci-checks.sh` print a per-stage timing table. The pre-push hook
+  runs a lighter `just tooling-check` for pushes that change only documentation plus release and
+  security tooling. Changing the benchmark comparison scripts no longer triggers a benchmark run.
 - The manual `Security Scorecard` workflow now writes JSON instead of SARIF, prints per-check
   scores in the job summary, and enforces a real minimum score (`min_score` input, default 7).
   The old threshold step read a score the SARIF never contained and could not fail. Scorecard

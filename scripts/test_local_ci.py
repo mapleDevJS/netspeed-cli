@@ -97,6 +97,17 @@ class LocalCiHookTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.log.read_text(), "docs-check\n")
 
+    def test_tooling_push_runs_tooling_check(self):
+        self.install_scope_script()
+        workflow = self.repo / ".github" / "workflows" / "security-scorecard.yml"
+        workflow.parent.mkdir(parents=True)
+        workflow.write_text("name: x\n")
+        self.git("add", ".github")
+        self.git("commit", "-qm", "scorecard workflow")
+        result = self.hook(self.git("rev-parse", "HEAD"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.log.read_text(), "tooling-check\n")
+
     def test_code_push_runs_complete_gate_when_classifier_present(self):
         self.install_scope_script()
         (self.repo / "fixture").write_text("changed\n")

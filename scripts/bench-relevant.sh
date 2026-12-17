@@ -10,7 +10,9 @@ set -euo pipefail
 [[ "${NETSPEED_FORCE_BENCH:-0}" != 1 ]] || exit 0
 
 reference="$(git rev-parse --verify "${1:-main}^{commit}")"
-paths=(src benches Cargo.toml Cargo.lock build.rs .cargo rust-toolchain.toml scripts/check-benchmarks.py scripts/bench-compare.sh)
+# The comparison scripts are deliberately absent: check-benchmarks.py has unit tests, and a
+# script-only change would otherwise rebuild and benchmark identical code for about ten minutes.
+paths=(src benches Cargo.toml Cargo.lock build.rs .cargo rust-toolchain.toml)
 
 # Tracked differences, including uncommitted ones, since the benchmark builds the working tree.
 git diff --quiet "$reference" -- "${paths[@]}" || exit 0
