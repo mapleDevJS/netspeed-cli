@@ -107,9 +107,10 @@ while the current release is 0.15.0; the test-policy sentence was missing from
 
 - No account created, no project registered, no questionnaire answers submitted.
 - No badge or badge URL added to the README.
-- No Scorecard result recorded: the project is not on the public Scorecard API, so there is
-  no baseline to compare. After an award, dispatch `Security Scorecard` and confirm
-  `CII-Best-Practices` recognizes it before saying the check is fixed.
+- Scorecard baseline, 2026-12-17 ([run 49986224068](https://github.com/mapleDevJS/netspeed-cli/actions/runs/49986224068)): `CII-Best-Practices` is **0**
+  ("no effort to earn an OpenSSF best practices badge detected"). The project is still not
+  on the public Scorecard API. After an award, dispatch `Security Scorecard` on `main` and
+  confirm `CII-Best-Practices` recognizes it before saying the check is fixed.
 
 ## If approved
 
