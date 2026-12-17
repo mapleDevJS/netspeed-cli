@@ -164,8 +164,10 @@ also works with Colima's VM socket layout. They use the container's native archi
 checking x86 Linux on Apple Silicon. Containers approximate GitHub runners;
 local success does not replace exact-commit GitHub release validation.
 
-Routine pushes and PRs trigger **zero workflows from repository YAML files**. All
-non-release workflows are manual-only; there are no Actions schedules. Dependabot
+Pushes and PRs to `develop` and `main` trigger exactly one light hosted workflow,
+`tests.yml` (`cargo test` on Ubuntu, no matrix), so every commit on a shared branch has an
+automatic test run. Every other non-release workflow is manual-only; there are no Actions
+schedules. The full gate stays local (`just ci-local`). Dependabot
 updates still arrive, but automatic merge enablement is now manual so it cannot
 assume hosted checks ran. Run `just release-sync` locally when checking released
 channel drift; there is no background drift monitor.
@@ -256,7 +258,7 @@ for the complete release workflow.
 
 `./scripts/release.sh <version>` is a non-mutating compatibility wrapper that
 prints the canonical workflow command. Hosted validation and maintenance are
-manual-only outside tag publication. Dependency updates are managed by Dependabot.
+manual-only outside tag publication and the light `tests.yml` run. Dependency updates are managed by Dependabot.
 
 ## What to Contribute
 

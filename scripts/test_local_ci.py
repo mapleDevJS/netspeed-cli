@@ -12,17 +12,26 @@ HOOK = Path(__file__).with_name("pre-push.sh").resolve()
 
 
 class WorkflowTriggerPolicyTests(unittest.TestCase):
-    def test_only_release_tags_can_start_repository_workflows_automatically(self):
+    def test_only_release_tags_and_the_light_test_workflow_start_automatically(self):
         workflows = HOOK.parent.parent / ".github" / "workflows"
         for path in workflows.glob("*.yml"):
             with self.subTest(workflow=path.name):
                 block = path.read_text().split("\non:\n", 1)[1].split("\n\n", 1)[0]
                 triggers = set(re.findall(r"^  ([a-z_]+):", block, re.MULTILINE))
-                expected = {"workflow_dispatch", "push"} if path.name == "release.yml" else {"workflow_dispatch"}
+                if path.name == "tests.yml":
+                    expected = {"workflow_dispatch", "push", "pull_request"}
+                elif path.name == "release.yml":
+                    expected = {"workflow_dispatch", "push"}
+                else:
+                    expected = {"workflow_dispatch"}
                 self.assertEqual(triggers, expected)
                 if path.name == "release.yml":
                     self.assertIn("    tags:\n      - 'v*'", block)
                     self.assertNotIn("branches:", block)
+                if path.name == "tests.yml":
+                    self.assertEqual(block.count("branches: [develop, main]"), 2)
+                    self.assertNotIn("pull_request_target", block)
+                    self.assertNotIn("schedule", block)
 
 
 class LocalCiHookTests(unittest.TestCase):
