@@ -453,8 +453,9 @@ look alike. CSV has fewer fields still; see [Reported fields and units](#reporte
 Results stored without `methodology_version` load with `1.0.0` (see
 [Versioning](#versioning-and-stability-commitment)), which does not establish how
 they were produced. **Do not compare `sustained` across a 1.x and a 2.x result**: the
-same samples give a lower value under 2.0.0, by about a quarter on a bursty raw
-upload. The average, median, P90 and peak are unchanged.
+same samples give a lower value under 2.0.0: about 30 % lower for a typical
+real-server raw upload and about 10 % lower for download (replayed published data).
+The average, median, P90 and peak are unchanged.
 
 ## Known limitations
 
