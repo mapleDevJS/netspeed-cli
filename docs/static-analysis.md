@@ -78,12 +78,33 @@ the repository's manual-only workflow policy (see CONTRIBUTING.md) stays as it i
 
 ## Scorecard SAST
 
-A fresh Scorecard SAST result is **not recorded**: the project is not published to the
-Scorecard API (`api.securityscorecards.dev` returns 404) and the workflow runs only when
-dispatched. To record it, the owner can dispatch `Security Scorecard`, or run
-`scorecard --repo=github.com/mapleDevJS/netspeed-cli --checks=SAST` and add the result
-here. Scorecard's SAST check inspects recent merged PRs for a CodeQL run, so the score
-should rise as the PRs listed above age into its window; record the before and after
-numbers rather than assuming.
+A SAST score is **not recorded**, because the `Security Scorecard` workflow cannot produce
+one as written.
+
+| Run | Date | Commit | Result |
+|---|---|---|---|
+| [44556384053](https://github.com/mapleDevJS/netspeed-cli/actions/runs/44556384053) | 2026-11-19 | `3ccf072` | Succeeded; no per-check scores in its SARIF |
+| [49980734976](https://github.com/mapleDevJS/netspeed-cli/actions/runs/49980734976) | 2026-12-17 | `eef3ded` (`main`) | Succeeded; no per-check scores in its SARIF |
+
+Both artifacts (`security-scorecard-results`) have the same shape: one rule
+(`Branch-Protection`), zero results, and no aggregate or per-check score. SARIF output
+lists findings, not scores, so SAST, Code-Review and the other checks do not appear in it. No
+before and after comparison is possible from these runs.
+
+Two consequences for the workflow:
+
+- The `Fail if score is below threshold` step reads `.runs[0].properties.score`, which is
+  absent from the SARIF, so it evaluates `null` and **never fails**. A green run does
+  not mean the score is 7 or higher.
+- Getting numbers needs JSON output. Either set `results_format: json` in
+  `security-scorecard.yml` (and drop the SARIF upload and the `jq` steps that depend on
+  it), or run the CLI locally with a GitHub token:
+  `scorecard --repo=github.com/mapleDevJS/netspeed-cli --checks=SAST,Code-Review,CII-Best-Practices --format json`.
+  Both are the owner's call. The first changes a workflow file, and the second uses the
+  owner's token.
+
+Scorecard's SAST check inspects recent merged PRs for a CodeQL run, so the score should
+rise as the PRs listed above age into its window. Record the before and after numbers once
+they exist, rather than assuming.
 
 Individual findings belong in the private security workflow, not in issues or this file.
