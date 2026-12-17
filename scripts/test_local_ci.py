@@ -70,6 +70,57 @@ class LocalCiHookTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.log.read_text(), "ci-local\n")
 
+    def install_scope_script(self):
+        """Commit scripts/push-scope.sh and treat that commit as origin/develop."""
+        script = self.repo / "scripts" / "push-scope.sh"
+        script.parent.mkdir()
+        shutil.copyfile(HOOK.with_name("push-scope.sh"), script)
+        self.git("add", "scripts")
+        self.git("commit", "-qm", "add classifier")
+        self.git("update-ref", "refs/remotes/origin/develop", self.git("rev-parse", "HEAD"))
+
+    def test_empty_diff_skips_gate(self):
+        self.install_scope_script()
+        self.git("commit", "-q", "--allow-empty", "-m", "empty merge stand-in")
+        result = self.hook(self.git("rev-parse", "HEAD"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("nothing new to validate", result.stdout)
+        self.assertFalse(self.log.exists())
+
+    def test_docs_only_push_runs_light_gate(self):
+        self.install_scope_script()
+        (self.repo / "docs").mkdir()
+        (self.repo / "docs" / "note.md").write_text("note\n")
+        self.git("add", "docs")
+        self.git("commit", "-qm", "docs")
+        result = self.hook(self.git("rev-parse", "HEAD"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.log.read_text(), "docs-check\n")
+
+    def test_code_push_runs_complete_gate_when_classifier_present(self):
+        self.install_scope_script()
+        (self.repo / "fixture").write_text("changed\n")
+        self.git("commit", "-qam", "code")
+        result = self.hook(self.git("rev-parse", "HEAD"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.log.read_text(), "ci-local\n")
+
+    def test_failing_classifier_falls_back_to_complete_gate(self):
+        self.install_scope_script()
+        (self.repo / "scripts" / "push-scope.sh").write_text("exit 9\n")
+        self.git("commit", "-qam", "broken classifier")
+        result = self.hook(self.git("rev-parse", "HEAD"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.log.read_text(), "ci-local\n")
+
+    def test_force_full_gate_overrides_empty_diff(self):
+        self.install_scope_script()
+        self.git("commit", "-q", "--allow-empty", "-m", "empty")
+        self.env["NETSPEED_FULL_GATE"] = "1"
+        result = self.hook(self.git("rev-parse", "HEAD"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.log.read_text(), "ci-local\n")
+
     def test_dirty_candidate_never_runs_gate(self):
         (self.repo / "fixture").write_text("dirty\n")
         self.assertNotEqual(self.hook().returncode, 0)

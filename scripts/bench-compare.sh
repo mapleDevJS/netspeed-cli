@@ -2,6 +2,16 @@
 # Measure an immutable local reference and candidate serially on the same host.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+# A comparison with no benchmark-relevant change measures only noise and can fail on it.
+rc=0
+bash scripts/bench-relevant.sh "${1:-main}" || rc=$?
+if [[ "$rc" -eq 1 ]]; then
+  echo "Benchmark comparison skipped: no change to src, benches or build config against ${1:-main}. NETSPEED_FORCE_BENCH=1 forces it."
+  exit 0
+elif [[ "$rc" -ne 0 ]]; then
+  echo "scripts/bench-relevant.sh failed with status $rc" >&2
+  exit "$rc"
+fi
 reference_sha="$(git rev-parse --verify "${1:-main}^{commit}")"
 reference_dir="$(mktemp -d)"
 trap 'rm -rf "$reference_dir"' EXIT

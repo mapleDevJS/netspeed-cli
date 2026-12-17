@@ -105,12 +105,24 @@ candidate, rejects pushes of a different checked-out commit, and checks that the
 candidate did not change during validation. This is the local replacement for
 routine hosted CI. Install it in every clone with `just install-hooks`.
 
-A push that changes only `docs/*.md`, `CONTRIBUTING.md`, `SECURITY.md` and `CHANGELOG.md`
-cannot affect the build, so the hook runs `just docs-check` (script tests and a
-relative-link check) instead of the full gate. `README.md` is not on that list because
-`scripts/check_readme.py` verifies it against the built `--help`. Set
-`NETSPEED_FULL_GATE=1` to force `just ci-local`. Re-run `just install-hooks` to pick up
-changes to the hook.
+The hook picks the gate from what the push changed (`scripts/push-scope.sh`):
+
+| Push | Gate |
+|---|---|
+| No tree change against the push base (for example a merge of `main` into `develop` that only adds a squash commit) | None: there is nothing new to validate |
+| Only `docs/*.md`, `CONTRIBUTING.md`, `SECURITY.md` and `CHANGELOG.md` | `just docs-check` (script tests and a relative-link check) |
+| Anything else, or anything the script cannot classify | `just ci-local` |
+
+`README.md` is not on the docs list because `scripts/check_readme.py` verifies it against
+the built `--help`. The base is the remote tip of the branch, or the merge-base with
+`origin/develop` for a new branch. Set `NETSPEED_FULL_GATE=1` to force `just ci-local`.
+
+The benchmark comparison in the full gate (`scripts/bench-compare.sh`) runs only when
+`src/`, `benches/`, `Cargo.toml`, `Cargo.lock`, `build.rs`, `.cargo/`,
+`rust-toolchain.toml` or the benchmark scripts differ from the reference (`main`);
+otherwise it would compare a tree against itself and can fail on noise. Set
+`NETSPEED_FORCE_BENCH=1` to force it. Re-run `just install-hooks` to pick up changes to
+the hook.
 
 For workflow debugging with Docker running:
 
