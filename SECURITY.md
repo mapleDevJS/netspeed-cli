@@ -2,12 +2,7 @@
 
 ## Supported Versions
 
-Only the latest release version is supported with security updates. If you are using an older version, please upgrade to the latest release.
-
-| Version | Supported          |
-| ------- | ----------------- |
-| 0.10.x  | :white_check_mark: |
-| < 0.10  | :x:                |
+Only the latest release version is supported with security updates. If you are using an older version, please upgrade to the latest release. See the [releases page](https://github.com/mapleDevJS/netspeed-cli/releases/latest) for the current version.
 
 ## Reporting a Vulnerability
 
