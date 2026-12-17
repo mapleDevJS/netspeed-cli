@@ -21,7 +21,15 @@
 //! change in both that document's history table and `CHANGELOG.md`.
 
 /// Current measurement methodology version.
-pub const METHODOLOGY_VERSION: &str = "1.0.0";
+pub const METHODOLOGY_VERSION: &str = "2.0.0";
+
+/// Methodology version of results that carry no recorded version.
+///
+/// Results saved by releases up to 0.13.0 predate the field; they were produced
+/// with the definitions that became methodology 1.0.0. This stays `1.0.0` when
+/// [`METHODOLOGY_VERSION`] moves on, so an old result is never relabelled with a
+/// definition it was not computed under.
+pub(crate) const UNVERSIONED_METHODOLOGY_VERSION: &str = "1.0.0";
 
 /// Canonical location of the methodology document.
 pub const METHODOLOGY_URL: &str =
@@ -36,11 +44,8 @@ pub const RELEASE_METHODOLOGY_URL: &str = concat!(
 );
 
 /// Methodology version assumed for results persisted before it was recorded.
-///
-/// Results saved by releases up to 0.13.0 predate the field; they were produced
-/// with the definitions that became methodology 1.0.0.
 pub(crate) fn default_methodology_version() -> String {
-    METHODOLOGY_VERSION.to_string()
+    UNVERSIONED_METHODOLOGY_VERSION.to_string()
 }
 
 /// Text printed by `--methodology`.
@@ -73,7 +78,8 @@ mod tests {
     }
 
     #[test]
-    fn default_matches_constant() {
-        assert_eq!(default_methodology_version(), METHODOLOGY_VERSION);
+    fn unversioned_results_keep_the_pre_versioning_definition() {
+        assert_eq!(default_methodology_version(), "1.0.0");
+        assert_ne!(default_methodology_version(), METHODOLOGY_VERSION);
     }
 }

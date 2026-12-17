@@ -1,6 +1,7 @@
 # netspeed-cli measurement methodology
 
-**Measurement methodology version: 1.0.0.** Introduced in crate 0.14.0.
+**Measurement methodology version: 2.0.0.** Version 2.0.0 is not yet in a release; it changes
+the sustained definition (see [Version history](#version-history)). Version 1.0.0 was introduced in crate 0.14.0.
 This reference describes the implementation in the same tag or checkout as
 this file. Source links below are relative to that revision. For historical
 comparisons, see [the v0.14.1 source tree](https://github.com/mapleDevJS/netspeed-cli/tree/v0.14.1)
@@ -141,9 +142,9 @@ To collect a longer sample than the cap allows, set a fixed duration such as
 
 ## Sustained throughput
 
-Sustained throughput is a high percentile of the middle band of the sorted
+Sustained throughput is the median of the middle band of the sorted
 samples. It is meant to describe the rate the connection held once ramp-up and
-dips are set aside, without letting a single burst dominate. Read it alongside
+dips are set aside, without letting bursts dominate. Read it alongside
 the average and median to recognize runs with stalls or wide variation. Implemented in
 [`calculate_percentile_metrics`](../src/task_runner.rs)
 and [`percentile`](../src/task_runner.rs).
@@ -162,9 +163,11 @@ Let `n` be the number of measurement samples (warm-up produces none).
 4. **Untrimmed P90 (`*_p90_bps`)** is the percentile at `p = 0.9` over all `n` samples.
 5. **Sustained (`*_sustained_bps`).** For `n ≥ 5`, take the **inclusive** slice of
    sorted indices `lo ..= hi`, where `lo = ceil(0.3 × n)` and
-   `hi = min(n − 1, floor(0.9 × n))`. Sustained is the percentile at `p = 0.9`
-   within that slice (length `m = hi − lo + 1`). This drops roughly the lowest 30% and
-   at least the single highest sample. For `n < 5`, sustained equals the reported
+   `hi = min(n − 1, floor(0.9 × n))`. Sustained is the percentile at `p = 0.5`
+   within that slice (length `m = hi − lo + 1`): slice index `round(0.5 × (m − 1))`,
+   so for an even `m` it is the **upper** of the two middle values, as for the
+   reported median. This drops roughly the lowest 30% and at least the single
+   highest sample. For `n < 5`, sustained equals the reported
    median. (The code also falls back to the median if `lo ≥ hi`, which cannot occur
    for `n ≥ 5`.)
 6. **No samples.** All three values are 0, and they are left out of JSON (see
@@ -188,16 +191,23 @@ early stream end. Read `*_cv`, the gap between average and sustained, and
 
 Throughput values in JSON and JSONL are in bit/s.
 
-**Sustained can read well above the average.** It trims stalls by design, so on a
+**Sustained can still differ from the average.** It trims stalls by design, so on a
 link with dips it reports the rate while data is flowing, not the rate over the
-phase. That is intended, and it is why the average and median are reported next to it.
-The gap can be large on real servers. The published four-server check (raw TCP, builds
-after 0.14.1) found sustained at 1.2 to 2.8 times the average for upload and 1.06 to
-1.64 for download (loopback: 1.01); see
-[`benchmarks/RESULTS.md`](../benchmarks/RESULTS.md#four-server-check). Confidence does
-not account for variance: that data shows no threshold that separates a bursty upload
-from ordinary download variation. Quote the average or median alongside sustained,
-and prefer them for raw upload.
+phase, and the average and median are reported next to it.
+
+*Version 1.0.0* took the 90th percentile of the band. On a bursty series that lands in
+the upper tail: the published four-server check (raw TCP, builds after 0.14.1) found
+sustained at 1.2 to 2.8 times the average for upload (median 1.73) and 1.06 to 1.62 for
+download (median 1.38), and loopback up to 1.5
+([`benchmarks/RESULTS.md`](../benchmarks/RESULTS.md#four-server-check)). *Version 2.0.0*
+takes the median. Replaying the same published samples with it
+([issue #135](https://github.com/mapleDevJS/netspeed-cli/issues/135#issuecomment-7812986767))
+gives 0.86 to 1.54 times the average for real-server upload (median 1.19), 1.03 to 1.35
+for download (median 1.23) and at most 1.17 on loopback. That is a replay of old
+samples, not a new measurement: one session of about 30 minutes, four servers, no other
+times of day. Confidence does not account for variance: that data shows no threshold
+that separates a bursty upload from ordinary download variation. Quote the average or
+median alongside sustained, and prefer them for raw upload.
 
 ### Worked example
 
@@ -220,7 +230,7 @@ Indices for `n = 12`:
 | `lo` | `ceil(0.3 × 12) = ceil(3.6)` | 4 |
 | `hi` | `min(11, floor(0.9 × 12)) = min(11, floor(10.8))` | 10 |
 | Retained slice | sorted indices 4 ..= 10, `m = 7` | `[80, 100, 110, 120, 130, 140, 150]` |
-| Index within slice | `round(0.9 × 6) = round(5.4)` | 5 |
+| Index within slice | `round(0.5 × 6) = round(3.0)` | 3 |
 
 Results:
 
@@ -229,7 +239,7 @@ Results:
 | Average | Equal intervals covering the window, so the mean of the rates: `1150 ÷ 12` | 95.83 Mbit/s |
 | Reported median (P50) | Sorted index 6. The conventional median, `(100 + 110) ÷ 2 = 105`, is **not** what is reported. | 110 Mbit/s |
 | Untrimmed P90 | Sorted index 10 | 150 Mbit/s |
-| Sustained | Slice index 5 of `[80 … 150]` (sorted index 9) | 140 Mbit/s |
+| Sustained | Slice index 3 of `[80 … 150]` (sorted index 7) | 120 Mbit/s |
 | Peak | `max(200, 95.83)` | 200 Mbit/s |
 | Confidence | `n = 12 ≥ 10` and the reason is `duration` | `high` |
 
@@ -240,8 +250,8 @@ The JSON result contains:
 "download_peak": 200000000.0,
 "download_median_bps": 110000000.0,
 "download_p90_bps": 150000000.0,
-"download_sustained_bps": 140000000.0,
-"sustained_bps": 140000000.0,
+"download_sustained_bps": 120000000.0,
+"sustained_bps": 120000000.0,
 "download_sample_count": 12,
 "download_confidence": "high",
 "download_termination_reason": "duration"
@@ -254,9 +264,11 @@ flag tells the reader that the byte cap ended the window before the configured
 duration. The 12 intervals are all there is, and a longer window may have produced
 a different sustained value.
 
-This example only checks the arithmetic. It was verified by feeding these samples
-(as bit/s) through the 0.14.1 sampler, `calculate_percentile_metrics` and the JSON
-serializer in a throwaway Rust test. The example establishes nothing about agreement
+This example only checks the arithmetic. The median, P90 and sustained values are
+kept in step by the unit test `percentile_metrics_match_the_methodology_worked_example`,
+which feeds these samples (as bit/s) through `calculate_percentile_metrics`. The JSON
+fields keep the shape that a throwaway test through the 0.14.1 sampler and serializer
+produced for version 1.0.0; only the two sustained values changed (140 to 120 Mbit/s). The example establishes nothing about agreement
 with any other measurement tool; see [Validation](#validation-benchmark-suite).
 
 ## Reported fields and units
@@ -440,7 +452,9 @@ The fields not in the result make JSON from the default and fixed-duration modes
 look alike. CSV has fewer fields still; see [Reported fields and units](#reported-fields-and-units).
 Results stored without `methodology_version` load with `1.0.0` (see
 [Versioning](#versioning-and-stability-commitment)), which does not establish how
-they were produced.
+they were produced. **Do not compare `sustained` across a 1.x and a 2.x result**: the
+same samples give a lower value under 2.0.0, by about a quarter on a bursty raw
+upload. The average, median, P90 and peak are unchanged.
 
 ## Known limitations
 
@@ -485,7 +499,7 @@ differences:
 | Area | netspeed-cli | Ookla Speedtest |
 |---|---|---|
 | Transport | HTTP by default; raw TCP socket protocol opt-in | Proprietary client protocol (multi-connection TCP, with their own measurement logic) |
-| Headline value | P90 within the bounded sample slice described above | Ookla's public guide describes adapting the transfers and number of connections during measurement |
+| Headline value | Median within the bounded sample slice described above | Ookla's public guide describes adapting the transfers and number of connections during measurement |
 | Latency | Mean time to response headers across successful HTTP probes, from eight attempts | Ookla's public TCP method describes repeated round trips and reports the lowest value |
 
 See [Ookla's public measurement guide](https://ooklaserver.org/help/guides/how-does-speedtest-measure-my-network-speeds)
@@ -573,6 +587,7 @@ Evidence and limits are in [`benchmarks/RESULTS.md`](../benchmarks/RESULTS.md).
 | Version | Crate | Change |
 |---|---|---|
 | 1.0.0 | 0.14.0 | First versioned statement of the existing definitions and first release to emit `methodology_version`. |
+| 2.0.0 | unreleased | Sustained is the median of the trimmed band, not its 90th percentile ([#135](https://github.com/mapleDevJS/netspeed-cli/issues/135)). Average, median, untrimmed P90, peak, confidence, grades and every field name are unchanged. |
 
 The raw TCP command-size changes listed above leave the version at 1.0.0 because they
 are transfer details, not definitions; see [Comparing runs](#comparing-runs).

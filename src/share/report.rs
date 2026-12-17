@@ -341,7 +341,10 @@ mod tests {
         let html = render(&sample(), false, None);
         assert!(html.contains("940.00 Mbit/s"));
         assert!(html.contains("12.3 ms"));
-        assert!(html.contains("methodology v1."));
+        assert!(html.contains(&format!(
+            "methodology v{}",
+            crate::methodology::METHODOLOGY_VERSION
+        )));
         assert!(html.contains("Verify this report"));
         assert!(html.contains("Not signed"));
     }

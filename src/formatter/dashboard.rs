@@ -407,10 +407,11 @@ fn data_summary(summary: &Summary, nc: bool, theme: Theme, term_w: usize) -> Str
 
 /// Sustained-to-average ratio at which a raw upload is called bursty.
 ///
-/// Across four real servers, raw upload read 1.2 to 2.8 times its average and download 1.06
-/// to 1.64 (loopback 1.01); see benchmarks/RESULTS.md. At 1.3 the note therefore fires on
-/// most real-server raw uploads: it is a standing caveat, not an anomaly flag. Below this,
-/// the two figures are close enough that the headline needs no explanation.
+/// Replaying the published four-server data with the band-median estimator (methodology
+/// 2.0.0), raw upload read 0.86 to 1.54 times its average (median 1.19) and download 1.03
+/// to 1.35; loopback stayed at or below 1.17. At 1.3 the note fires on about 16 % of
+/// real-server raw uploads and on none of the loopback runs, so it flags an unusually
+/// bursty upload instead of repeating a standing caveat. See benchmarks/RESULTS.md.
 const BURSTY_SUSTAINED_RATIO: f64 = 1.3;
 
 /// The sustained label is only true when the headline really is the sustained value,
@@ -689,7 +690,7 @@ fn render(result: &TestResult, summary: &Summary, term_w: usize, term_h: usize) 
             speed_block(
                 "↓",
                 if has_usable_sustained(result.download_sustained_bps) {
-                    "Download (sustained P90 of P30-P90 band)"
+                    "Download (sustained median of P30-P90 band)"
                 } else {
                     "Download"
                 },
@@ -743,7 +744,7 @@ fn render(result: &TestResult, summary: &Summary, term_w: usize, term_h: usize) 
             speed_block(
                 "↑",
                 if has_usable_sustained(result.upload_sustained_bps) {
-                    "Upload (sustained P90 of P30-P90 band)"
+                    "Upload (sustained median of P30-P90 band)"
                 } else {
                     "Upload"
                 },
@@ -1028,7 +1029,7 @@ mod tests {
         let (result, summary) = labelled_fixture(1_000_000_000.0, Some(1_700_000_000.0));
         let report = render(&result, &summary, 100, 40);
         assert_eq!(
-            report.matches("(sustained P90 of P30-P90 band)").count(),
+            report.matches("(sustained median of P30-P90 band)").count(),
             2,
             "{report}"
         );
@@ -1044,7 +1045,7 @@ mod tests {
         for sustained in [None, Some(0.0), Some(f64::NAN), Some(f64::INFINITY)] {
             let (result, summary) = labelled_fixture(1_000_000_000.0, sustained);
             let report = render(&result, &summary, 100, 40);
-            assert!(!report.contains("sustained P90"), "{sustained:?}: {report}");
+            assert!(!report.contains("(sustained "), "{sustained:?}: {report}");
             assert!(report.contains("1.00 Gb/s"), "{sustained:?}: {report}");
         }
     }

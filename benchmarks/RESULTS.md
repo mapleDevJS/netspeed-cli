@@ -313,8 +313,10 @@ by [`summarize.py`](published/20261216T113808Z/summarize.py) from the raw files.
 1.3 times its average. The figures below are from before that note existed.)
 
 **For raw upload after this change, quote the average or the median, not `sustained`.**
-`sustained` is the 90th percentile of the samples left after trimming the bottom 30 % and
-top 10 % (see [`METHODOLOGY.md`](../docs/METHODOLOGY.md)). It is above the average
+Under methodology 1.0.0, which produced every figure on this page, `sustained` was the
+90th percentile of the samples left after trimming the bottom 30 % and top 10 %.
+Methodology 2.0.0 takes the median of that band instead (see
+[`METHODOLOGY.md`](../docs/METHODOLOGY.md) and issue #135). It is above the average
 whenever samples vary, and the spread grew with the change:
 
 | Build | Direction | Sample CV per run | Sustained / average per run |

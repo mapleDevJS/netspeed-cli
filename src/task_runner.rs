@@ -71,7 +71,7 @@ pub struct TestRunResult {
     pub median_bps: f64,
     /// 90th percentile speed in bits per second
     pub p90_bps: f64,
-    /// Sustained throughput (P30-P90 trimmed 90th percentile) - headline value
+    /// Sustained throughput (median of the P30-P90 trimmed band) - headline value
     pub sustained_bps: f64,
     /// Number of valid interval samples
     pub sample_count: usize,
@@ -325,8 +325,10 @@ where
 /// 2. All measurement samples are kept, including zero-throughput stalls;
 ///    stalls fall in the trimmed bottom band unless they exceed 30% of samples.
 /// 3. Sort samples, discard the bottom 30% (slow-start / congestion dips)
-///    and top 10% (burst-credit spikes), then take the 90th percentile of
-///    the remaining middle band as the sustained throughput.
+///    and top 10% (burst-credit spikes), then take the median of the
+///    remaining middle band as the sustained throughput. The median, not a
+///    high percentile: on a bursty series a P90 of the band lands in the upper
+///    tail and reads well above what the phase delivered (issue #135).
 /// 4. Fewer than 5 samples cannot support trimming: sustained falls back to
 ///    the median and confidence is Low. Confidence is also Low when the byte
 ///    cap ended the phase (`MaxBytes`) or fewer than 10 samples are available.
@@ -349,7 +351,7 @@ fn calculate_percentile_metrics(
         let lower_idx = ((sample_count as f64 * 0.3).ceil() as usize).min(sample_count - 1);
         let upper_idx = ((sample_count as f64 * 0.9).floor() as usize).min(sample_count - 1);
         if lower_idx < upper_idx {
-            percentile(&sorted[lower_idx..=upper_idx], 0.9)
+            percentile(&sorted[lower_idx..=upper_idx], 0.5)
         } else {
             median_bps
         }
@@ -575,18 +577,57 @@ mod tests {
 
     #[test]
     fn percentile_metrics_trims_bottom_and_top_bands() {
-        // 10 samples 10..=100 step 10: median 50, raw P90 90.
-        // Middle band after trimming bottom 30% / top 10% is indices 3..=9
-        // (40..=100); its P90 (rounded nearest-rank) is index 8 -> 90.
-        // The sustained value must ignore the bottom stalls and the max spike.
+        // 10 samples 10..=100 step 10 with the last replaced by a 10_000 spike:
+        // median 60, raw P90 90. The middle band after trimming the bottom 30% and
+        // top 10% is sorted indices 3..=9 (40, 50, 60, 70, 80, 90, 10_000); its
+        // median is slice index round(0.5 * 6) = 3 -> 70. The sustained value must
+        // ignore the bottom stalls and not move with the spike.
         let mut samples: Vec<f64> = (1..=10).map(|i| i as f64 * 10.0).collect();
         samples[9] = 10_000.0; // burst spike in top band
         let (median, p90, sustained, _count, confidence) =
             calculate_percentile_metrics(&samples, TerminationReason::Duration);
         assert_eq!(median, 60.0);
         assert_eq!(p90, 90.0);
-        assert!((80.0..=90.0).contains(&sustained), "sustained={sustained}");
+        assert_eq!(sustained, 70.0);
         assert_eq!(confidence, Confidence::High);
+    }
+
+    #[test]
+    fn percentile_metrics_match_the_methodology_worked_example() {
+        // docs/METHODOLOGY.md "Worked example": n = 12, retained slice
+        // [80, 100, 110, 120, 130, 140, 150], sustained = slice index 3 = 120.
+        let samples = [
+            0.0, 20.0, 40.0, 60.0, 80.0, 100.0, 110.0, 120.0, 130.0, 140.0, 150.0, 200.0,
+        ];
+        let (median, p90, sustained, count, confidence) =
+            calculate_percentile_metrics(&samples, TerminationReason::Duration);
+        assert_eq!((median, p90, sustained, count), (110.0, 150.0, 120.0, 12));
+        assert_eq!(confidence, Confidence::High);
+    }
+
+    #[test]
+    fn percentile_metrics_sustained_ignores_a_minority_of_burst_windows() {
+        // 32 windows at 1_000 and 8 burst windows at 3_000 (20%): the phase averages
+        // 1_400. The band is sorted indices 12..=36, 20 low and 5 burst windows; its
+        // median is a low window. The old P90 of the band was a burst window (3_000).
+        let samples: Vec<f64> = (0..40)
+            .map(|i| if i % 5 == 4 { 3_000.0 } else { 1_000.0 })
+            .collect();
+        let (_median, p90, sustained, _count, _confidence) =
+            calculate_percentile_metrics(&samples, TerminationReason::Duration);
+        assert_eq!(p90, 3_000.0);
+        assert_eq!(sustained, 1_000.0);
+    }
+
+    #[test]
+    fn percentile_metrics_sustained_tracks_a_steady_series() {
+        let steady: Vec<f64> = (0..40).map(|i| 1_000.0 + f64::from(i % 5)).collect();
+        let (_median, _p90, sustained, _count, _confidence) =
+            calculate_percentile_metrics(&steady, TerminationReason::Duration);
+        assert!(
+            (1_000.0..=1_004.0).contains(&sustained),
+            "sustained={sustained}"
+        );
     }
 
     #[test]
