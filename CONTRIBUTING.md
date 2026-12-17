@@ -2,7 +2,15 @@
 
 Plans and non-goals are in [ROADMAP.md](ROADMAP.md).
 
-Thank you for your interest in contributing to netspeed-cli! All contributions are welcome.
+## Start here
+
+| What you want to do | Where to go |
+|---|---|
+| Report an ordinary bug | Search [Issues](https://github.com/mapleDevJS/netspeed-cli/issues); include your CLI version, OS, and a minimal, redacted example. |
+| Ask a usage question or float an idea | Use [Discussions](https://github.com/mapleDevJS/netspeed-cli/discussions). For a substantial change, agree on the scope before implementation. |
+| Report a security vulnerability | Follow the [Security Policy](SECURITY.md#reporting-a-vulnerability) and report privately. |
+| Report harassment or another conduct concern | Follow the [Code of Conduct](CODE_OF_CONDUCT.md#report-a-concern-privately) and report privately. |
+| Submit a fix | Fork and branch from `develop`; open a focused PR back to `develop` and list what you verified. |
 
 ## Contributor License Agreement
 
@@ -24,54 +32,23 @@ Maintainers: bot setup and the manual test-PR check are in
 
 ## Getting Started
 
-### Prerequisites
-
-- Rust 1.86 or later
-- `cargo` package manager
-- Node.js (for commitlint, optional but recommended)
-
-### Setup
+For everyday development, use the Rust toolchain selected by
+[`rust-toolchain.toml`](rust-toolchain.toml). Rust 1.86 is the minimum supported
+version checked separately. Fork the repository first, then clone your fork:
 
 ```bash
-git clone https://github.com/mapleDevJS/netspeed-cli.git
+git clone --branch develop https://github.com/YOUR_GITHUB_USERNAME/netspeed-cli.git
 cd netspeed-cli
-cargo build
-
-# Install commitlint for commit message validation (optional but recommended)
-npm install -D @commitlint/config-conventional
-
-# Install pre-commit hooks
-pip install pre-commit
-pre-commit install
+cargo build --locked
+cargo test --locked
 ```
 
-Note: the repo includes `.cargo/config.toml` to set `SDKROOT` on macOS. This avoids sandbox-related `xcrun` SDK cache warnings during local builds and CI.
+Run `cargo fmt --check` before opening a Rust PR. For socket integration tests,
+use `just test-socket`. A smoke test on your machine is useful, but does not
+replace the verification below. Docker and `act` are for full-gate validation,
+not prerequisites for cloning or building the project.
 
-### Running Tests
-
-```bash
-just qa
-```
-
-Socket-binding integration tests are run separately:
-
-```bash
-just test-socket
-```
-
-### Code Style
-
-This project follows standard Rust formatting with clippy lints enabled:
-
-```bash
-cargo fmt          # Format code
-cargo clippy       # Run linter
-cargo clippy -- -D warnings  # Fail on any warning
-
-# Generate changelog from conventional commits (requires git-cliff)
-cargo install git-cliff
-just changelog     # Updates CHANGELOG.md
-```
+### Full local verification
 
 Local checks and CI use `scripts/ci-checks.sh` to avoid command drift. Install
 Python 3.11+, `just`, `actionlint`, `shellcheck`, and `cargo-deny`, plus Rust 1.86:
@@ -102,10 +79,10 @@ an immutable reference and the candidate serially on the same machine; no GitHub
 API is needed. Keep local `main` current. Regressions fail the gate.
 
 `just ci-local` runs `qa-full` followed by the Ubuntu test and quality jobs through
-Docker. The installed pre-push hook runs this entire gate, requires a clean
+Docker. The installed pre-push hook selects a gate by change scope, requires a clean
 candidate, rejects pushes of a different checked-out commit, and checks that the
-candidate did not change during validation. This is the local replacement for
-routine hosted CI. Install it in every clone with `just install-hooks`.
+candidate did not change during validation. Set it up from a trusted checkout
+with `just install-hooks`.
 
 The hook picks the gate from what the push changed (`scripts/push-scope.sh`):
 
@@ -166,13 +143,12 @@ also works with Colima's VM socket layout. They use the container's native archi
 checking x86 Linux on Apple Silicon. Containers approximate GitHub runners;
 local success does not replace exact-commit GitHub release validation.
 
-Pushes and PRs to `develop` and `main` trigger exactly one light hosted workflow,
-`tests.yml` (`cargo test` on Ubuntu, no matrix), so every commit on a shared branch has an
-automatic test run. Every other non-release workflow is manual-only; there are no Actions
-schedules. The full gate stays local (`just ci-local`). Dependabot
-updates still arrive, but automatic merge enablement is now manual so it cannot
-assume hosted checks ran. Run `just release-sync` locally when checking released
-channel drift; there is no background drift monitor.
+The checked-in `tests.yml` workflow targets pushes and PRs for `develop` and
+`main` and runs locked Cargo tests on Ubuntu. Confirm that a check actually ran
+on the PR before recording it as passed. It does not replace the full local
+gate, managed CodeQL, or the manually dispatched release matrix. Dependency
+updates are managed by Dependabot. Use `just release-sync` to check release
+channel drift.
 
 Release publishing retains its manual preparation and tag-triggered publication,
 including successful exact-commit validation. `ci.yml` is available for explicit
@@ -186,8 +162,7 @@ automatic security runs separately. Disabling that security control requires
 explicit owner authorization. The prepared `Manual CodeQL` workflow requires
 default setup to be disabled first. Local clippy, workflow lint, and dependency
 checks do not provide equivalent CodeQL analysis.
-Repository rules are also separate. Remove required CI contexts from rules for branches
-that now use local validation; do not leave merges waiting for manual checks.
+Branch-protection settings are separate from these contributor instructions.
 Full local checks need network access for tools, dependencies, and advisories.
 
 ## Development Workflow
@@ -220,14 +195,14 @@ second reviewer exists. Static-analysis coverage is described in
 
 ### Pull request verification record
 
-Repository YAML workflows do not run automatically for pull requests. Before
-requesting review, record the candidate commit SHA and the result of
-`just ci-local` in the PR description. If the change needs platform-specific
-evidence, record each platform as PASS, FAIL, or NOT RUN; macOS checks do not
-establish Windows acceptance. For a release candidate, also dispatch `ci.yml`
-against the candidate branch and link the successful run only after confirming
-its head SHA matches the PR commit. A local hook or a self-reported pass is not
-hosted enforcement, so reviewers should treat missing evidence as unverified.
+Before requesting review, record the exact candidate SHA, commands run,
+and links to the checks that completed. Include the hosted Ubuntu test result
+when it ran; a green test alone does not satisfy the
+[review policy](docs/review-policy.md) for sensitive changes. For an applicable
+full local check, record the `just ci-local` result. Use PASS, FAIL, or NOT RUN
+for platform-specific checks. A Mac run does not establish native Windows
+acceptance. For release candidates, follow [RELEASE.md](RELEASE.md) and link
+the successful hosted run only after verifying it matches the candidate SHA.
 
 ### Branch Strategy
 
@@ -347,7 +322,9 @@ ci: add cargo-audit job
 
 **Commit types:** `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`
 
-A pre-commit hook validates commit messages. Use `npm install -D @commitlint/config-conventional` to enable local validation.
+Use the repository’s [commitlint configuration](commitlint.config.js) if you
+validate messages locally. `just install-hooks` installs the project’s Git hooks;
+it does not install Node tooling.
 
 Changelog PR generation is available on demand from `develop`:
 
