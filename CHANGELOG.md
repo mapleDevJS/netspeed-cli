@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The pre-push hook prints its selected scope and the reason (empty, docs, tooling, forced full,
+  missing or failing classifier, README or mixed changes) before running any check, and warns when
+  the installed copy differs from the checkout's `scripts/pre-push.sh`. `just hooks-status` detects
+  an older installed hook without changing anything, and `just install-hooks` is now idempotent,
+  upgrades only known older copies, and refuses to overwrite a custom hook or hooks path (#194).
+
 ### Documentation
 
 - `docs/METHODOLOGY.md` says methodology 2.0.0 was introduced in crate 0.16.0. The copy at the

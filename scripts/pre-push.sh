@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Installed by `just install-hooks`. Validate the committed candidate before push.
 set -euo pipefail
+installed_hook="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
 cd "$(git rev-parse --show-toplevel)"
 # Git exports repository paths to hooks. Fixtures must discover their own repos.
 while IFS= read -r git_variable; do
@@ -28,10 +29,25 @@ fi
 # everything else, and anything unclassifiable, runs the full gate. NETSPEED_FULL_GATE=1 forces the full gate.
 # The installed hook is a copy, so a candidate cut before push-scope.sh existed (or a
 # classifier failure) falls back to the full gate instead of blocking the push.
-scope=full
-if [[ -f scripts/push-scope.sh ]]; then
-  scope="$(bash scripts/push-scope.sh "$remote_base_sha")" || scope=full
+# An installed copy cannot know it is old, but the current one can notice when it differs
+# from the tracked scripts/pre-push.sh. It only warns: it never runs or replaces a hook.
+if [[ -f scripts/pre-push.sh ]] && ! cmp -s "$installed_hook" scripts/pre-push.sh; then
+  echo 'pre-push: WARNING the installed hook differs from scripts/pre-push.sh in this checkout.' >&2
+  echo "          Run 'just hooks-status' to see why, then 'just install-hooks' from a trusted checkout." >&2
 fi
+scope=full
+if [[ "${NETSPEED_FULL_GATE:-0}" == 1 ]]; then
+  reason='NETSPEED_FULL_GATE=1 forces the full gate'
+elif [[ ! -f scripts/push-scope.sh ]]; then
+  reason='scripts/push-scope.sh is missing from this candidate, so the push cannot be classified'
+elif classified="$(bash scripts/push-scope.sh --explain "$remote_base_sha")" && [[ "$classified" == *$'\t'* ]]; then
+  scope="${classified%%$'\t'*}"
+  reason="${classified#*$'\t'}"
+else
+  scope=full
+  reason='scripts/push-scope.sh failed or does not support --explain, so the push cannot be classified'
+fi
+echo "pre-push: scope=$scope ($reason)"
 case "$scope" in
   empty)
     echo 'No tree change against the push base: nothing new to validate. NETSPEED_FULL_GATE=1 forces just ci-local.'

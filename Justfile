@@ -227,12 +227,10 @@ changelog-tag tag:
 	@if ! command -v git-cliff &>/dev/null; then echo \"git-cliff not found. Install: cargo install git-cliff\"; exit 1; fi
 	git-cliff --config .cliff.toml --tag {{tag}}
 
-# Install the full local replacement for routine hosted CI.
+# Install the full local replacement for routine hosted CI. Upgrades known older hooks, refuses custom ones.
 install-hooks:
-	mkdir -p .githooks
-	cp scripts/pre-push.sh .githooks/pre-push
-	cp scripts/check-commit-identity.sh .githooks/pre-commit
-	cp scripts/check-commit-identity.sh .githooks/pre-merge-commit
-	chmod +x .githooks/pre-push .githooks/pre-commit .githooks/pre-merge-commit
-	git config core.hooksPath .githooks
-	@echo "Hooks installed: pre-push runs just ci-local on a clean candidate; pre-commit and pre-merge-commit reject .invalid identities."
+	bash scripts/install-hooks.sh
+
+# Read-only: report whether the installed hooks match the tracked scripts (exit 1 if not).
+hooks-status:
+	bash scripts/install-hooks.sh --check
