@@ -379,6 +379,8 @@ The README includes live version badges that auto-update on every release:
 - `scripts/probe-loopback-rehearsal.sh` — Stage 1 loopback rehearsal of the real client and
   Probe in a network namespace with traced connection attempts; run by
   the `probe-loopback` job of `.github/workflows/ci.yml`
+- `scripts/test_transport_rtt_comparison.py` — unit tests for the raw-vs-HTTP RTT comparison
+  script, using a fake client and no network (procedure: `docs/transport-rtt-comparison.md`)
 
 ## Code Conventions
 

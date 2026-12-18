@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `scripts/probe-lan-rehearsal.sh`, a client-side rehearsal for `--probe-url` against a Probe on
   another machine on a trusted private network, with an optional macOS packet capture limited to
   the client's own packets (#147 Stage 2). Documented in the Probe README.
+- `scripts/transport_rtt_comparison.py` and `docs/transport-rtt-comparison.md`: a matched raw TCP vs
+  HTTP comparison procedure for long-RTT downloads. It prints a plan unless a live run is explicitly
+  authorized and does not change client behavior (#114, investigation).
 
 ## [0.17.0] - 2026-12-18
 

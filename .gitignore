@@ -67,3 +67,4 @@ __pycache__/
 
 # Local rehearsal evidence (may contain network details)
 probe-lan-evidence*/
+transport-rtt-evidence*/
