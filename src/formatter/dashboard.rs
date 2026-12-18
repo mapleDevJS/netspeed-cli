@@ -94,10 +94,30 @@ fn speed_trend(samples: &[f64]) -> &'static str {
 
 /// Renders the boxed header panel with grade, score, and quality description.
 pub fn boxed_header(grade: &LetterGrade, nc: bool, theme: Theme, term_w: usize) -> String {
+    boxed_header_titled(grade, "NETSPEED", nc, theme, term_w)
+}
+
+/// Header title for a result: Probe runs describe only the path to the Probe,
+/// so they are labelled "PATH RATING" rather than as an internet-speed verdict.
+pub(crate) fn header_title(result: &TestResult) -> &'static str {
+    if result.probe.is_some() {
+        "PATH RATING"
+    } else {
+        "NETSPEED"
+    }
+}
+
+pub fn boxed_header_titled(
+    grade: &LetterGrade,
+    title: &str,
+    nc: bool,
+    theme: Theme,
+    term_w: usize,
+) -> String {
     let box_w = term_w.min(80);
     if box_w < 24 {
         return console::truncate_str(
-            &format!("NETSPEED {} · {}", grade.as_str(), grade.score() as u32),
+            &format!("{title} {} · {}", grade.as_str(), grade.score() as u32),
             box_w,
             "",
         )
@@ -114,7 +134,7 @@ pub fn boxed_header(grade: &LetterGrade, nc: bool, theme: Theme, term_w: usize) 
     let right_vis = console::measure_text_width(&right_text);
     // Reserve the actual grade width and a gap before truncating the label.
     // A+ and a three-digit score need more room than A and a two-digit score.
-    let label = format!("◉ NETSPEED  ·  {}", grade.description());
+    let label = format!("◉ {title}  ·  {}", grade.description());
     let left_text = console::truncate_str(&label, content_w.saturating_sub(right_vis + 2), "…");
     let left_vis = console::measure_text_width(&left_text);
     let padding = content_w.saturating_sub(left_vis + right_vis);
@@ -666,7 +686,13 @@ fn render(result: &TestResult, summary: &Summary, term_w: usize, term_h: usize) 
     {
         eprintln!(
             "{}",
-            boxed_header(&overall_grade, nc, theme, term_w.saturating_sub(1))
+            boxed_header_titled(
+                &overall_grade,
+                header_title(result),
+                nc,
+                theme,
+                term_w.saturating_sub(1)
+            )
         );
     } else {
         eprintln!("  NETSPEED · assessment unavailable");

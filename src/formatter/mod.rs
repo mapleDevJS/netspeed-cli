@@ -443,7 +443,13 @@ pub fn format_compact(
     eprintln!();
     eprintln!(
         "{}",
-        dashboard::boxed_header(&overall_grade, nc, theme, term_w)
+        dashboard::boxed_header_titled(
+            &overall_grade,
+            dashboard::header_title(result),
+            nc,
+            theme,
+            term_w
+        )
     );
     eprintln!();
 
@@ -589,6 +595,7 @@ pub(crate) fn profile_interpretation(result: &TestResult, profile: UserProfile) 
     }
     observations.sort_by(|left, right| left.0.total_cmp(&right.0).then(left.1.cmp(&right.1)));
     let audience = match profile {
+        _ if result.probe.is_some() => "Path to this Probe",
         UserProfile::Gamer => "Gaming profile",
         UserProfile::Streamer => "Streaming profile",
         UserProfile::RemoteWorker => "Remote-work profile",
@@ -682,7 +689,13 @@ pub fn format_detailed(
     eprintln!();
     eprintln!(
         "{}",
-        dashboard::boxed_header(&overall_grade, nc, theme, term_w)
+        dashboard::boxed_header_titled(
+            &overall_grade,
+            dashboard::header_title(result),
+            nc,
+            theme,
+            term_w
+        )
     );
     eprintln!();
 
@@ -1600,6 +1613,47 @@ mod tests {
     #[test]
     fn test_format_data_gb() {
         assert_eq!(crate::common::format_data_size(1_073_741_824), "1.00 GB");
+    }
+
+    #[test]
+    fn probe_interpretation_describes_only_the_path_to_the_probe() {
+        let mut result = make_test_result();
+        result.probe = Some(crate::types::ProbeTarget {
+            url: "http://127.0.0.1:8787".to_string(),
+            version: "0.1.0".to_string(),
+            api_version: 1,
+        });
+        for profile in [
+            UserProfile::Gamer,
+            UserProfile::PowerUser,
+            UserProfile::Casual,
+        ] {
+            let text = profile_interpretation(&result, profile).unwrap();
+            assert!(text.starts_with("Path to this Probe:"), "{text}");
+            assert!(!text.contains("profile"), "{text}");
+        }
+    }
+
+    #[test]
+    fn probe_header_is_titled_path_rating() {
+        let mut result = make_test_result();
+        assert_eq!(dashboard::header_title(&result), "NETSPEED");
+        result.probe = Some(crate::types::ProbeTarget {
+            url: "http://127.0.0.1:8787".to_string(),
+            version: "0.1.0".to_string(),
+            api_version: 1,
+        });
+        assert_eq!(dashboard::header_title(&result), "PATH RATING");
+        let grade = grades::grade_overall(
+            result.ping,
+            result.jitter,
+            result.download,
+            result.upload,
+            UserProfile::PowerUser,
+        );
+        let header = dashboard::boxed_header_titled(&grade, "PATH RATING", true, Theme::Dark, 80);
+        assert!(header.contains("PATH RATING"));
+        assert!(!header.contains("NETSPEED"));
     }
 
     #[test]
