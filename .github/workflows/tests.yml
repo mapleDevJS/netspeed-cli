@@ -29,3 +29,10 @@ jobs:
         uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
       - name: Run tests
         run: bash scripts/ci-checks.sh test
+      - name: Check documentation against the CLI
+        run: |
+          cargo build --locked
+          python3 scripts/check_readme.py --skip-crate
+          python3 -m unittest discover -s scripts -p 'test_check_readme.py'
+          python3 -m unittest discover -s scripts -p 'test_release*.py'
+          python3 scripts/check_doc_links.py docs/*.md CONTRIBUTING.md SECURITY.md CHANGELOG.md

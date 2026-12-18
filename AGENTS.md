@@ -10,6 +10,10 @@ Rust CLI for testing internet bandwidth via speedtest.net. Published via Homebre
 - `docs/architecture.md` — System design
 - `HOMEBREW_PUBLISHING.md` — Release process for Homebrew
 
+## Documentation impact
+
+When behavior changes, update its documentation in the same PR. Check README/help for public options and defaults, methodology and examples for measurement or output changes, and CHANGELOG for user-visible changes. Explain any unaffected documentation in the PR rather than editing it just to satisfy a check.
+
 ## Commands
 
 ```bash
