@@ -2,7 +2,7 @@
 name = "netspeed-cli"
 version = "0.16.0"
 edition = "2024"
-description = "Command-line interface for testing internet bandwidth using speedtest.net"
+description = "Terminal speed tests with latency under load, local history, and JSON output"
 license = "MIT"
 authors = ["Alexey Ivanov <alexey.ivanov.js@gmail.com>"]
 repository = "https://github.com/mapleDevJS/netspeed-cli"

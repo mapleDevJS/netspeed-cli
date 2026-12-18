@@ -1,18 +1,7 @@
 # netspeed-cli
 
-Command line interface for testing internet bandwidth using speedtest.net
-
-[![Crates.io](https://img.shields.io/crates/v/netspeed-cli.svg)](https://crates.io/crates/netspeed-cli)
-[![GitHub Release](https://img.shields.io/github/v/release/mapleDevJS/netspeed-cli?label=github&sort=semver)](https://github.com/mapleDevJS/netspeed-cli/releases)
-[![Homebrew Tap](https://img.shields.io/badge/homebrew-tap-orange?logo=homebrew)](https://github.com/mapleDevJS/homebrew-tap)
-![License](https://img.shields.io/badge/license-MIT-blue.svg)
-[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18288/badge)](https://www.bestpractices.dev/projects/18288)
-
-> **Windows testers wanted (10 minutes).** Have Windows 10 or 11 on an x64 PC? Try a fresh install and one run in Windows Terminal. No Rust or coding needed. [Share how it went in Discussion #200](https://github.com/mapleDevJS/netspeed-cli/discussions/200).
-
-[![Support Netspeed CLI with a one-time tip on Ko-fi](https://img.shields.io/badge/Support_on_Ko--fi-8B2942?style=for-the-badge&logo=kofi&logoColor=white)](https://ko-fi.com/netspeedcli)
-
-One-time tips help test releases across platforms. Netspeed CLI stays free.
+**Terminal speed tests with latency under load, local history, and JSON output.**
+The default test measures the path to a Speedtest.net server.
 
 ## Quick start
 
@@ -23,7 +12,16 @@ cargo install --locked netspeed-cli
 netspeed-cli
 ```
 
-For JSON output suitable for scripts, run `netspeed-cli --format json`.
+A compact result shows latency, download and upload. Illustrative excerpt, not a benchmark:
+
+```text
+Latency         12.1 ms
+Download       450.23 Mb/s
+Upload         120.45 Mb/s
+```
+
+Use `netspeed-cli --format compact` for a short report, or `netspeed-cli --format json`
+for scripts. See [Installation](#installation) for Homebrew and prebuilt binaries.
 By default, live tests use Speedtest.net for server discovery and contact the
 selected test server, which may be run by a third party. Before using these
 services for business or automated monitoring, check the
@@ -32,15 +30,17 @@ by the server operator, and obtain any required permission. The MIT License cove
 this software, not those services. Successful interactive test results are stored
 locally; see [Privacy](#privacy) for details.
 
-Use the default command for a full readable report, `--format compact` for a
-short summary with ratings, or `--format json` when another program will read
-the result.
-
 In a compatible interactive terminal, an inline dashboard appears automatically on stderr. It shows the current phase, elapsed time, measured transfer rate, collected throughput samples, transferred data, and available connection context. The temporary view clears before the final report is written to scrollback. Use
 `--no-live-ui` to suppress it; redirected output and machine-readable formats
 do not receive progress rendering. Set `PREFER_REDUCED_MOTION=1` to disable
 live refreshes and use static output. Press `Ctrl+C` to interrupt a test; the process exits with
 status 130 after cancelling the active operation.
+
+[![Crates.io](https://img.shields.io/crates/v/netspeed-cli.svg)](https://crates.io/crates/netspeed-cli)
+[![GitHub Release](https://img.shields.io/github/v/release/mapleDevJS/netspeed-cli?label=github&sort=semver)](https://github.com/mapleDevJS/netspeed-cli/releases)
+[![Homebrew Tap](https://img.shields.io/badge/homebrew-tap-orange?logo=homebrew)](https://github.com/mapleDevJS/homebrew-tap)
+![License](https://img.shields.io/badge/license-MIT-blue.svg)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18288/badge)](https://www.bestpractices.dev/projects/18288)
 
 ## Contents
 
@@ -62,6 +62,7 @@ status 130 after cancelling the active operation.
 - [Terminal UI scorecard](docs/terminal-ui-scorecard.md)
 - [Terminal UI usability study](docs/terminal-ui-usability-study.md)
 - [Security](#security)
+- [Support and testing](#support-and-testing)
 - [License and contributions](#license-and-contributions)
 
 ## Overview
@@ -90,7 +91,11 @@ JSON/JSONL preserve the existing fields and add `transport`, `download_sustained
 
 Latency under load is measured concurrently with each transfer, and reported durations include setup and upload warm-up. Speeds, ping, jitter, and transfer diagnostics are measurements from this run; grades, ratings, and the short conclusion are calculations that depend on the selected profile and are not provider-certified service grades.
 
-The full definitions live in [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md). **Current methodology version: 2.0.0.** Every JSON, JSONL, and CSV result carries it as `methodology_version`, the human-readable report shows it in the footer, and `netspeed-cli --methodology` prints it. Breaking changes to a metric definition bump the major version and are announced in the [changelog](CHANGELOG.md).
+The definitions for this measurement version live in [`docs/METHODOLOGY.md`](https://github.com/mapleDevJS/netspeed-cli/blob/e448483b975452aef2d08dda7ba95548627a389c/docs/METHODOLOGY.md). **Current methodology version: 2.0.0.** Every JSON, JSONL, and CSV result carries it as `methodology_version`, the human-readable report shows it in the footer, and `netspeed-cli --methodology` prints it. Breaking changes to a metric definition bump the major version and are announced in the [repository changelog](CHANGELOG.md).
+
+<!-- crates.io resolves relative repository links against HEAD. When the measurement
+contract changes, update the methodology version and immutable link together.
+Keep historic benchmark evidence pinned to its original release. -->
 
 ## Trust signals
 
@@ -98,11 +103,11 @@ netspeed-cli is a young, community-maintained project and is not certified by an
 
 | Signal | What it is | Where |
 |---|---|---|
-| **Versioned methodology** | Exactly how each metric is measured, how grades are computed, and where the approach differs from Ookla's. Every result names the version it was produced under. | [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md) |
+| **Versioned methodology** | Exactly how each metric is measured, how grades are computed, and where the approach differs from Ookla's. Every result names the version it was produced under. | [`docs/METHODOLOGY.md`](https://github.com/mapleDevJS/netspeed-cli/blob/e448483b975452aef2d08dda7ba95548627a389c/docs/METHODOLOGY.md) |
 | **Shareable, verifiable results** | `--share` publishes a result to a result service you choose, or writes a self-contained HTML report with a SHA-256 content hash and an optional Ed25519 signature. Opt-in; nothing is uploaded or written without it. | [Sharing a result](#sharing-a-result), [`docs/SHARE_SERVER.md`](docs/SHARE_SERVER.md) |
-| **Transparent benchmarks** | A reproducible harness comparing netspeed-cli with `iperf3` on a controlled link, publishing raw data and the cases where netspeed-cli loses. | [`benchmarks/`](benchmarks/README.md), [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md) |
+| **Transparent benchmarks** | A reproducible harness comparing netspeed-cli with `iperf3` on a controlled link, publishing raw data and the cases where netspeed-cli loses. | [`benchmarks/`](benchmarks/README.md), [`benchmarks/RESULTS.md`](https://github.com/mapleDevJS/netspeed-cli/blob/v0.16.0/benchmarks/RESULTS.md) |
 
-The published benchmark ([`benchmarks/RESULTS.md`](benchmarks/RESULTS.md)) is a loopback comparison on one macOS host. With one stream per tool, netspeed-cli's raw transport read **lower** than `iperf3` (82.5 % download, 75.6 % upload; upload was 43.4 % before a raw-upload fix), and the results page lists that and every other unfavorable finding with the raw data. It also records that its first run was not like-for-like and was corrected. It shows repeatability, not equivalence: nothing here claims that netspeed-cli's numbers match `iperf3`, Ookla Speedtest, or any other tool. Grades are heuristic interpretations, not provider-certified.
+The published v0.16.0 benchmark ([`benchmarks/RESULTS.md`](https://github.com/mapleDevJS/netspeed-cli/blob/v0.16.0/benchmarks/RESULTS.md)) is a loopback comparison on one macOS host. With one stream per tool, netspeed-cli's raw transport read **lower** than `iperf3` (82.5 % download, 75.6 % upload; upload was 43.4 % before a raw-upload fix), and the results page lists that and every other unfavorable finding with the raw data. It also records that its first run was not like-for-like and was corrected. It shows repeatability, not equivalence: nothing here claims that netspeed-cli's numbers match `iperf3`, Ookla Speedtest, or any other tool. Grades are heuristic interpretations, not provider-certified.
 
 ## Installation
 
@@ -214,13 +219,14 @@ netspeed-cli --show-config-path
 
 ### Self-hosted Probe (experimental)
 
-`netspeed-probe` is a separate, bounded HTTP endpoint in this repository. `--probe-url`
-measures latency, download and upload against it:
+`netspeed-probe` is a separate, bounded HTTP endpoint in this repository. It is not
+installed by `cargo install netspeed-cli`. To try the experimental mode, build both
+binaries from the same checkout. The published v0.16.0 CLI does not have `--probe-url`.
 
 ```bash
-cargo build --release -p netspeed-probe
+cargo build --locked --release -p netspeed-cli -p netspeed-probe
 ./target/release/netspeed-probe &            # listens on 127.0.0.1:8787 only
-netspeed-cli --probe-url http://127.0.0.1:8787
+./target/release/netspeed-cli --probe-url http://127.0.0.1:8787
 ```
 
 The result describes the path to that Probe, not your internet connection, and loopback
@@ -618,6 +624,14 @@ netspeed-cli --help
 For security-related documentation and audit procedures, see [docs/security-audit.md](docs/security-audit.md).
 
 To report a security vulnerability, please follow our [Security Policy](SECURITY.md#reporting-a-vulnerability).
+
+## Support and testing
+
+> **Windows testers wanted (10 minutes).** Have Windows 10 or 11 on an x64 PC? Try a fresh install and one run in Windows Terminal. No Rust or coding needed. [Share how it went in Discussion #200](https://github.com/mapleDevJS/netspeed-cli/discussions/200).
+
+[![Support Netspeed CLI with a one-time tip on Ko-fi](https://img.shields.io/badge/Support_on_Ko--fi-8B2942?style=for-the-badge&logo=kofi&logoColor=white)](https://ko-fi.com/netspeedcli)
+
+One-time tips help test releases across platforms. Netspeed CLI stays free.
 
 ## License and contributions
 
