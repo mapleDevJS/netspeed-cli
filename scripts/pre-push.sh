@@ -26,7 +26,9 @@ if [[ -n "$(git status --porcelain --untracked-files=normal)" ]]; then
 fi
 # Pick the gate from what the push changed (see scripts/push-scope.sh). An empty diff
 # has nothing new to validate; docs-only and tooling-only pushes cannot change the build;
-# everything else, and anything unclassifiable, runs the full gate. NETSPEED_FULL_GATE=1 forces the full gate.
+# other changes run the native fast gate (`just qa`); changes to the gate itself, and anything
+# unclassifiable, run the full gate. NETSPEED_FULL_GATE=1 forces the full gate. The full gate
+# (coverage, publish dry run, benchmark, Docker) is otherwise on demand and before merging.
 # The installed hook is a copy, so a candidate cut before push-scope.sh existed (or a
 # classifier failure) falls back to the full gate instead of blocking the push.
 # An installed copy cannot know it is old, but the current one can notice when it differs
@@ -59,6 +61,10 @@ case "$scope" in
   tooling)
     echo 'Tooling-only push: running lint, script tests and link check. NETSPEED_FULL_GATE=1 forces just ci-local.'
     just tooling-check
+    ;;
+  fast)
+    echo 'Code push: running the native fast gate (just qa). Coverage, publish dry run, benchmark and Docker jobs: just ci-local (NETSPEED_FULL_GATE=1 forces it).'
+    just qa
     ;;
   *)
     just ci-local

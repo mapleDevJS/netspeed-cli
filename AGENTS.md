@@ -24,6 +24,10 @@ Rust CLI for testing internet bandwidth via speedtest.net. Published via Homebre
 3. **Hand off one draft.** If the assignment authorizes GitHub writes, push only the task branch and open or update one linked draft PR. Include issue and scope, base and candidate SHAs, commands and PASS / FAIL / NOT RUN evidence, documentation impact, and remaining risks or decisions. Keep unfinished work in draft and report any missing required evidence. Use the stricter issue-specific gate if it limits when a draft may be opened. Do not claim a human review or add AI co-author trailers.
 4. **Escalate at the boundary.** Ask before expanding scope, acting without necessary access or authority, or overriding an existing decision. Never mark ready, merge, tag, publish a release, deploy, change permissions, or spend without explicit maintainer approval. A review-only request stays read-only. CI is evidence, not permission to merge.
 
+## Documentation impact
+
+When behavior changes, update its documentation in the same PR. Check README/help for public options and defaults, methodology and examples for measurement or output changes, and CHANGELOG for user-visible changes. Explain any unaffected documentation in the PR rather than editing it just to satisfy a check.
+
 ## Commands
 
 ```bash

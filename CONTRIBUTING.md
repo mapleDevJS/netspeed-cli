@@ -109,14 +109,23 @@ The hook picks the gate from what the push changed (`scripts/push-scope.sh`):
 | Only `docs/*.md`, `CONTRIBUTING.md`, `SECURITY.md` and `CHANGELOG.md` | `just docs-check` (script tests and a relative-link check) |
 | Only the files above plus release and security tooling (`release*.yml`, `security-*.yml`, `codeql.yml`,
   `dependabot.yml`, issue and PR templates, release scripts, `check_doc_links.py`, `scripts/test_*.py`) | `just tooling-check` (docs check, actionlint and shellcheck) |
-| Anything else, or anything the script cannot classify | `just ci-local` |
+| Any other change (source, tests, `Cargo.*`, `README.md`, other config) | `just qa`, the native fast gate |
+| Files that define the gate itself (see below), or anything the script cannot classify | `just ci-local` |
 
-Files that define the gate itself (`ci.yml`, `ci-checks.sh`, `pre-push.sh`, `push-scope.sh`,
-`act-local.sh`, the `Justfile`) always take the full gate.
+The fast gate is what must hold for every push to `develop`: formatting, clippy, docs, package and
+generated-doc checks, README check, script tests, `cargo deny`, regular and socket tests, a release
+build and the MSRV check. Hosted `tests.yml` also runs `cargo test` on every push and pull request.
+Coverage (83% lines), the publication dry run, the benchmark comparison and the Docker `act`
+jobs are not run on push; run `just ci-local` on the candidate commit before opening or merging
+a PR (the verification record in [review-policy](docs/review-policy.md)) and before a release.
+
+Files that define the gate itself (`ci.yml`, `tests.yml`, `ci-checks.sh`, `pre-push.sh`,
+`push-scope.sh`, `act-local.sh`, `stage-timer.sh`, `check-local-ci-tools.sh`, `bench-compare.sh`,
+`bench-relevant.sh`, `install-hooks.sh`, `deny.toml`, `rust-toolchain.toml`, the `Justfile`) always take the full gate.
 
 `README.md` is not on the docs list because `scripts/check_readme.py` verifies it against
-the built `--help`. The base is the remote tip of the branch, or the merge-base with
-`origin/develop` for a new branch. Set `NETSPEED_FULL_GATE=1` to force `just ci-local`.
+the built `--help`; the fast gate runs that check. The base is the remote tip of the branch, or the
+merge-base with `origin/develop` for a new branch. Set `NETSPEED_FULL_GATE=1` to force `just ci-local`.
 
 The benchmark comparison in the full gate (`scripts/bench-compare.sh`) runs only when
 `src/`, `benches/`, `Cargo.toml`, `Cargo.lock`, `build.rs`, `.cargo/`,
@@ -125,11 +134,10 @@ otherwise it would compare a tree against itself and can fail on noise. Set
 `NETSPEED_FORCE_BENCH=1` to force it.
 
 Before any check runs, the hook prints its route and why, for example
-`pre-push: scope=full (changed files outside the docs and tooling allowlists: README.md; README.md is checked against the built CLI, so it always takes the full gate)`.
+`pre-push: scope=fast (changed files outside the docs and tooling allowlists: src/lib.rs)`.
 The reason distinguishes a forced full gate (`NETSPEED_FULL_GATE=1`), a missing or failing classifier,
-a deliberate full route (README, mixed or gate-defining files, with the first files named), and the
-`empty`, `docs` and `tooling` routes. A full route is never downgraded: anything the hook cannot
-classify runs `just ci-local`.
+gate-defining files (named), and the `empty`, `docs`, `tooling` and `fast` routes. A full route is
+never downgraded: anything the hook cannot classify runs `just ci-local`.
 
 ### Keeping the installed hook current
 
@@ -159,6 +167,8 @@ Measured on one idle machine with warm caches (2026-12-17, sum of stage times):
 | Docker `act-test` | 136 |
 | Docker `act-quality` | 112 |
 
+The fast gate (`just qa`) is the native checks without coverage or the publish dry run, so it
+costs well under the full gate's time; run `just qa` and read its timing table for your machine.
 A full gate with a benchmark is about 16 minutes; without one, about 6.5 minutes. The
 benchmark run was measured against an out-of-date local `main`, so treat it as approximate.
 Tests run natively, again under coverage and again in Docker, but a native suite costs about
