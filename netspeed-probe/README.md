@@ -46,6 +46,16 @@ or a trusted private network, never on the public internet.
 | `--max-request-bytes SIZE` | `32MiB` (33,554,432 bytes) | Payload bytes for one request: a download body or an upload `Content-Length`. A larger request receives `413`. |
 | `--max-total-bytes SIZE` | `2GiB` (2,147,483,648 bytes) | Download plus upload payload bytes for the whole process lifetime. A request that would exceed it receives `429`. Restart the Probe to reset. Latency and identity requests are not counted. |
 | `--request-timeout SECONDS` | `60` | Wall-clock limit for one request including its transfer. The connection is closed when it is exceeded. A client that is idle between requests for 10 seconds is also disconnected. |
+| `--max-connections-per-client N` | off | Simultaneous connections per source IP. An extra connection from that address receives `429` and is closed. |
+| `--max-bytes-per-client SIZE` | off | Share of `--max-total-bytes` one source IP may use. A request that would exceed it receives `429`. |
+| `--max-requests-per-second N` | off | Requests per second per source IP, in fixed one-second windows. Latency and identity requests count. A request over the rate receives `429` and the connection is closed. |
+
+The three per-client options are opt-in; with none set, behavior is unchanged. They key on
+the TCP peer address (IPv6 grouped by /64, IPv4-mapped addresses as IPv4), so clients behind
+one NAT or proxy share a budget. At most 4096
+addresses are tracked at once; when all are active, a new address is refused with `429`.
+A refused request does not spend the global byte budget. The advertised `limits` in the
+identity document include the three values (`null` when off).
 
 `SIZE` is a byte count with an optional `KiB`, `MiB` or `GiB` suffix. A default client run
 (256 MiB cap per phase) moves about 512 MiB, so the total cap allows a few runs per Probe
@@ -116,14 +126,14 @@ No reverse-proxy topology has been tested, so none is supported. In particular:
 |---|---|
 | Runaway memory or disk from one huge request | Partly: `--max-request-bytes` and `--request-timeout` bound a single request. |
 | Total data served over the process lifetime | Yes: `--max-total-bytes`. |
-| Too many simultaneous connections | Partly: `--max-connections` caps them, but globally, not per client. |
+| Too many simultaneous connections | Yes, opt-in per source IP with `--max-connections-per-client`; `--max-connections` caps them globally. |
 | Unauthenticated or unwanted clients | **No.** Anyone who can reach the port can use it. |
-| Abuse by an allowed client | **No.** One client can hold every connection slot or spend the whole `--max-total-bytes`, after which everyone, including you, gets `429` until restart. There is no per-client or rate limit. |
+| Abuse by an allowed client | Partly, opt-in: `--max-connections-per-client`, `--max-bytes-per-client` and `--max-requests-per-second` stop one source IP starving the others. Without them, one client can hold every connection slot or spend the whole `--max-total-bytes`. Limits are per IP, so many addresses (or one NAT) are not distinguished. |
 | Resource exhaustion by slow or numerous clients | Limited: the idle (10 s) and request timeouts free slots, but a client can reconnect and refill them. |
 | Interception or tampering on the path | **No.** Traffic is plain HTTP. Measurement payloads are random bytes, but anyone on the path can observe or alter them and the identity document. |
 | Public internet exposure | **Unsupported.** Never expose a Probe publicly. |
 
-If you need authentication, per-client limits or TLS, that is a gap in the Probe, not a
+Authentication and TLS are not covered at all: that is a gap in the Probe, not a
 setting you have missed. Any such feature needs a separate, bounded proposal for maintainer
 review.
 

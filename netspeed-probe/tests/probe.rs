@@ -136,3 +136,98 @@ async fn request_timeout_terminates_a_stalled_upload() {
         "no success response for a truncated upload"
     );
 }
+
+/// Open a connection from a specific loopback source address. `None` when the
+/// platform does not route that address (macOS only has 127.0.0.1 by default).
+async fn connect_from(source: &str, addr: SocketAddr) -> Option<TcpStream> {
+    let socket = tokio::net::TcpSocket::new_v4().ok()?;
+    socket.bind(format!("{source}:0").parse().unwrap()).ok()?;
+    socket.connect(addr).await.ok()
+}
+
+async fn status_on(stream: &mut TcpStream) -> u16 {
+    stream
+        .write_all(b"GET /latency.txt HTTP/1.1\r\nHost: probe\r\nConnection: close\r\n\r\n")
+        .await
+        .unwrap();
+    let mut response = Vec::new();
+    let _ = stream.read_to_end(&mut response).await;
+    std::str::from_utf8(&response)
+        .unwrap()
+        .split_whitespace()
+        .nth(1)
+        .unwrap()
+        .parse()
+        .unwrap()
+}
+
+#[tokio::test]
+#[ignore = "binds a loopback socket"]
+async fn per_client_connection_cap_fails_closed_with_429_and_spares_other_sources() {
+    let addr = start(Limits {
+        max_connections_per_client: Some(1),
+        ..Limits::default()
+    })
+    .await;
+    let _held = TcpStream::connect(addr).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    // Same source: refused with 429, not the global 503.
+    assert_eq!(request(addr, "GET /latency.txt HTTP/1.1", b"").await.0, 429);
+    match connect_from("127.0.0.2", addr).await {
+        Some(mut other) => assert_eq!(status_on(&mut other).await, 200),
+        None => eprintln!("127.0.0.2 not routable here; cross-source check skipped"),
+    }
+}
+
+#[tokio::test]
+#[ignore = "binds a loopback socket"]
+async fn per_client_byte_share_leaves_budget_for_other_sources() {
+    let addr = start(Limits {
+        max_total_bytes: 20_000_000,
+        max_bytes_per_client: Some(9_000_000),
+        ..Limits::default()
+    })
+    .await;
+    let get = "GET /random2000x2000.jpg HTTP/1.1";
+    assert_eq!(request(addr, get, b"").await, (200, 8_000_000));
+    assert_eq!(request(addr, get, b"").await.0, 429);
+    // The refused request did not spend global budget.
+    if let Some(mut other) = connect_from("127.0.0.2", addr).await {
+        other
+            .write_all(format!("{get}\r\nHost: probe\r\nConnection: close\r\n\r\n").as_bytes())
+            .await
+            .unwrap();
+        let mut response = Vec::new();
+        other.read_to_end(&mut response).await.unwrap();
+        assert!(response.starts_with(b"HTTP/1.1 200"));
+    } else {
+        eprintln!("127.0.0.2 not routable here; cross-source check skipped");
+    }
+}
+
+#[tokio::test]
+#[ignore = "binds a loopback socket"]
+async fn request_rate_limit_answers_429_then_recovers() {
+    let addr = start(Limits {
+        max_requests_per_second: Some(3),
+        ..Limits::default()
+    })
+    .await;
+    let mut statuses = Vec::new();
+    for _ in 0..5 {
+        statuses.push(request(addr, "GET /latency.txt HTTP/1.1", b"").await.0);
+    }
+    assert_eq!(&statuses[..3], &[200, 200, 200]);
+    assert!(statuses[3..].iter().all(|s| *s == 429), "{statuses:?}");
+    tokio::time::sleep(Duration::from_millis(1100)).await;
+    assert_eq!(request(addr, "GET /latency.txt HTTP/1.1", b"").await.0, 200);
+}
+
+#[tokio::test]
+#[ignore = "binds a loopback socket"]
+async fn per_client_limits_are_off_by_default() {
+    let addr = start(Limits::default()).await;
+    for _ in 0..50 {
+        assert_eq!(request(addr, "GET /latency.txt HTTP/1.1", b"").await.0, 200);
+    }
+}
