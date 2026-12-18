@@ -989,6 +989,7 @@ mod tests {
             download_grade: None,
             upload_grade: None,
             connection_rating: None,
+            probe: None,
             phases: TestPhases {
                 ping: PhaseResult::completed(),
                 download: PhaseResult::completed(),

@@ -74,6 +74,8 @@ pub struct Settings {
     pub retry_enabled: bool,
     /// TLS certificate configuration.
     pub tls: TlsConfig,
+    /// Talk only to the explicitly selected Netspeed Probe: no redirects, no proxy.
+    pub probe_mode: bool,
 }
 
 /// Build [`Settings`] from a [`crate::config::Config`] reference.
@@ -98,6 +100,7 @@ impl From<&crate::config::Config> for Settings {
                 min_tls_version: config.tls_version().map(String::from),
                 pin_speedtest_certs: config.pin_certs(),
             },
+            probe_mode: config.probe_url().is_some(),
         }
     }
 }
@@ -110,6 +113,7 @@ impl Default for Settings {
             user_agent: DEFAULT_USER_AGENT.to_string(),
             retry_enabled: true,
             tls: TlsConfig::default(),
+            probe_mode: false,
         }
     }
 }
@@ -143,6 +147,14 @@ pub fn create_client(settings: &Settings) -> Result<Client, Error> {
         .no_gzip()
         .use_rustls_tls()
         .user_agent(&settings.user_agent);
+
+    if settings.probe_mode {
+        // A Probe is an explicit target: never follow a redirect off-host and never
+        // route through an ambient proxy configured in the environment.
+        builder = builder
+            .no_proxy()
+            .redirect(reqwest::redirect::Policy::none());
+    }
 
     if let Some(ref source_ip) = settings.source_ip {
         let addr: std::net::IpAddr = source_ip

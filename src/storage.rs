@@ -318,6 +318,7 @@ mod tests {
             download_grade: None,
             upload_grade: None,
             connection_rating: None,
+            probe: None,
             phases: crate::types::TestPhases {
                 ping: crate::types::PhaseResult::completed(),
                 download: crate::types::PhaseResult::completed(),

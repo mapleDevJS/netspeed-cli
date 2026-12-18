@@ -57,6 +57,7 @@ complete -c netspeed-cli -l share-endpoint -d 'Base URL of a result service for 
 complete -c netspeed-cli -l share-out -d 'Where --share=local writes the report (file or directory)' -r -F
 complete -c netspeed-cli -l share-sign-key -d 'Ed25519 private key (PKCS#8 PEM) used to sign the shared result' -r -F
 complete -c netspeed-cli -l server-url -d 'Measure one explicit server instead of discovering speedtest.net servers' -r -f
+complete -c netspeed-cli -l probe-url -d 'Measure a self-hosted Netspeed Probe instead of speedtest.net' -r -f
 complete -c netspeed-cli -l unlimited-bytes -d 'Remove the byte cap entirely (no 256 MiB limit)' -r -f -a "true\t''
 false\t''"
 complete -c netspeed-cli -l list -d 'Display a list of speedtest.net servers sorted by distance'

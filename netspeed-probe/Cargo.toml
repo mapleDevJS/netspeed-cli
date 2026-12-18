@@ -1,0 +1,27 @@
+[package]
+name = "netspeed-probe"
+version = "0.1.0"
+edition = "2024"
+description = "Self-hosted, bounded HTTP measurement endpoint for netspeed-cli --probe-url"
+license = "MIT"
+authors = ["Alexey Ivanov <alexey.ivanov.js@gmail.com>"]
+repository = "https://github.com/mapleDevJS/netspeed-cli"
+homepage = "https://github.com/mapleDevJS/netspeed-cli"
+readme = "README.md"
+keywords = ["speedtest", "bandwidth", "network", "latency", "probe"]
+categories = ["command-line-utilities", "network-programming"]
+rust-version = "1.86"
+
+[[bin]]
+name = "netspeed-probe"
+path = "src/main.rs"
+
+[lib]
+name = "netspeed_probe"
+path = "src/lib.rs"
+
+[dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util", "time", "macros", "sync", "signal"] }
+
+[lints.rust]
+unsafe_code = "deny"

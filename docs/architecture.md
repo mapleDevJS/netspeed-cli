@@ -111,6 +111,19 @@ unchanged. Share settings are validated in `Orchestrator::new`, so a bad
 for benchmarks and tests; `examples/bench_server.rs` is a speedtest-compatible
 fixture for it, used by `benchmarks/`.
 
+## Netspeed Probe
+
+`netspeed-probe/` is a separate workspace package (MIT, its own binary, tokio only) that
+serves the speedtest-style paths the client already measures plus a small identity
+document, under bounded connections, bytes per request, total bytes and request time.
+`--probe-url` selects it explicitly: `probe.rs` validates the URL and verifies the identity
+(one request), and `run_server_discovery` then hands the resulting single server to the
+unchanged latency, download and upload phases. Probe mode builds its HTTP client without
+redirects or proxies, skips client location and IP lookup, never falls back to
+speedtest.net, and adds a `probe` object to the result. Plain `cargo build`/`install` still
+build only `netspeed-cli` (`default-members`). Stage 1 is verified on one machine over
+loopback by the `probe-loopback` job of `.github/workflows/ci.yml`; a two-machine stage is separate work.
+
 ## Testing and Quality Gates
 
 - Unit tests cover pure functions, serialization, and measurement algorithms.
@@ -138,6 +151,7 @@ fixture for it, used by `benchmarks/`.
 | `task_runner.rs` | Shared download/upload measurement lifecycle |
 | `download.rs`, `upload.rs` | Transfer-specific bandwidth operations |
 | `servers.rs`, `endpoints.rs` | Server discovery and canonical endpoint derivation |
+| `probe.rs` | `--probe-url` validation and Netspeed Probe identity check |
 | `formatter/`, `result_processor.rs`, `output.rs` | Result enrichment and output |
 | `storage.rs`, `history.rs` | Storage interfaces and file-backed history |
 | `methodology.rs` | Methodology version constant and `--methodology` text |

@@ -140,6 +140,8 @@ pub struct NetworkSource {
     pub unlimited_bytes: Option<bool>,
     /// Measure this server instead of discovering one (benchmarks and tests)
     pub server_url: Option<String>,
+    /// Measure a self-hosted Netspeed Probe instead of speedtest.net
+    pub probe_url: Option<String>,
 }
 
 impl Default for NetworkSource {
@@ -154,6 +156,7 @@ impl Default for NetworkSource {
             duration: None,
             unlimited_bytes: None,
             server_url: None,
+            probe_url: None,
         }
     }
 }
@@ -294,6 +297,7 @@ impl ConfigSource {
                 duration: args.duration,
                 unlimited_bytes: args.unlimited_bytes,
                 server_url: args.server_url.clone(),
+                probe_url: args.probe_url.clone(),
             },
             servers: ServerSource {
                 server_ids: args.server.clone(),

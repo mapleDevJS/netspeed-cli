@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `netspeed-probe`, a separate MIT-licensed workspace package: a bounded HTTP measurement
+  endpoint (default limits: 8 connections, 32 MiB per request, 2 GiB total per process,
+  60 s per request; loopback bind by default), and `--probe-url`, an explicit client mode that
+  measures latency, download and upload against it. No speedtest.net request, no fallback, no
+  redirects and no proxy in this mode; JSON gains a `probe` object only for Probe runs. Stage 1
+  is verified on one machine over loopback only (#147); the default Speedtest.net mode is
+  unchanged.
+
 ### Changed
 
 - The pre-push hook runs the native fast gate (`just qa`, no coverage, publish dry run, benchmark

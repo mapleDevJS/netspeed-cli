@@ -117,6 +117,7 @@ pub mod output_strategy;
 pub mod phase_registry;
 pub mod phase_runner;
 pub mod phases;
+pub mod probe;
 pub mod profiles;
 pub mod progress;
 pub mod result_processor;
