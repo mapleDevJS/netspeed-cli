@@ -13,7 +13,9 @@ develop --(PR)--> main --(version PR + merge)--> main --(tag)--> publishing
 
 ## Prerequisites
 
-- `CARGO_REGISTRY_TOKEN` repository secret with crates.io publish access.
+- crates.io Trusted Publishing configured for the `netspeed-cli` crate and a
+  `crates-io` GitHub environment (see [crates.io Trusted Publishing](#cratesio-trusted-publishing)).
+  No long-lived crates.io token is used by the publish job.
 - `RELEASE_TOKEN` repository secret with contents access to create release
   branches, tags, and GitHub Releases, plus pull request write access in
   `mapleDevJS/netspeed-cli`. Use a PAT or GitHub App token so
@@ -23,8 +25,8 @@ develop --(PR)--> main --(version PR + merge)--> main --(tag)--> publishing
 - `main` contains the changes intended for release.
 - The requested version is greater than the latest `vX.Y.Z` tag and is not
   already published on crates.io.
-- Release Actions require a `RELEASE_TOKEN`, `CARGO_REGISTRY_TOKEN`, and
-  `HOMEBREW_TAP_TOKEN` with the permissions described above.
+- Release Actions require a `RELEASE_TOKEN` and `HOMEBREW_TAP_TOKEN` with the
+  permissions described above, plus the Trusted Publishing setup.
 
 ## Release Steps
 
@@ -99,7 +101,7 @@ rerun the command.
 | `validate-release` | Confirms the tag identity and successful release-validation run for the exact tag commit |
 | `build-binaries` | Builds Linux, macOS, and Windows release binaries |
 | `publish-github-release` | Creates the GitHub Release, checksums, SBOM, and uploads assets |
-| `publish-crates-io` | Verifies and publishes the crate to crates.io |
+| `publish-crates-io` | Exchanges a GitHub OIDC token for a short-lived crates.io token and publishes the crate |
 | `update-local-homebrew-formula` | Opens a PR against `main` for the in-repo formula |
 | `homebrew-tap-pr` | Opens a PR in `mapleDevJS/homebrew-tap` with the updated formula |
 
@@ -117,6 +119,53 @@ scripts/check-release-sync.sh
 
 Expected result: `Cargo.toml`, GitHub Releases, crates.io, the in-repo formula,
 and the tap formula all report the same version.
+
+## crates.io Trusted Publishing
+
+`publish-crates-io` authenticates with
+[crates.io Trusted Publishing](https://crates.io/docs/trusted-publishing) via
+`rust-lang/crates-io-auth-action` (pinned to a full commit SHA). Only that job
+has `id-token: write`; the exchanged token reaches only the
+`cargo publish --locked` step. There is no static-token fallback.
+
+### Maintainer setup (one-time, owner approval required)
+
+Not done by the implementing PR. Complete before the next release:
+
+1. On crates.io, open the `netspeed-cli` crate settings, Trusted Publishing,
+   and add a GitHub configuration: owner `mapleDevJS`, repository
+   `netspeed-cli`, workflow filename `release.yml`, environment `crates-io`.
+2. In GitHub repository settings, create the `crates-io` environment. Its
+   deployment branch/tag rules must allow the release tags (`v*`), not only
+   `main`, because the job runs from the tag ref.
+3. Keep the `CARGO_REGISTRY_TOKEN` secret and the old crates.io token until the
+   first OIDC publication is verified. They are not a fallback in the job.
+
+### After the first OIDC release
+
+1. Confirm the `publish-crates-io` run exchanged credentials and the exact
+   version exists on crates.io (`just release-sync`). Check the tap PR path
+   separately. Log output must not contain token values.
+2. With owner approval: delete the `CARGO_REGISTRY_TOKEN` secret, revoke the
+   old crates.io token if no other authorized workflow uses it, and enable
+   **Trusted Publishing Only** on the crate.
+
+### Partial-release recovery
+
+GitHub Release assets are published before the crate, and the tap PR waits on
+crates.io and the Homebrew audit. If `publish-crates-io` fails:
+
+1. Confirm whether the exact crate version is absent from crates.io. If it is
+   present, do not republish.
+2. Distinguish the cause. An exchange error (no matching Trusted Publisher,
+   environment name mismatch, environment rules rejecting the tag) is a
+   registry or environment fix. A workflow error is a YAML fix.
+3. [Reruns reuse the original SHA and ref](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs).
+   Corrected YAML on `main` does not affect a rerun, and a retained secret does
+   not repair an OIDC-only rerun. After a registry or environment fix, a rerun
+   of the failed job is enough. A YAML fix needs a new patch release.
+4. Any rerun or release needs maintainer approval. Never move an existing
+   public tag.
 
 ## Release Readiness
 
