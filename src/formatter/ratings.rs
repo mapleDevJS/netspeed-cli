@@ -250,15 +250,20 @@ pub fn bufferbloat_colorized(
 #[must_use]
 pub fn format_overall_rating(result: &TestResult, nc: bool, theme: Theme) -> String {
     let rating = connection_rating(result);
+    let label = if result.probe.is_some() {
+        "Path rating:"
+    } else {
+        "Overall:"
+    };
     if nc {
-        format!("  Overall: {rating}")
+        format!("  {label} {rating}")
     } else {
         let colored = match rating {
             "Excellent" | "Great" | "Good" => Colors::good(rating, theme),
             "Fair" | "Moderate" => Colors::warn(rating, theme),
             _ => Colors::bad(rating, theme),
         };
-        format!("  {} {colored}", Colors::dimmed("Overall:", theme))
+        format!("  {} {colored}", Colors::dimmed(label, theme))
     }
 }
 
@@ -792,6 +797,24 @@ mod tests {
     }
 
     // ── format_overall_rating tests ─────────────────────────────────────────
+
+    #[test]
+    fn probe_runs_label_overall_rating_as_path_rating() {
+        let mut result = make_test_result();
+        result.probe = Some(crate::types::ProbeTarget {
+            url: "http://127.0.0.1:8787".to_string(),
+            version: "0.1.0".to_string(),
+            api_version: 1,
+        });
+        let output = format_overall_rating(&result, true, Theme::Dark);
+        assert!(output.contains("Path rating:"));
+        assert!(!output.contains("Overall:"));
+        // JSON contract fields are untouched by presentation.
+        assert_eq!(
+            result.connection_rating,
+            make_test_result().connection_rating
+        );
+    }
 
     #[test]
     fn test_format_overall_rating_nc_excellent() {

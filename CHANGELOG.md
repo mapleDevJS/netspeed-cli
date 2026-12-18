@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `--probe-url` results now label their grades as a path rating in human output: the dashboard
+  header reads "PATH RATING", the rating line reads "Path rating:", and the interpretation starts
+  with "Path to this Probe:". JSON output is unchanged (#224).
+
 ### Added
 
 - `scripts/probe-lan-rehearsal.sh`, a client-side rehearsal for `--probe-url` against a Probe on
