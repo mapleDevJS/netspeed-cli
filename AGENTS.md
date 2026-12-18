@@ -77,3 +77,11 @@ Do not claim maintainer review or approval unless it happened.
 ## graphify
 
 Graphify output under `graphify-out/` is generated locally and is not tracked. If `graphify-out/GRAPH_REPORT.md` exists, consult it for architecture questions; use the wiki index if present. If the graph is absent or stale, inspect `docs/architecture.md` and the source directly. After code changes, run `graphify update .` if Graphify is installed; otherwise note that the graph was not refreshed. Docs-only changes do not require a refresh.
+
+## Model and effort checkpoints
+
+- Use the GitHub issue's **Recommended model (manual selection)** block as the starting recommendation. It is advisory, not an assignment, permission, or override of user choice. If it is missing, keep the operator's current model and effort rather than guessing an account setting.
+- Keep working on the current model while the next step is clear. If a concrete design uncertainty, conflicting evidence, or the same failure after two targeted checks makes a stronger model worthwhile, pause before that step. Do not escalate for missing access, data, permissions, or approval: report the real blocker instead.
+- Give one compact handoff: current issue and checkpoint, what was checked and the result, the unresolved decision, the proposed model and effort for this client, and the exact next action. A suggestion does not switch the session. Wait for the operator's choice on the blocked step; continue independent authorized checks where useful.
+- When the uncertain decision is resolved, suggest returning to the issue's starting profile if the remaining work is routine. For a short deterministic follow-up, suggest a lighter profile only if the expected saving outweighs a new context. Do not repeat a declined recommendation without new evidence.
+- Do not change model settings, dispatch a differently configured subagent to bypass the operator's choice, or use paid extra usage as part of this policy. This policy does not override existing independent review, approval, or release rules.
