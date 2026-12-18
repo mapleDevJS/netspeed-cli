@@ -27,13 +27,13 @@ cargo fmt --check    # Format check
 just lint            # Format + clippy (mirrors CI exactly)
 just qa              # Native QA: fmt + clippy + tests + docs + package + deny
 just ci-local        # Native full QA + local Ubuntu workflow jobs
-just install-hooks   # Install pre-push hook (runs `just ci-local` before every push)
+just install-hooks   # Install the scope-aware pre-push hook
 netspeed-cli         # Run speed test
 ```
 
 ## Pre-Push Hook
 
-The pre-push hook runs `just ci-local` for the clean checked-out candidate before every push. Install once per clone with `just install-hooks`. Repository workflow files are manual-only outside tag publishing and the light Ubuntu `tests.yml` (`cargo test` on pushes and PRs to develop and main). Hosted default CodeQL is a separate setting. Local Linux and native checks do not establish Windows acceptance.
+Install the hook once per clone with `just install-hooks`. It requires a clean candidate and selects the local gate by change scope; follow the [current contribution instructions](CONTRIBUTING.md#testing-guidelines) and do not bypass the hook to skip checks. Local Linux and native checks do not establish Windows acceptance.
 
 ## Commit and PR attribution
 
@@ -54,9 +54,4 @@ Do not rewrite published history to change the Contributors list.
 
 ## graphify
 
-This project has a graphify knowledge graph at graphify-out/.
-
-Rules:
-- Before answering architecture or codebase questions, read graphify-out/GRAPH_REPORT.md for god nodes and community structure
-- If graphify-out/wiki/index.md exists, navigate it instead of reading raw files
-- After modifying code files in this session, run `graphify update .` to keep the graph current (AST-only, no API cost)
+Graphify output under `graphify-out/` is generated locally and is not tracked. If `graphify-out/GRAPH_REPORT.md` exists, consult it for architecture questions; use the wiki index if present. If the graph is absent or stale, inspect `docs/architecture.md` and the source directly. After code changes, run `graphify update .` if Graphify is installed; otherwise note that the graph was not refreshed. Docs-only changes do not require a refresh.

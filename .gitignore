@@ -36,7 +36,6 @@ Thumbs.db
 .qwen/
 .qwenignore
 .claude/
-CLAUDE.md
 .kilo/
 .kilocode/
 kilo.json
