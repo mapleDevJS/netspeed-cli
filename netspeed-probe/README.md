@@ -8,7 +8,9 @@ its own.
 > **Scope.** Stage 1 exercised the Probe with the client and Probe on one machine, over
 > loopback, in CI. Stage 2 adds one rehearsal between two machines on a private home LAN
 > (see [Two-machine rehearsal](#two-machine-rehearsal-private-lan)). Neither says anything
-> about your internet connection, and neither is a capacity benchmark. A public or customer
+> about your internet connection, and neither is a capacity benchmark. For what is supported
+> beyond loopback, and what is not, see
+> [Deployment topologies and limits](#deployment-topologies-and-limits). A public or customer
 > deployment is out of scope. The package is not published yet.
 
 ## What a result means
@@ -128,7 +130,7 @@ No reverse-proxy topology has been tested, so none is supported. In particular:
 | Total data served over the process lifetime | Yes: `--max-total-bytes`. |
 | Too many simultaneous connections | Yes, opt-in per source IP with `--max-connections-per-client`; `--max-connections` caps them globally. |
 | Unauthenticated or unwanted clients | **No.** Anyone who can reach the port can use it. |
-| Abuse by an allowed client | Partly, opt-in: `--max-connections-per-client`, `--max-bytes-per-client` and `--max-requests-per-second` stop one source IP starving the others. Without them, one client can hold every connection slot or spend the whole `--max-total-bytes`. Limits are per IP, so many addresses (or one NAT) are not distinguished. |
+| Abuse by an allowed client | Partly, opt-in: `--max-connections-per-client`, `--max-bytes-per-client` and `--max-requests-per-second` are meant to stop one source IP starving the others. They are covered by loopback tests only; the LAN rehearsal does not exercise them. Without them, one client can hold every connection slot or spend the whole `--max-total-bytes`. Limits are per IP, so many addresses (or one NAT) are not distinguished. |
 | Resource exhaustion by slow or numerous clients | Limited: the idle (10 s) and request timeouts free slots, but a client can reconnect and refill them. |
 | Interception or tampering on the path | **No.** Traffic is plain HTTP. Measurement payloads are random bytes, but anyone on the path can observe or alter them and the identity document. |
 | Public internet exposure | **Unsupported.** Never expose a Probe publicly. |
