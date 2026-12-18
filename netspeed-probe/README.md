@@ -51,7 +51,8 @@ or a trusted private network, never on the public internet.
 | `--max-requests-per-second N` | off | Requests per second per source IP, in fixed one-second windows. Latency and identity requests count. A request over the rate receives `429` and the connection is closed. |
 
 The three per-client options are opt-in; with none set, behavior is unchanged. They key on
-the TCP peer address, so clients behind one NAT or proxy share a budget. At most 4096
+the TCP peer address (IPv6 grouped by /64, IPv4-mapped addresses as IPv4), so clients behind
+one NAT or proxy share a budget. At most 4096
 addresses are tracked at once; when all are active, a new address is refused with `429`.
 A refused request does not spend the global byte budget. The advertised `limits` in the
 identity document include the three values (`null` when off).

@@ -250,6 +250,18 @@ impl State {
     }
 }
 
+/// Key per-source limits on the address a client cannot cheaply multiply: an
+/// IPv4-mapped IPv6 address is its IPv4 address, and IPv6 is grouped by /64.
+fn client_key(ip: IpAddr) -> IpAddr {
+    match ip {
+        IpAddr::V4(_) => ip,
+        IpAddr::V6(v6) => v6.to_ipv4_mapped().map_or_else(
+            || IpAddr::V6((u128::from(v6) & !u128::from(u64::MAX)).into()),
+            IpAddr::V4,
+        ),
+    }
+}
+
 fn json_opt<T: std::fmt::Display>(value: Option<T>) -> String {
     value.map_or_else(|| "null".to_string(), |v| v.to_string())
 }
@@ -319,7 +331,7 @@ impl Probe {
                 () = &mut shutdown => return Ok(()),
                 accepted = self.listener.accept() => {
                     let (stream, peer) = accepted?;
-                    let ip = peer.ip();
+                    let ip = client_key(peer.ip());
                     let state = Arc::clone(&self.state);
                     // Per-source cap first, so one address cannot fill the global slots.
                     if let Err(denied) = state.open_connection(ip) {
@@ -720,5 +732,16 @@ mod tests {
             assert!(state.open_connection(IpAddr::from(n.to_be_bytes())).is_ok());
         }
         assert_eq!(state.open_connection(ip(250)), Err(Denied::TableFull));
+    }
+
+    #[test]
+    fn client_key_groups_ipv6_by_64_and_unmaps_ipv4() {
+        let a: IpAddr = "2001:db8:1:2::1".parse().unwrap();
+        let b: IpAddr = "2001:db8:1:2:ffff::9".parse().unwrap();
+        let c: IpAddr = "2001:db8:1:3::1".parse().unwrap();
+        assert_eq!(client_key(a), client_key(b));
+        assert_ne!(client_key(a), client_key(c));
+        let mapped: IpAddr = "::ffff:10.0.0.7".parse().unwrap();
+        assert_eq!(client_key(mapped), "10.0.0.7".parse::<IpAddr>().unwrap());
     }
 }
