@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Probe: opt-in per-source-IP limits `--max-connections-per-client`, `--max-bytes-per-client` and
+  `--max-requests-per-second`. Each answers `429` when exceeded; defaults are off, so existing
+  behavior is unchanged. Authentication and TLS remain out of scope (#255).
 - Probe README: deployment topologies (trusted private network supported; reverse proxy and TLS
   unverified and unsupported by the client) and what the limits do and do not protect against (#248).
 - `scripts/probe-lan-rehearsal.sh`, a client-side rehearsal for `--probe-url` against a Probe on
