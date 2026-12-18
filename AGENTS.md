@@ -38,12 +38,17 @@ Install the hook once per clone with `just install-hooks`. It requires a clean c
 ## Commit and PR attribution
 
 Follow [AI-assisted contributions](CONTRIBUTING.md#ai-assisted-contributions).
-On authorized changes, do not add a model or tool as `Co-authored-by:` just
-because it generated text, wrote code, or reviewed the diff. Keep actual human
-co-authors, genuine automation identities, and required notices. For substantial
-AI assistance, record the tool and its role in the PR verification record;
-do not claim the maintainer reviewed or approved work unless that happened.
-Do not rewrite published history to change the Contributors list.
+Never add a `Co-authored-by:` trailer for Codex, Claude Code, or any other AI
+assistant or model. Before creating a commit, inspect the planned message and
+remove any automatically suggested AI co-author trailer. After committing,
+inspect the actual commit message; if an AI trailer remains, do not push it.
+Correct only your own unpublished commit or report the blocker if the tool
+controls the commit message. Do not rewrite published history to change the
+Contributors list.
+
+Keep genuine human co-authors, automation author identities, and required notices.
+Disclose substantial AI assistance in the PR verification record instead.
+Do not claim maintainer review or approval unless it happened.
 
 ## Architecture
 
