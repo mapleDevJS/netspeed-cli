@@ -20,11 +20,13 @@ test-socket:
 	cargo test --test mock_network_test -- --ignored --nocapture
 	cargo test --test integration_upload_fetch_test -- --ignored --nocapture
 	cargo test --test e2e_test -- --ignored --nocapture
+	cargo test --test probe_client_test -- --ignored --nocapture
+	cargo test -p netspeed-probe -- --ignored --nocapture
 
 # Run linter checks (formatting + clippy) — mirrors CI exactly
 lint:
 	cargo fmt --all -- --check
-	cargo clippy --locked --all-targets --all-features -- -D warnings
+	cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 
 # Auto-fix formatting and clippy suggestions
 fix:
@@ -38,14 +40,15 @@ build:
 # Full release verification
 release:
 	cargo fmt --all -- --check
-	cargo clippy --locked --all-targets --all-features -- -D warnings
+	cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 	cargo test --verbose
+	cargo test --locked -p netspeed-probe --verbose
 	cargo test --doc
 	RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --workspace
 	cargo package --locked
 	cargo build --release
 
-# Native local gate; platform matrix and GitHub services still require CI.
+# Native local gate and the pre-push hook's fast gate; platform matrix and GitHub services still require CI.
 qa:
 	NETSPEED_ALLOW_DIRTY=1 bash scripts/ci-checks.sh qa
 
@@ -53,7 +56,7 @@ qa:
 qa-full:
 	NETSPEED_ALLOW_DIRTY=1 bash scripts/ci-checks.sh full
 
-# Complete native and Linux checks; used by the installed pre-push hook.
+# Complete native and Linux checks. The pre-push hook runs it for gate-defining changes or NETSPEED_FULL_GATE=1; run it before merging.
 ci-local:
 	#!/usr/bin/env bash
 	set -euo pipefail
@@ -227,12 +230,10 @@ changelog-tag tag:
 	@if ! command -v git-cliff &>/dev/null; then echo \"git-cliff not found. Install: cargo install git-cliff\"; exit 1; fi
 	git-cliff --config .cliff.toml --tag {{tag}}
 
-# Install the full local replacement for routine hosted CI.
+# Install the full local replacement for routine hosted CI. Upgrades known older hooks, refuses custom ones.
 install-hooks:
-	mkdir -p .githooks
-	cp scripts/pre-push.sh .githooks/pre-push
-	cp scripts/check-commit-identity.sh .githooks/pre-commit
-	cp scripts/check-commit-identity.sh .githooks/pre-merge-commit
-	chmod +x .githooks/pre-push .githooks/pre-commit .githooks/pre-merge-commit
-	git config core.hooksPath .githooks
-	@echo "Hooks installed: pre-push runs just ci-local on a clean candidate; pre-commit and pre-merge-commit reject .invalid identities."
+	bash scripts/install-hooks.sh
+
+# Read-only: report whether the installed hooks match the tracked scripts (exit 1 if not).
+hooks-status:
+	bash scripts/install-hooks.sh --check

@@ -2,7 +2,12 @@
 
 Brief description of changes made.
 
-Fixes #(issue)
+Refs #(issue)
+
+<!-- Use `Closes #N` only for a PR into main: GitHub closes issues only when the
+change reaches the default branch. For PRs into develop, use `Refs #N`; shipped
+issues are closed after the release with scripts/close_shipped_issues.py
+(see CONTRIBUTING.md, Issues). -->
 
 ## Type of Change
 
@@ -21,7 +26,11 @@ Fixes #(issue)
 - [ ] I have added tests that prove my fix is effective or that my feature works
 - [ ] New and existing unit tests pass locally with my changes
 - [ ] I have updated the documentation (README, Cargo `description`, `--help`, CHANGELOG) for any user-visible change, or explained below why none is needed
-- [ ] I have added my changes to the CHANGELOG under the "Unreleased" section
+- [ ] User-visible changes are recorded in CHANGELOG under **Unreleased**, or the PR explains why no entry is needed.
+
+## Documentation impact
+
+List the docs changed in this PR, or explain why the affected behavior does not change them. Check the README and CLI help for flags/defaults/examples; methodology, worked examples and output schemas for measurement semantics or units; and platform/deployment docs where relevant. CI catches mechanical drift, not all misleading prose.
 
 - [ ] Commit credits reflect the actual contributors or automation; substantial AI assistance is noted below.
 

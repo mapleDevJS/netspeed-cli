@@ -20,16 +20,21 @@ if [[ "${NETSPEED_ALLOW_DIRTY:-0}" == 1 ]]; then
   package_args+=(--allow-dirty)
 fi
 case "${1:-qa}" in
-  test) t test cargo test --locked --verbose ;;
+  test)
+    t test cargo test --locked --verbose
+    t test-probe cargo test --locked -p netspeed-probe --verbose
+    ;;
   socket)
     t socket-lib cargo test --locked --lib socket_regression -- --ignored
-    t socket-integration cargo test --locked --test mock_network_test --test integration_upload_fetch_test --test e2e_test -- --ignored --nocapture
+    t socket-integration cargo test --locked --test mock_network_test --test integration_upload_fetch_test --test e2e_test --test probe_client_test -- --ignored --nocapture
+    t socket-probe cargo test --locked -p netspeed-probe -- --ignored --nocapture
     ;;
   quality)
     t fmt cargo fmt --all -- --check
-    t clippy cargo clippy --locked --all-targets --all-features -- -D warnings
+    t clippy cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
     RUSTDOCFLAGS="-D warnings" t doc cargo doc --locked --no-deps --workspace
     t package cargo package "${package_args[@]}"
+    t package-probe cargo package -p netspeed-probe "${package_args[@]}"
     t generated-docs bash scripts/check-generated-docs.sh
     t readme-check python3 scripts/check_readme.py
     t script-tests python3 -m unittest discover -s scripts -p 'test_*.py'
@@ -37,7 +42,7 @@ case "${1:-qa}" in
     ;;
   workflows)
     t actionlint actionlint
-    t shellcheck shellcheck scripts/ci-checks.sh scripts/act-local.sh scripts/pre-push.sh scripts/check-commit-identity.sh scripts/bench-compare.sh scripts/bench-relevant.sh scripts/push-scope.sh scripts/stage-timer.sh scripts/check-local-ci-tools.sh benchmarks/run.sh benchmarks/ookla.sh
+    t shellcheck shellcheck scripts/ci-checks.sh scripts/act-local.sh scripts/pre-push.sh scripts/install-hooks.sh scripts/check-commit-identity.sh scripts/bench-compare.sh scripts/bench-relevant.sh scripts/push-scope.sh scripts/stage-timer.sh scripts/check-local-ci-tools.sh scripts/probe-loopback-rehearsal.sh benchmarks/run.sh benchmarks/ookla.sh
     ;;
   msrv)
     RUSTC="$(rustup which --toolchain 1.86 rustc)" t msrv rustup run 1.86 cargo check --locked

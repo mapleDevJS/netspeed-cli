@@ -93,26 +93,26 @@ class PushScopeTest(unittest.TestCase):
         self.repo.commit("docs")
         self.assertEqual(self.scope(), "docs")
 
-    def test_source_change_is_full(self):
+    def test_source_change_is_fast(self):
         self.repo.write("src/main.rs", "fn main() { println!(); }\n")
         self.repo.commit("code")
-        self.assertEqual(self.scope(), "full")
+        self.assertEqual(self.scope(), "fast")
 
-    def test_docs_plus_source_is_full(self):
+    def test_docs_plus_source_is_fast(self):
         self.repo.write("docs/guide.md", "guide v2\n")
         self.repo.write("src/main.rs", "fn main() { println!(); }\n")
         self.repo.commit("both")
-        self.assertEqual(self.scope(), "full")
+        self.assertEqual(self.scope(), "fast")
 
-    def test_readme_is_full(self):
+    def test_readme_is_fast(self):
         self.repo.write("README.md", "changed\n")
         self.repo.commit("readme")
-        self.assertEqual(self.scope(), "full")
+        self.assertEqual(self.scope(), "fast")
 
-    def test_nested_docs_path_is_full(self):
+    def test_nested_docs_path_is_fast(self):
         self.repo.write("docs/sub/deep.md", "x\n")
         self.repo.commit("nested")
-        self.assertEqual(self.scope(), "full")
+        self.assertEqual(self.scope(), "fast")
 
     def test_release_workflow_change_is_tooling(self):
         self.repo.write(".github/workflows/security-scorecard.yml", "name: x\n")
@@ -130,10 +130,16 @@ class PushScopeTest(unittest.TestCase):
         self.repo.commit("test")
         self.assertEqual(self.scope(), "tooling")
 
-    def test_tooling_plus_source_is_full(self):
+    def test_tooling_plus_source_is_fast(self):
         self.repo.write(".github/dependabot.yml", "version: 2\n")
         self.repo.write("src/main.rs", "fn main() { println!(); }\n")
         self.repo.commit("mixed")
+        self.assertEqual(self.scope(), "fast")
+
+    def test_gate_defining_file_beside_source_is_full(self):
+        self.repo.write("src/main.rs", "fn main() { println!(); }\n")
+        self.repo.write("Justfile", "x\n")
+        self.repo.commit("code and gate")
         self.assertEqual(self.scope(), "full")
 
     def test_gate_defining_files_are_full(self):
@@ -143,6 +149,11 @@ class PushScopeTest(unittest.TestCase):
             "scripts/pre-push.sh",
             "scripts/push-scope.sh",
             "scripts/act-local.sh",
+            "scripts/bench-compare.sh",
+            "scripts/install-hooks.sh",
+            ".github/workflows/tests.yml",
+            "rust-toolchain.toml",
+            "deny.toml",
             "Justfile",
         ):
             with self.subTest(name=name):
@@ -180,7 +191,88 @@ class PushScopeTest(unittest.TestCase):
     def test_unknown_remote_sha_falls_back_to_merge_base(self):
         self.repo.write("src/main.rs", "fn main() { println!(); }\n")
         self.repo.commit("code")
-        self.assertEqual(self.scope("1" * 40), "full")
+        self.assertEqual(self.scope("1" * 40), "fast")
+
+
+class PushScopeExplainTest(unittest.TestCase):
+    """--explain keeps the scope word first and adds the reason the hook prints."""
+
+    def setUp(self):
+        self.repo = TempRepo()
+        self.addCleanup(self.repo.close)
+
+    def explain(self, remote_sha="", **env):
+        result = self.repo.run(PUSH_SCOPE, "--explain", remote_sha, **env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        scope, _, reason = result.stdout.rstrip("\n").partition("\t")
+        return scope, reason
+
+    def test_default_output_stays_one_bare_word(self):
+        self.repo.commit("empty")
+        self.assertEqual(self.repo.run(PUSH_SCOPE, "").stdout, "empty\n")
+
+    def test_empty_diff(self):
+        self.repo.commit("empty")
+        self.assertEqual(self.explain(), ("empty", "candidate tree equals the push base"))
+
+    def test_allowlisted_docs(self):
+        self.repo.write("docs/guide.md", "v2\n")
+        self.repo.commit("docs")
+        scope, reason = self.explain()
+        self.assertEqual(scope, "docs")
+        self.assertIn("allowlisted documentation", reason)
+
+    def test_tooling_only(self):
+        self.repo.write("scripts/prepare-release.py", "print(1)\n")
+        self.repo.commit("tooling")
+        scope, reason = self.explain()
+        self.assertEqual(scope, "tooling")
+        self.assertIn("release/security tooling", reason)
+
+    def test_readme_takes_the_fast_route(self):
+        self.repo.write("README.md", "changed\n")
+        self.repo.commit("readme")
+        scope, reason = self.explain()
+        self.assertEqual(scope, "fast")
+        self.assertIn("README.md", reason)
+
+    def test_gate_defining_file_names_itself(self):
+        self.repo.write("Justfile", "x\n")
+        self.repo.commit("gate")
+        scope, reason = self.explain()
+        self.assertEqual(scope, "full")
+        self.assertEqual(reason, "changed files that define the gate itself: Justfile")
+
+    def test_mixed_diff_names_the_files_that_took_the_fast_route(self):
+        self.repo.write("docs/guide.md", "v2\n")
+        self.repo.write("src/main.rs", "fn main() { 1; }\n")
+        self.repo.commit("mixed")
+        scope, reason = self.explain()
+        self.assertEqual(scope, "fast")
+        self.assertIn("src/main.rs", reason)
+        self.assertNotIn("docs/guide.md", reason)
+        self.assertNotIn("README.md", reason)
+
+    def test_long_list_of_offenders_is_truncated(self):
+        for i in range(6):
+            self.repo.write(f"src/mod{i}.rs", "x\n")
+        self.repo.commit("many")
+        _, reason = self.explain()
+        self.assertIn("(+3 more)", reason)
+
+    def test_forced_full(self):
+        self.repo.commit("empty")
+        scope, reason = self.explain(NETSPEED_FULL_GATE="1")
+        self.assertEqual(scope, "full")
+        self.assertIn("NETSPEED_FULL_GATE=1", reason)
+
+    def test_missing_base_is_full(self):
+        self.repo.git("update-ref", "-d", "refs/remotes/origin/develop")
+        self.repo.git("update-ref", "-d", "refs/remotes/origin/main")
+        self.repo.commit("empty")
+        scope, reason = self.explain()
+        self.assertEqual(scope, "full")
+        self.assertIn("no push base", reason)
 
 
 class BenchRelevantTest(unittest.TestCase):

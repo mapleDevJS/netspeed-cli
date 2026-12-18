@@ -212,6 +212,26 @@ Show config file location:
 netspeed-cli --show-config-path
 ```
 
+### Self-hosted Probe (experimental)
+
+`netspeed-probe` is a separate, bounded HTTP endpoint in this repository. `--probe-url`
+measures latency, download and upload against it:
+
+```bash
+cargo build --release -p netspeed-probe
+./target/release/netspeed-probe &            # listens on 127.0.0.1:8787 only
+netspeed-cli --probe-url http://127.0.0.1:8787
+```
+
+The result describes the path to that Probe, not your internet connection, and loopback
+speeds are not internet speeds. In Probe mode netspeed-cli does not request the speedtest.net
+server list, your location or your IP, does not fall back to speedtest.net, and follows no
+redirects and uses no proxy. Human output and JSON name the Probe (`probe` object in JSON);
+location fields are empty or `null`. It requires `--protocol http`, and conflicts with `--list`,
+`--server`, `--exclude` and `--share`. Stage 1 has been tested on one machine over loopback
+only; see [netspeed-probe/README.md](netspeed-probe/README.md) for the default limits, start and
+stop instructions, and failure behavior. The default mode is unchanged.
+
 ## Options
 
 | Option | Description |
@@ -231,6 +251,7 @@ netspeed-cli --show-config-path
 | `--no-live-ui` | Disable automatic interactive progress rendering |
 | `--list` | List available servers |
 | `--server ID` | Test against specific server (can be used multiple times) |
+| `--probe-url URL` | Measure a self-hosted [Netspeed Probe](netspeed-probe/README.md) (plain `http` URL, for example `http://127.0.0.1:8787`) instead of speedtest.net. No speedtest.net request and no fallback; see [Self-hosted Probe](#self-hosted-probe-experimental) |
 | `--exclude ID` | Exclude server from selection (can be used multiple times) |
 | `--protocol PROTO` | Transfer protocol: `http`, `raw`, `auto` (default: `http`). `raw` uses the speedtest.net socket protocol on the server's port (8080 by default) for gigabit-class links; `auto` tries raw first and falls back to HTTP with a warning |
 | `--duration DURATION` | Run each measurement phase for a fixed time (for example `10s`, `30s`), instead of the default 256 MiB byte cap; capped at 120 seconds |

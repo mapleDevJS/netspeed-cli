@@ -53,6 +53,7 @@ Register-ArgumentCompleter -Native -CommandName 'netspeed-cli' -ScriptBlock {
             [CompletionResult]::new('--share-out', '--share-out', [CompletionResultType]::ParameterName, 'Where --share=local writes the report (file or directory)')
             [CompletionResult]::new('--share-sign-key', '--share-sign-key', [CompletionResultType]::ParameterName, 'Ed25519 private key (PKCS#8 PEM) used to sign the shared result')
             [CompletionResult]::new('--server-url', '--server-url', [CompletionResultType]::ParameterName, 'Measure one explicit server instead of discovering speedtest.net servers')
+            [CompletionResult]::new('--probe-url', '--probe-url', [CompletionResultType]::ParameterName, 'Measure a self-hosted Netspeed Probe instead of speedtest.net')
             [CompletionResult]::new('--unlimited-bytes', '--unlimited-bytes', [CompletionResultType]::ParameterName, 'Remove the byte cap entirely (no 256 MiB limit)')
             [CompletionResult]::new('--list', '--list', [CompletionResultType]::ParameterName, 'Display a list of speedtest.net servers sorted by distance')
             [CompletionResult]::new('--history', '--history', [CompletionResultType]::ParameterName, 'Display test history')

@@ -1,7 +1,7 @@
 # netspeed-cli measurement methodology
 
-**Measurement methodology version: 2.0.0.** Version 2.0.0 is not yet in a release; it changes
-the sustained definition (see [Version history](#version-history)). Version 1.0.0 was introduced in crate 0.14.0.
+**Measurement methodology version: 2.0.0.** Introduced in crate 0.16.0; it changes the
+sustained definition (see [Version history](#version-history)). Version 1.0.0 was introduced in crate 0.14.0.
 This reference describes the implementation in the same tag or checkout as
 this file. Source links below are relative to that revision. For historical
 comparisons, see [the v0.14.1 source tree](https://github.com/mapleDevJS/netspeed-cli/tree/v0.14.1)
@@ -292,6 +292,7 @@ Built in [`TestResultBuilder::build`](../src/types.rs).
 | `latency_download`, `latency_upload` | ms | See [Latency under load](#latency-under-load-and-bufferbloat). `null` when no loaded probe succeeded. |
 | `transport` | `http` / `raw_tcp` | Transport actually used. |
 | `methodology_version` | semver | Version of this document's definitions. |
+| `probe` | object | Present only for `--probe-url` runs: `url`, `version`, `api_version` of the self-hosted Probe that was measured. Omitted otherwise. Adding it did not change any metric definition, so `methodology_version` is unchanged. |
 | `sustained_bps`, `median_bps`, `sample_count`, `termination_reason` | | Download-only aliases of the corresponding `download_*` field. There are no upload aliases. |
 | `download_grade`, `upload_grade`, `overall_grade`, `connection_rating` | | Interpretations; see [Grades and ratings](#grades-and-ratings). |
 
@@ -480,6 +481,10 @@ The average, median, P90 and peak are unchanged.
 - **Single vantage point.** One client, one server, one moment. Results vary with
   server choice, time of day, Wi-Fi, VPNs and competing traffic. They say nothing
   about other destinations.
+- **Probe results (`--probe-url`).** A result measured against a self-hosted Netspeed Probe
+  describes the path to that Probe only. Latency, throughput, grades and the connection
+  rating are computed exactly as for any server; they do not describe your internet
+  connection, and loopback or LAN values should not be compared with speedtest.net results.
 - **Third-party servers.** Release 0.14.1 uses the Speedtest.net JSON feed
   with up to 85 entries. Automatic selection uses a distance-based shortlist
   when location is available, then measures response time among reachable
@@ -588,7 +593,7 @@ Evidence and limits are in [`benchmarks/RESULTS.md`](../benchmarks/RESULTS.md).
 | Version | Crate | Change |
 |---|---|---|
 | 1.0.0 | 0.14.0 | First versioned statement of the existing definitions and first release to emit `methodology_version`. |
-| 2.0.0 | unreleased | Sustained is the median of the trimmed band, not its 90th percentile ([#135](https://github.com/mapleDevJS/netspeed-cli/issues/135)). Average, median, untrimmed P90, peak, confidence, grades and every field name are unchanged. |
+| 2.0.0 | 0.16.0 | Sustained is the median of the trimmed band, not its 90th percentile ([#135](https://github.com/mapleDevJS/netspeed-cli/issues/135)). Average, median, untrimmed P90, peak, confidence, grades and every field name are unchanged. |
 
 The raw TCP command-size changes listed above leave the version at 1.0.0 because they
 are transfer details, not definitions; see [Comparing runs](#comparing-runs).

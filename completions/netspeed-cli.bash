@@ -23,7 +23,7 @@ _netspeed__cli() {
 
     case "${cmd}" in
         netspeed__cli)
-            opts="-h -V --no-download --no-upload --single --bytes --simple --csv --csv-delimiter --csv-header --json --format --list --server --exclude --source --timeout --generate-completion --history --show-history-path --no-history --quiet --no-live-ui --dry-run --no-emoji --minimal --profile --theme --show-config-path --methodology --strict-config --ca-cert --tls-version --pin-certs --restrict-tls-domains --protocol --duration --share --share-endpoint --share-out --share-anonymize --share-sign-key --server-url --unlimited-bytes --help --version"
+            opts="-h -V --no-download --no-upload --single --bytes --simple --csv --csv-delimiter --csv-header --json --format --list --server --exclude --source --timeout --generate-completion --history --show-history-path --no-history --quiet --no-live-ui --dry-run --no-emoji --minimal --profile --theme --show-config-path --methodology --strict-config --ca-cert --tls-version --pin-certs --restrict-tls-domains --protocol --duration --share --share-endpoint --share-out --share-anonymize --share-sign-key --server-url --probe-url --unlimited-bytes --help --version"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 1 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -154,6 +154,10 @@ _netspeed__cli() {
                     return 0
                     ;;
                 --server-url)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --probe-url)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;

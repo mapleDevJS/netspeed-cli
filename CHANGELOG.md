@@ -5,6 +5,45 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `netspeed-probe`, a separate MIT-licensed workspace package: a bounded HTTP measurement
+  endpoint (default limits: 8 connections, 32 MiB per request, 2 GiB total per process,
+  60 s per request; loopback bind by default), and `--probe-url`, an explicit client mode that
+  measures latency, download and upload against it. No speedtest.net request, no fallback, no
+  redirects and no proxy in this mode; JSON gains a `probe` object only for Probe runs. Stage 1
+  is verified on one machine over loopback only (#147); the default Speedtest.net mode is
+  unchanged.
+
+### Changed
+
+- The pre-push hook runs the native fast gate (`just qa`, no coverage, publish dry run, benchmark
+  or Docker) for code, config and README changes instead of the full `just ci-local`. Changes to
+  the gate itself (`ci.yml`, `tests.yml`, `ci-checks.sh`, the hook scripts, the `Justfile`,
+  `deny.toml`, `rust-toolchain.toml`) and anything unclassifiable still run the full gate, and
+  `NETSPEED_FULL_GATE=1` forces it. `just ci-local` remains required on the candidate commit before
+  a PR merges (`docs/review-policy.md`). Run `just install-hooks` to pick up the new hook (#188).
+
+### Fixed
+
+- The pre-push hook prints its selected scope and the reason (empty, docs, tooling, forced full,
+  missing or failing classifier, README or mixed changes) before running any check, and warns when
+  the installed copy differs from the checkout's `scripts/pre-push.sh`. `just hooks-status` detects
+  an older installed hook without changing anything, and `just install-hooks` is now idempotent,
+  upgrades only known older copies, and refuses to overwrite a custom hook or hooks path (#194).
+
+### Documentation
+
+- `docs/METHODOLOGY.md` says methodology 2.0.0 was introduced in crate 0.16.0. The copy at the
+  `v0.16.0` tag, which `--methodology` links to, still reads "not yet in a release" and lists 2.0.0
+  as "unreleased"; that wording is wrong for 0.16.0, and the tag is not changed.
+- `ROADMAP.md` matches the issue tracker: done items (#164, #173) and items closed as not planned
+  (#178, #180, #182) have their own sections. `docs/openssf-best-practices.md` no longer calls
+  `test_continuous_integration` both Met and Unmet: `tests.yml` meets it. The fuzz-harness gap
+  links its issue (#209).
+
 ## [0.16.0] - 2026-12-17
 
 ### Documentation

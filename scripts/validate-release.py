@@ -10,6 +10,13 @@ def git(*args):
     return subprocess.check_output(["git", *args], text=True, stderr=subprocess.PIPE).strip()
 
 
+def validate_changelog(changelog, version):
+    headings = re.findall(r"(?m)^## +\[([^\]\n]+)\]", changelog)
+    released = [heading for heading in headings if heading != "Unreleased"]
+    if not released or released[0] != version or released.count(version) != 1:
+        raise ValueError(f"CHANGELOG.md must have exactly one entry for {version} as its latest release")
+
+
 def validate(tag, main_ref="origin/main"):
     if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag):
         raise ValueError("Release tag must be vX.Y.Z")
@@ -20,6 +27,7 @@ def validate(tag, main_ref="origin/main"):
     if tag != f"v{version}":
         raise ValueError(f"Tag {tag} does not match Cargo package version {version}")
     subprocess.run(["git", "merge-base", "--is-ancestor", commit, main_ref], check=True, capture_output=True)
+    validate_changelog(git("show", f"{commit}:CHANGELOG.md"), version)
     return version
 
 

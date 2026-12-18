@@ -61,6 +61,9 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/validate-release.py "$RELEASE_TAG"
+          cargo build --locked
+          bash scripts/check-generated-docs.sh
+          python3 scripts/check_readme.py
 
       - name: Prepare PR or tag approved main
         if: github.event_name == 'workflow_dispatch'
@@ -253,6 +256,9 @@ jobs:
             found && /^## / { exit }
             found { print }
           ' CHANGELOG.md > release-notes.md
+          # Relative links (for example benchmarks/RESULTS.md) resolve against the
+          # release page and break there, so point them at the tagged tree.
+          sed -E -i "s#\]\((\./)?([^):#/][^):]*)\)#](https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/\2)#g" release-notes.md
           if ! grep -q '[^[:space:]]' release-notes.md; then
             echo "::error::Missing release notes for ${TAG}."
             exit 1

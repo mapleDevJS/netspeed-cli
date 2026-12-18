@@ -19,6 +19,7 @@ exclude = [
     "/.qwen/",
     "/.secrets.baseline",
     "/AGENTS.md",
+    "/CLAUDE.md",
     "/Cargo.toml.orig",
     "/benchmarks/results/",
     "/benchmarks/published/",
@@ -26,6 +27,11 @@ exclude = [
     "/opencode.json",
     "/tarpaulin-report.*",
 ]
+
+[workspace]
+members = [".", "netspeed-probe"]
+# Plain `cargo build/test/install` keep targeting only netspeed-cli.
+default-members = ["."]
 
 [[bin]]
 name = "netspeed-cli"

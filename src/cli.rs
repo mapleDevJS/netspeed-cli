@@ -378,6 +378,21 @@ resulting path or URL are printed to stderr."
     #[arg(long, value_name = "URL", value_hint = clap::ValueHint::Url, hide = true, conflicts_with = "list")]
     pub server_url: Option<String>,
 
+    /// Measure a self-hosted Netspeed Probe instead of speedtest.net
+    ///
+    /// The result describes the path to that Probe, not the internet connection in
+    /// general. Skips speedtest.net discovery, client location and IP lookup; it never
+    /// falls back to speedtest.net, follows redirects, or uses a proxy. Plain `http`
+    /// URLs only (for example http://127.0.0.1:8787); start the Probe with `netspeed-probe`.
+    #[arg(
+        long,
+        value_name = "URL",
+        value_hint = clap::ValueHint::Url,
+        conflicts_with_all = ["list", "server_url", "server", "exclude", "share", "share_endpoint", "share_out"],
+        long_help = "Measure a self-hosted Netspeed Probe (the netspeed-probe binary) instead of\nspeedtest.net. The result describes the path to that Probe, not the internet\nconnection in general.\n\nNo speedtest.net server list, client location or IP lookup is requested, and there\nis no fallback: an unreachable, wrong or incompatible Probe fails the run. Redirects\nand proxies are not used. Only plain http URLs are accepted, for example\nhttp://127.0.0.1:8787. Requires --protocol http (the default)."
+    )]
+    pub probe_url: Option<String>,
+
     /// Remove the byte cap entirely (no 256 MiB limit)
     ///
     /// Intended for controlled environments where data usage is not a concern.

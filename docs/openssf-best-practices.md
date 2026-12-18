@@ -65,7 +65,7 @@ needs a check I could not make; **Owner** = attestation only the maintainer can 
 |---|---|---|
 | `build`, `build_common_tools`, `build_floss_tools` | Met | `cargo build`, `Justfile`; Cargo is FLOSS |
 | `test`, `test_invocation` | Met | `cargo test`, `just qa`; about 1,200 `#[test]` attributes in `src/` and `tests/` (counted with `rg`) |
-| `test_most`, `test_continuous_integration` | Met (suggested) | Coverage gate of 83% lines in `scripts/ci-checks.sh`; `just ci-local` and manual `ci.yml`. CI is local/manual by design, which satisfies this as a suggestion, not as always-on automation |
+| `test_most`, `test_continuous_integration` | Met (suggested) | Coverage gate of 83% lines in `scripts/ci-checks.sh`; `just ci-local`; since #173, `tests.yml` runs `cargo test` on Ubuntu for every push and pull request to `develop` and `main`. The full gate stays local (`just ci-local`) and `ci.yml` stays manual |
 | `test_policy`, `tests_documented_added` | Met after this change | `CONTRIBUTING.md` now states tests are required with new functionality; the PR template already has the checkbox |
 | `tests_are_added` | **Verify** | Spot-check recent feature PRs (v0.15.0 dashboard change) for tests |
 | `warnings`, `warnings_fixed`, `warnings_strict` | Met | `cargo clippy --all-targets --all-features -- -D warnings`, `clippy.toml` |
@@ -87,7 +87,7 @@ needs a check I could not make; **Owner** = attestation only the maintainer can 
 | `static_analysis` | Met | CodeQL default setup (all 81 recent runs passed) plus clippy; see [static-analysis.md](static-analysis.md) |
 | `static_analysis_common_vulnerabilities`, `static_analysis_often` | Met (suggested) | CodeQL on every PR and push to `main`/`develop` |
 | `static_analysis_fixed` | Met | 0 open CodeQL alerts on 2026-12-17; the two Scorecard score alerts (#96, #124) are dismissed as score findings, not code defects |
-| `dynamic_analysis` | **Unmet** (suggested) | The `fuzz/` harness does not compile (it calls the private `parse_ip_from_xml`, has no `fuzz_targets/`, and is not run anywhere); the test suite is the only dynamic check |
+| `dynamic_analysis` | **Unmet** (suggested) | The `fuzz/` harness does not compile (it calls the private `parse_ip_from_xml`, has no `fuzz_targets/`, and is not run anywhere); the test suite is the only dynamic check. Repair tracked in #209 |
 | `dynamic_analysis_unsafe` | N/A | Rust, memory-safe |
 | `dynamic_analysis_enable_assertions` | N/A | No dynamic-analysis run to enable assertions in |
 | `dynamic_analysis_fixed` | Likely N/A | No findings known |
@@ -104,9 +104,11 @@ Results of the five verifications (2026-12-17):
    attested it is a throwaway test key.
 5. Secure-design and common-error knowledge: attested by the owner on the form.
 
-Known gaps (answered honestly on the form): `test_continuous_integration` is Unmet because
-hosted CI is manual-only by design, and `dynamic_analysis` is Unmet because the fuzz harness
-is not functional. Both are SUGGESTED criteria, which may be Unmet with a justification.
+Known gap (answered honestly on the form): `dynamic_analysis` is Unmet because the fuzz harness
+is not functional (#209). It is a SUGGESTED criterion, which may be Unmet with a justification.
+`test_continuous_integration` was first answered Unmet because hosted CI was manual-only; since
+#173 `tests.yml` runs the tests on every push and pull request, so it is Met (table above). If the
+form still says Unmet, the owner updates that answer.
 
 Already addressed in this change: `SECURITY.md` listed `0.10.x` as the supported version
 while the current release is 0.15.0; the test-policy sentence was missing from
