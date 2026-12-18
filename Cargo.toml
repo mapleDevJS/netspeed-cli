@@ -19,6 +19,7 @@ exclude = [
     "/.qwen/",
     "/.secrets.baseline",
     "/AGENTS.md",
+    "/CLAUDE.md",
     "/Cargo.toml.orig",
     "/benchmarks/results/",
     "/benchmarks/published/",
