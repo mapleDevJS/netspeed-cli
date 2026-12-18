@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- `--probe-url` results now label their grades as a path rating in human output: the dashboard
+  header reads "PATH RATING", the rating line reads "Path rating:", and the interpretation starts
+  with "Path to this Probe:". JSON output is unchanged (#224).
+
+### Added
+
+- Probe: opt-in per-source-IP limits `--max-connections-per-client`, `--max-bytes-per-client` and
+  `--max-requests-per-second`. Each answers `429` when exceeded; defaults are off, so existing
+  behavior is unchanged. Authentication and TLS remain out of scope (#255).
+- Probe README: deployment topologies (trusted private network supported; reverse proxy and TLS
+  unverified and unsupported by the client) and what the limits do and do not protect against (#248).
+- `scripts/probe-lan-rehearsal.sh`, a client-side rehearsal for `--probe-url` against a Probe on
+  another machine on a trusted private network, with an optional macOS packet capture limited to
+  the client's own packets (#147 Stage 2). Documented in the Probe README.
+- `scripts/transport_rtt_comparison.py` and `docs/transport-rtt-comparison.md`: a matched raw TCP vs
+  HTTP comparison procedure for long-RTT downloads. It prints a plan unless a live run is explicitly
+  authorized and does not change client behavior (#114, investigation).
+
 ## [0.17.0] - 2026-12-18
 
 ### Added

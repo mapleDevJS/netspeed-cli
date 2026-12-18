@@ -485,6 +485,11 @@ The average, median, P90 and peak are unchanged.
   describes the path to that Probe only. Latency, throughput, grades and the connection
   rating are computed exactly as for any server; they do not describe your internet
   connection, and loopback or LAN values should not be compared with speedtest.net results.
+  Human output labels them accordingly: the header reads "PATH RATING" instead of "NETSPEED",
+  the rating line reads "Path rating:" instead of "Overall:", and the interpretation starts
+  with "Path to this Probe:" instead of a user-profile name. JSON field names, types and values
+  (`overall_grade`, `download_grade`, `upload_grade`, `connection_rating`) are unchanged; the
+  `probe` object marks these runs.
 - **Third-party servers.** Release 0.14.1 uses the Speedtest.net JSON feed
   with up to 85 entries. Automatic selection uses a distance-based shortlist
   when location is available, then measures response time among reachable

@@ -64,3 +64,7 @@ __pycache__/
 
 # Published benchmark runs keep their logs (run.log is required raw data)
 !/benchmarks/published/**/*.log
+
+# Local rehearsal evidence (may contain network details)
+probe-lan-evidence*/
+transport-rtt-evidence*/

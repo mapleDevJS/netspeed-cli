@@ -24,6 +24,12 @@ Rust CLI for testing internet bandwidth via speedtest.net. Published via Homebre
 3. **Hand off one draft.** If the assignment authorizes GitHub writes, push only the task branch and open or update one linked draft PR. Include issue and scope, base and candidate SHAs, commands and PASS / FAIL / NOT RUN evidence, documentation impact, and remaining risks or decisions. Keep unfinished work in draft and report any missing required evidence. Use the stricter issue-specific gate if it limits when a draft may be opened. Do not claim a human review or add AI co-author trailers.
 4. **Escalate at the boundary.** Ask before expanding scope, acting without necessary access or authority, or overriding an existing decision. Never mark ready, merge, tag, publish a release, deploy, change permissions, or spend without explicit maintainer approval. A review-only request stays read-only. CI is evidence, not permission to merge.
 
+## Linking issues and resolving them
+
+- When opening an authorized issue PR, prefer a branch linked from GitHub Development for a fully scoped issue, with the correct base (e.g. `gh issue develop N --base develop --name <branch>`). For partial, umbrella or acceptance-pending work, use only a text reference or link a fully scoped child. `Refs` does not neutralize a separate Development link. Check the final squash/merge message for accidental closing keywords. Verify the resulting PR link, and always include the explicit same-repository issue number in the PR body. If platform linking is unavailable, report that and keep the plain reference; do not claim a sidebar link was created.
+- For `develop`, partial stages, umbrella work or pending checks, use `Refs #N`. For a PR targeting the default branch (`main`) that completes all acceptance criteria, use a standalone `Closes #N` in the PR body. Do not use a closing keyword in a partial commit or PR. In a promotion PR, name only fully completed issues; a shipped change is not automatically full acceptance.
+- Native closing is a consequence of an authorized merge, not permission to merge. Do not add a writer bot, change GitHub settings, close issues manually, or mutate the Hub queue under this rule. The existing post-release reconciliation helper is dry-run first; live closure requires maintainer approval.
+
 ## Documentation impact
 
 When behavior changes, update its documentation in the same PR. Check README/help for public options and defaults, methodology and examples for measurement or output changes, and CHANGELOG for user-visible changes. Explain any unaffected documentation in the PR rather than editing it just to satisfy a check.
@@ -71,3 +77,11 @@ Do not claim maintainer review or approval unless it happened.
 ## graphify
 
 Graphify output under `graphify-out/` is generated locally and is not tracked. If `graphify-out/GRAPH_REPORT.md` exists, consult it for architecture questions; use the wiki index if present. If the graph is absent or stale, inspect `docs/architecture.md` and the source directly. After code changes, run `graphify update .` if Graphify is installed; otherwise note that the graph was not refreshed. Docs-only changes do not require a refresh.
+
+## Model and effort checkpoints
+
+- Use the GitHub issue's **Recommended model (manual selection)** block as the starting recommendation. It is advisory, not an assignment, permission, or override of user choice. If it is missing, keep the operator's current model and effort rather than guessing an account setting.
+- Keep working on the current model while the next step is clear. If a concrete design uncertainty, conflicting evidence, or the same failure after two targeted checks makes a stronger model worthwhile, pause before that step. Do not escalate for missing access, data, permissions, or approval: report the real blocker instead.
+- Give one compact handoff: current issue and checkpoint, what was checked and the result, the unresolved decision, the proposed model and effort for this client, and the exact next action. A suggestion does not switch the session. Wait for the operator's choice on the blocked step; continue independent authorized checks where useful.
+- When the uncertain decision is resolved, suggest returning to the issue's starting profile if the remaining work is routine. For a short deterministic follow-up, suggest a lighter profile only if the expected saving outweighs a new context. Do not repeat a declined recommendation without new evidence.
+- Do not change model settings, dispatch a differently configured subagent to bypass the operator's choice, or use paid extra usage as part of this policy. This policy does not override existing independent review, approval, or release rules.
