@@ -7,9 +7,11 @@ Brief description of changes made.
 Refs #<issue-number>
 
 <!-- Replace the placeholder with the same-repository issue number, or say "No issue"
-if none applies. Verify the link in Development; where possible start from a branch
-linked from the issue using the correct base (feature work: develop).
-For develop, partial work, or release/acceptance still pending, use Refs.
+if none applies. For fully scoped work, verify the link in Development; a branch
+created from the issue with the intended base can link the new PR.
+For partial work, umbrella issues, or pending release acceptance, use only a text
+reference (Refs), or link a fully scoped child. Refs does not neutralize a separate
+Development link when the PR reaches the default branch. Use Refs on develop.
 Only in a PR targeting main that fully satisfies the issue, replace Refs with a
 standalone closing keyword and the issue number. Never use closing keywords in
 commit messages for partial work. Do not close an issue just because one PR merged. -->
