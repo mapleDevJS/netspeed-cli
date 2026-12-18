@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The pre-push hook runs the native fast gate (`just qa`, no coverage, publish dry run, benchmark
+  or Docker) for code, config and README changes instead of the full `just ci-local`. Changes to
+  the gate itself (`ci.yml`, `tests.yml`, `ci-checks.sh`, the hook scripts, the `Justfile`,
+  `deny.toml`, `rust-toolchain.toml`) and anything unclassifiable still run the full gate, and
+  `NETSPEED_FULL_GATE=1` forces it. `just ci-local` remains required on the candidate commit before
+  a PR merges (`docs/review-policy.md`). Run `just install-hooks` to pick up the new hook (#188).
+
 ### Fixed
 
 - The pre-push hook prints its selected scope and the reason (empty, docs, tooling, forced full,
