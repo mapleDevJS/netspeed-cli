@@ -5,11 +5,11 @@ speedtest.net. It is a separate MIT-licensed package in the
 [netspeed-cli repository](https://github.com/mapleDevJS/netspeed-cli), built and run on
 its own.
 
-> **Stage 1 scope.** The Probe has been exercised only with the client and Probe on one
-> machine, over loopback, in CI. That says nothing about a link between two machines and
-> nothing about your internet connection. Loopback speeds are not internet speeds and are
-> not a benchmark. Two-machine use on a private network is a separate, later stage; a public
-> or customer deployment is out of scope. The package is not published yet.
+> **Scope.** Stage 1 exercised the Probe with the client and Probe on one machine, over
+> loopback, in CI. Stage 2 adds one rehearsal between two machines on a private home LAN
+> (see [Two-machine rehearsal](#two-machine-rehearsal-private-lan)). Neither says anything
+> about your internet connection, and neither is a capacity benchmark. A public or customer
+> deployment is out of scope. The package is not published yet.
 
 ## What a result means
 
@@ -50,6 +50,31 @@ or a trusted private network, never on the public internet.
 `SIZE` is a byte count with an optional `KiB`, `MiB` or `GiB` suffix. A default client run
 (256 MiB cap per phase) moves about 512 MiB, so the total cap allows a few runs per Probe
 process.
+
+## Two-machine rehearsal (private LAN)
+
+To measure the path between two machines you control on a trusted private network, run the
+Probe on one and the client on the other. Bind the Probe to that machine's private address,
+never a public one, and keep any host firewall from blocking the port.
+
+```bash
+# Probe host
+./target/release/netspeed-probe --listen 10.0.0.246:8787 --allow-non-loopback
+
+# Client host: measures, then prompts you to stop and restart the Probe
+bash scripts/probe-lan-rehearsal.sh http://10.0.0.246:8787 probe-lan-evidence
+
+# Same, plus a macOS packet capture limited to netspeed-cli's own packets
+PROBE_CAPTURE_IFACE=en1 sudo -E bash scripts/probe-lan-rehearsal.sh http://10.0.0.246:8787
+```
+
+The script records the hosts, interface and build hash, one measurement, a stopped Probe
+(exit `69`), a restarted Probe, a non-Probe HTTP server (exit `69`), the byte limits the Probe
+advertises, and, with the capture, that `netspeed-cli` exchanged packets only with the client
+and Probe addresses. Without the capture that row is `NOT RUN`. The raw capture contains every packet on that interface, so it lives in a private temporary directory and is deleted when the script exits; the evidence folder keeps only per-address packet counts. The capture attributes packets
+to a process, so it does not cover name resolution done by another process; the rehearsal uses
+an IP address, so none is expected. A result describes that LAN path over its Wi-Fi or
+Ethernet link at that moment. It is not an office-to-internet measurement.
 
 ## What the client does when something goes wrong
 
