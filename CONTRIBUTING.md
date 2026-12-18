@@ -368,6 +368,12 @@ The README includes live version badges that auto-update on every release:
 - `tests/mock_network_test.rs` — socket-binding HTTP mocking tests
 - `tests/integration_upload_fetch_test.rs` — socket-binding upload/protocol tests
 - `tests/e2e_test.rs` — socket-binding mocked end-to-end tests
+- `tests/probe_client_test.rs` — `--probe-url` validation, flag conflicts and failure behavior
+  (the binary-level tests bind loopback sockets and run in the socket lane)
+- `netspeed-probe/tests/probe.rs` — Probe endpoints and limits (socket lane)
+- `scripts/probe-loopback-rehearsal.sh` — Stage 1 loopback rehearsal of the real client and
+  Probe in a network namespace with traced connection attempts; run by
+  `.github/workflows/probe-loopback.yml`
 
 ## Code Conventions
 

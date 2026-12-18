@@ -330,6 +330,7 @@ fn test_network_config_from_source_all_fields() {
         duration: None,
         unlimited_bytes: None,
         server_url: None,
+        probe_url: None,
     };
     let file = File::default();
     let merge_bool = |cli: Option<bool>, file: Option<bool>| cli.or(file).unwrap_or(false);
@@ -1600,6 +1601,7 @@ fn test_network_source_custom() {
         duration: None,
         unlimited_bytes: None,
         server_url: None,
+        probe_url: None,
     };
     assert_eq!(src.source, Some("0.0.0.0".to_string()));
     assert_eq!(src.timeout, 60);

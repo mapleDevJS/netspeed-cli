@@ -4,7 +4,7 @@
 .SH NAME
 netspeed\-cli \- Test internet bandwidth via speedtest.net servers
 .SH SYNOPSIS
-\fBnetspeed\-cli\fR [\fB\-\-no\-download\fR] [\fB\-\-no\-upload\fR] [\fB\-\-single\fR] [\fB\-\-bytes\fR] [\fB\-\-simple\fR] [\fB\-\-csv\fR] [\fB\-\-csv\-delimiter\fR] [\fB\-\-csv\-header\fR] [\fB\-\-json\fR] [\fB\-\-format\fR] [\fB\-\-list\fR] [\fB\-\-server\fR] [\fB\-\-exclude\fR] [\fB\-\-source\fR] [\fB\-\-timeout\fR] [\fB\-\-generate\-completion\fR] [\fB\-\-history\fR] [\fB\-\-show\-history\-path\fR] [\fB\-\-no\-history\fR] [\fB\-\-quiet\fR] [\fB\-\-no\-live\-ui\fR] [\fB\-\-dry\-run\fR] [\fB\-\-no\-emoji\fR] [\fB\-\-minimal\fR] [\fB\-\-profile\fR] [\fB\-\-theme\fR] [\fB\-\-show\-config\-path\fR] [\fB\-\-methodology\fR] [\fB\-\-strict\-config\fR] [\fB\-\-ca\-cert\fR] [\fB\-\-tls\-version\fR] [\fB\-\-restrict\-tls\-domains\fR] [\fB\-\-protocol\fR] [\fB\-\-duration\fR] [\fB\-\-share\fR] [\fB\-\-share\-endpoint\fR] [\fB\-\-share\-out\fR] [\fB\-\-share\-anonymize\fR] [\fB\-\-share\-sign\-key\fR] [\fB\-\-unlimited\-bytes\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR]
+\fBnetspeed\-cli\fR [\fB\-\-no\-download\fR] [\fB\-\-no\-upload\fR] [\fB\-\-single\fR] [\fB\-\-bytes\fR] [\fB\-\-simple\fR] [\fB\-\-csv\fR] [\fB\-\-csv\-delimiter\fR] [\fB\-\-csv\-header\fR] [\fB\-\-json\fR] [\fB\-\-format\fR] [\fB\-\-list\fR] [\fB\-\-server\fR] [\fB\-\-exclude\fR] [\fB\-\-source\fR] [\fB\-\-timeout\fR] [\fB\-\-generate\-completion\fR] [\fB\-\-history\fR] [\fB\-\-show\-history\-path\fR] [\fB\-\-no\-history\fR] [\fB\-\-quiet\fR] [\fB\-\-no\-live\-ui\fR] [\fB\-\-dry\-run\fR] [\fB\-\-no\-emoji\fR] [\fB\-\-minimal\fR] [\fB\-\-profile\fR] [\fB\-\-theme\fR] [\fB\-\-show\-config\-path\fR] [\fB\-\-methodology\fR] [\fB\-\-strict\-config\fR] [\fB\-\-ca\-cert\fR] [\fB\-\-tls\-version\fR] [\fB\-\-restrict\-tls\-domains\fR] [\fB\-\-protocol\fR] [\fB\-\-duration\fR] [\fB\-\-share\fR] [\fB\-\-share\-endpoint\fR] [\fB\-\-share\-out\fR] [\fB\-\-share\-anonymize\fR] [\fB\-\-share\-sign\-key\fR] [\fB\-\-probe\-url\fR] [\fB\-\-unlimited\-bytes\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR]
 .SH DESCRIPTION
 Test internet bandwidth via speedtest.net servers.
 .PP
@@ -375,6 +375,16 @@ Path to an Ed25519 private key in PKCS#8 PEM format, used to sign the content
 hash so a third party can verify the report offline with your public key. Create
 one with: openssl genpkey \-algorithm ed25519 \-out signing\-key.pem
 Can also be set as `share_sign_key` in the config file.
+.TP
+\fB\-\-probe\-url\fR \fI<URL>\fR
+Measure a self\-hosted Netspeed Probe (the netspeed\-probe binary) instead of
+speedtest.net. The result describes the path to that Probe, not the internet
+connection in general.
+
+No speedtest.net server list, client location or IP lookup is requested, and there
+is no fallback: an unreachable, wrong or incompatible Probe fails the run. Redirects
+and proxies are not used. Only plain http URLs are accepted, for example
+http://127.0.0.1:8787. Requires \-\-protocol http (the default).
 .TP
 \fB\-\-unlimited\-bytes\fR [\fI<UNLIMITED_BYTES>\fR]
 Remove the byte cap entirely (no 256 MiB limit)

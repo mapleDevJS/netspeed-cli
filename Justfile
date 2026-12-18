@@ -20,11 +20,13 @@ test-socket:
 	cargo test --test mock_network_test -- --ignored --nocapture
 	cargo test --test integration_upload_fetch_test -- --ignored --nocapture
 	cargo test --test e2e_test -- --ignored --nocapture
+	cargo test --test probe_client_test -- --ignored --nocapture
+	cargo test -p netspeed-probe -- --ignored --nocapture
 
 # Run linter checks (formatting + clippy) — mirrors CI exactly
 lint:
 	cargo fmt --all -- --check
-	cargo clippy --locked --all-targets --all-features -- -D warnings
+	cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 
 # Auto-fix formatting and clippy suggestions
 fix:
@@ -38,8 +40,9 @@ build:
 # Full release verification
 release:
 	cargo fmt --all -- --check
-	cargo clippy --locked --all-targets --all-features -- -D warnings
+	cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 	cargo test --verbose
+	cargo test --locked -p netspeed-probe --verbose
 	cargo test --doc
 	RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --workspace
 	cargo package --locked

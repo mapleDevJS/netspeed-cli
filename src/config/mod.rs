@@ -116,6 +116,8 @@ pub struct NetworkConfig {
     pub unlimited_bytes: bool,
     /// Measure this server instead of discovering one (benchmarks and tests)
     pub server_url: Option<String>,
+    /// Measure a self-hosted Netspeed Probe instead of speedtest.net
+    pub probe_url: Option<String>,
 }
 
 impl Default for NetworkConfig {
@@ -130,6 +132,7 @@ impl Default for NetworkConfig {
             duration: None,
             unlimited_bytes: false,
             server_url: None,
+            probe_url: None,
         }
     }
 }
@@ -162,6 +165,7 @@ impl NetworkConfig {
                 .or(file_config.unlimited_bytes)
                 .unwrap_or(false),
             server_url: source.server_url.clone(),
+            probe_url: source.probe_url.clone(),
         }
     }
 }
@@ -762,6 +766,12 @@ impl Config {
     #[must_use]
     pub fn server_url(&self) -> Option<&str> {
         self.network.server_url.as_deref()
+    }
+
+    /// Self-hosted Netspeed Probe selected with `--probe-url`, if any.
+    #[must_use]
+    pub fn probe_url(&self) -> Option<&str> {
+        self.network.probe_url.as_deref()
     }
 
     /// Result sharing settings (`--share`).

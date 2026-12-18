@@ -406,7 +406,32 @@ pub fn build_connection_info(result: &TestResult, nc: bool, theme: Theme) -> Str
 
     lines.push(section_header("CONNECTION INFO", nc, theme));
 
-    if nc {
+    if let Some(probe) = &result.probe {
+        // A Probe has no location; show what was measured instead of a guessed place.
+        let target = terminal::sanitize_display_text(&probe.url, 48);
+        let version = terminal::sanitize_display_text(&probe.version, 16);
+        if nc {
+            lines.push(format!(
+                "  {:>16}:   {} ({})",
+                "Server", sponsor, server_name
+            ));
+            lines.push(format!(
+                "  {:>16}:   {target}  (probe v{version}; path to this Probe only)",
+                "Target"
+            ));
+        } else {
+            let server_lbl = Colors::dimmed(&format!("{:>16}", "Server"), theme);
+            lines.push(format!(
+                "  {server_lbl}:   {} ({})",
+                Colors::bold(&sponsor, theme),
+                server_name
+            ));
+            let target_lbl = Colors::dimmed(&format!("{:>16}", "Target"), theme);
+            lines.push(format!(
+                "  {target_lbl}:   {target}  (probe v{version}; path to this Probe only)"
+            ));
+        }
+    } else if nc {
         lines.push(format!(
             "  {:>16}:   {} ({})",
             "Server", sponsor, server_name

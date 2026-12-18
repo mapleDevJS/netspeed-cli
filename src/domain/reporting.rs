@@ -157,6 +157,7 @@ impl Default for TestResult {
                 download: PhaseResult::completed(),
                 upload: PhaseResult::completed(),
             },
+            probe: None,
         }
     }
 }

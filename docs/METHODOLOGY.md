@@ -292,6 +292,7 @@ Built in [`TestResultBuilder::build`](../src/types.rs).
 | `latency_download`, `latency_upload` | ms | See [Latency under load](#latency-under-load-and-bufferbloat). `null` when no loaded probe succeeded. |
 | `transport` | `http` / `raw_tcp` | Transport actually used. |
 | `methodology_version` | semver | Version of this document's definitions. |
+| `probe` | object | Present only for `--probe-url` runs: `url`, `version`, `api_version` of the self-hosted Probe that was measured. Omitted otherwise. Adding it did not change any metric definition, so `methodology_version` is unchanged. |
 | `sustained_bps`, `median_bps`, `sample_count`, `termination_reason` | | Download-only aliases of the corresponding `download_*` field. There are no upload aliases. |
 | `download_grade`, `upload_grade`, `overall_grade`, `connection_rating` | | Interpretations; see [Grades and ratings](#grades-and-ratings). |
 
@@ -480,6 +481,10 @@ The average, median, P90 and peak are unchanged.
 - **Single vantage point.** One client, one server, one moment. Results vary with
   server choice, time of day, Wi-Fi, VPNs and competing traffic. They say nothing
   about other destinations.
+- **Probe results (`--probe-url`).** A result measured against a self-hosted Netspeed Probe
+  describes the path to that Probe only. Latency, throughput, grades and the connection
+  rating are computed exactly as for any server; they do not describe your internet
+  connection, and loopback or LAN values should not be compared with speedtest.net results.
 - **Third-party servers.** Release 0.14.1 uses the Speedtest.net JSON feed
   with up to 85 entries. Automatic selection uses a distance-based shortlist
   when location is available, then measures response time among reachable

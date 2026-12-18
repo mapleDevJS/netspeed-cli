@@ -305,18 +305,31 @@ fn connection_info(result: &TestResult, nc: bool, theme: Theme, term_w: usize) -
     let distance = sanitize_metadata(&common::format_distance(result.server.distance), 12);
     let field_width = (term_w.saturating_sub(50) / 2).clamp(8, 48);
     let sponsor = sanitize_metadata(&result.server.sponsor, field_width);
-    let country = sanitize_metadata(
-        &format!("{}, {}", result.server.name, result.server.country),
-        field_width.max(20),
-    );
+    // A Probe has no location: show its address and what the result covers.
+    let (country, distance, place_label) = if result.probe.is_some() {
+        (
+            sanitize_metadata(&result.server.name, field_width.max(20)),
+            "path to this Probe only".to_string(),
+            "Target:",
+        )
+    } else {
+        (
+            sanitize_metadata(
+                &format!("{}, {}", result.server.name, result.server.country),
+                field_width.max(20),
+            ),
+            distance,
+            "Location:",
+        )
+    };
     let server_line = if term_w < 100 && nc {
-        format!("  Server: {sponsor}\n  Location: {country} · {distance}")
+        format!("  Server: {sponsor}\n  {place_label} {country} · {distance}")
     } else if term_w < 100 {
         format!(
             "  {} {}\n  {} {} · {}",
             Colors::dimmed("Server:", theme),
             Colors::bold(&sponsor, theme),
-            Colors::dimmed("Location:", theme),
+            Colors::dimmed(place_label, theme),
             Colors::dimmed(&country, theme),
             Colors::dimmed(&distance, theme),
         )

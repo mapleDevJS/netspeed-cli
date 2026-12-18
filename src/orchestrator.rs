@@ -224,6 +224,15 @@ impl Orchestrator {
         if let Some(url) = config.server_url() {
             crate::servers::server_from_url(url)?;
         }
+        if let Some(url) = config.probe_url() {
+            crate::probe::normalize_url(url)?;
+            // The Probe serves HTTP only; refuse instead of silently measuring another path.
+            if config.protocol() != crate::cli::TransportType::Http {
+                return Err(Error::context(
+                    "--probe-url is only supported with --protocol http (the default)",
+                ));
+            }
+        }
 
         let http_settings = http::Settings::from(&config);
         let client = http::create_client(&http_settings)?;

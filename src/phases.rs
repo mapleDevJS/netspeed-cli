@@ -32,6 +32,7 @@ pub struct PhaseContext {
     client_location: Option<crate::types::ClientLocation>,
     client_ip: Option<String>,
     server: Option<Server>,
+    probe: Option<crate::types::ProbeTarget>,
     ping_result: Option<PingResult>,
     download_result: Option<TestRunResult>,
     upload_result: Option<TestRunResult>,
@@ -49,6 +50,7 @@ impl PhaseContext {
             client_location: None,
             client_ip: None,
             server: None,
+            probe: None,
             ping_result: None,
             download_result: None,
             upload_result: None,
@@ -77,6 +79,16 @@ impl PhaseContext {
     /// Set the server.
     pub fn set_server(&mut self, server: Server) {
         self.server = Some(server);
+    }
+
+    /// Record the verified Netspeed Probe (`--probe-url`) being measured.
+    pub fn set_probe(&mut self, probe: crate::types::ProbeTarget) {
+        self.probe = Some(probe);
+    }
+
+    /// Take the verified Probe, if this run measures one.
+    pub fn take_probe(&mut self) -> Option<crate::types::ProbeTarget> {
+        self.probe.take()
     }
 
     /// Set client IP.
@@ -349,11 +361,16 @@ pub(crate) fn run_header<'a>(
         }
         if orch.is_verbose() && _ctx.live.is_none() {
             let version = env!("CARGO_PKG_VERSION");
+            let target = if orch.config().probe_url().is_some() {
+                "Netspeed Probe"
+            } else {
+                "speedtest.net"
+            };
             let nc = crate::terminal::no_color();
             let theme = orch.config().theme();
             eprintln!();
             if nc {
-                eprintln!("  netspeed-cli v{version}  ·  speedtest.net");
+                eprintln!("  netspeed-cli v{version}  ·  {target}");
                 eprintln!();
             } else {
                 eprintln!(
@@ -361,7 +378,7 @@ pub(crate) fn run_header<'a>(
                     Colors::header("NetSpeed CLI", theme),
                     version,
                     Colors::dimmed("·", theme),
-                    Colors::muted("speedtest.net", theme)
+                    Colors::muted(target, theme)
                 );
                 eprintln!();
             }
@@ -389,6 +406,27 @@ pub(crate) fn run_server_discovery<'a>(
                 eprintln!("{}", crate::terminal::sanitize_display_text(message, 240));
             }
         };
+        // A Probe replaces discovery entirely and never falls back to speedtest.net:
+        // one identity request to the explicit endpoint, nothing else.
+        if let Some(url) = orch.config().probe_url() {
+            let verified = match crate::probe::normalize_url(url) {
+                Ok(normalized) => crate::probe::verify(orch.http_client(), &normalized).await,
+                Err(e) => Err(e),
+            };
+            return match verified {
+                Ok(target) => {
+                    let server = crate::probe::server_for(&target);
+                    if let Some(live) = &ctx.live {
+                        live.handle()
+                            .context(format!("{} · {}", server.sponsor, server.name));
+                    }
+                    ctx.set_server(server);
+                    ctx.set_probe(target);
+                    PhaseOutcome::PhaseCompleted
+                }
+                Err(e) => PhaseOutcome::PhaseError(e),
+            };
+        }
         // An explicit server replaces discovery entirely: no speedtest.net requests.
         if let Some(url) = orch.config().server_url() {
             return match crate::servers::server_from_url(url) {
@@ -485,7 +523,7 @@ pub(crate) fn run_ip_discovery<'a>(
 ) -> BoxFuture<'a, PhaseOutcome> {
     Box::pin(async move {
         // `--server-url` runs against a controlled host and makes no third-party requests.
-        if orch.config().server_url().is_some() {
+        if orch.config().server_url().is_some() || orch.config().probe_url().is_some() {
             return PhaseOutcome::PhaseCompleted;
         }
         let is_verbose = orch.is_verbose();
@@ -750,6 +788,7 @@ pub(crate) fn run_result<'a>(
             ctx.client_ip().map(|s| s.to_string()),
             ctx.client_location().cloned(),
         );
+        result.probe = ctx.take_probe();
 
         let config = orch.config();
         result.phases = crate::types::TestPhases {

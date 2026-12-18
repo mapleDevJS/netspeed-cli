@@ -157,6 +157,21 @@ pub struct TestResult {
     pub upload_grade: Option<String>,
     pub connection_rating: Option<String>,
     pub phases: TestPhases,
+    /// Present only for `--probe-url` runs: the self-hosted Probe that was measured.
+    /// The result describes the path to this Probe, not the internet connection.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub probe: Option<ProbeTarget>,
+}
+
+/// Self-hosted Netspeed Probe that a result was measured against.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProbeTarget {
+    /// Probe base URL, for example `http://127.0.0.1:8787`.
+    pub url: String,
+    /// Probe package version from its identity document.
+    pub version: String,
+    /// Probe API version from its identity document.
+    pub api_version: u32,
 }
 
 /// Transport value assumed for results persisted before `--protocol` existed.
@@ -382,6 +397,7 @@ impl TestResultBuilder {
             download_grade: None,
             upload_grade: None,
             connection_rating: None,
+            probe: None,
             phases: TestPhases {
                 ping: PhaseResult::completed(),
                 download: PhaseResult::completed(),
@@ -709,6 +725,7 @@ mod tests {
             download_grade: None,
             upload_grade: None,
             connection_rating: None,
+            probe: None,
             phases: TestPhases {
                 ping: PhaseResult::completed(),
                 download: PhaseResult::completed(),
