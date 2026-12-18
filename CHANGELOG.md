@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Probe README: deployment topologies (trusted private network supported; reverse proxy and TLS
+  unverified and unsupported by the client) and what the limits do and do not protect against (#248).
 - `scripts/probe-lan-rehearsal.sh`, a client-side rehearsal for `--probe-url` against a Probe on
   another machine on a trusted private network, with an optional macOS packet capture limited to
   the client's own packets (#147 Stage 2). Documented in the Probe README.
