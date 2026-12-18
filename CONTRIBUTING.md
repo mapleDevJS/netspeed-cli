@@ -373,7 +373,7 @@ The README includes live version badges that auto-update on every release:
 - `netspeed-probe/tests/probe.rs` — Probe endpoints and limits (socket lane)
 - `scripts/probe-loopback-rehearsal.sh` — Stage 1 loopback rehearsal of the real client and
   Probe in a network namespace with traced connection attempts; run by
-  `.github/workflows/probe-loopback.yml`
+  the `probe-loopback` job of `.github/workflows/ci.yml`
 
 ## Code Conventions
 

@@ -79,7 +79,7 @@ with the same exit code.
 cargo test -p netspeed-probe -- --include-ignored   # socket tests bind loopback only
 ```
 
-The CI workflow `probe-loopback.yml` runs the exact client and Probe builds together on a
+The `probe-loopback` job of `ci.yml` runs the exact client and Probe builds together on a
 standard GitHub-hosted Ubuntu runner in a network namespace that has only a loopback
 interface, and traces every connection attempt of the client. To reproduce it on a disposable
 Linux machine you control (root, `strace`, `python3`, `curl`, `iproute2` required):

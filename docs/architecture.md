@@ -122,7 +122,7 @@ unchanged latency, download and upload phases. Probe mode builds its HTTP client
 redirects or proxies, skips client location and IP lookup, never falls back to
 speedtest.net, and adds a `probe` object to the result. Plain `cargo build`/`install` still
 build only `netspeed-cli` (`default-members`). Stage 1 is verified on one machine over
-loopback by `.github/workflows/probe-loopback.yml`; a two-machine stage is separate work.
+loopback by the `probe-loopback` job of `.github/workflows/ci.yml`; a two-machine stage is separate work.
 
 ## Testing and Quality Gates
 
