@@ -185,4 +185,6 @@ fi
   echo "|---|---|---|"
   printf '%s\n' "${RESULTS[@]}"
 } | tee "$EVIDENCE/summary.md"
+# Under sudo the evidence is created by root; hand it back to the person who ran sudo.
+if [[ "$(id -u)" == 0 && -n "${SUDO_USER:-}" ]]; then chown -R "$SUDO_USER" "$EVIDENCE"; fi
 exit "$FAILED"
