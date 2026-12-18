@@ -76,6 +76,57 @@ to a process, so it does not cover name resolution done by another process; the 
 an IP address, so none is expected. A result describes that LAN path over its Wi-Fi or
 Ethernet link at that moment. It is not an office-to-internet measurement.
 
+## Deployment topologies and limits
+
+Loopback-only stays the default. Binding anything else needs `--allow-non-loopback`, and the
+Probe then still has no authentication and no encryption. Treat that flag as a statement that
+the network path is yours to trust.
+
+### Supported: trusted private network
+
+The only topology that has been exercised outside loopback is the one in
+[Two-machine rehearsal](#two-machine-rehearsal-private-lan): one Probe and one client on a
+private LAN you control.
+
+- Bind to that machine's private address, never `0.0.0.0` or a public address.
+- Restrict who can reach the port with the host firewall or network rules (allow-list the
+  client addresses). The Probe does no allow-listing itself.
+- Keep the Probe's default limits, or lower them. Raise them only for a reason you can state.
+- Run it only while you measure, and stop it afterwards. Fail closed: if the firewall or bind
+  address is wrong, the safe outcome is that the client cannot connect (exit `69`), not that the
+  port is reachable more widely.
+
+### Reverse proxy: not verified
+
+No reverse-proxy topology has been tested, so none is supported. In particular:
+
+- **TLS is unsupported end to end.** `--probe-url` accepts only a plain `http://` URL, so a
+  client cannot speak TLS to a Probe or to a TLS-terminating proxy. Do not put an `https://`
+  front in front of it and expect the client to work.
+- A proxy would also have to forward `Content-Length` uploads unbuffered and not follow or
+  rewrite redirects (the client never follows them) for results to mean anything. None of this
+  has been checked.
+- If you experiment anyway, keep the Probe on loopback or a private address that only the proxy
+  can reach, and put authentication, allow-listing and rate limits in the proxy. Those controls
+  then belong to the proxy; the Probe does not provide them.
+
+### What the limits do and do not protect against
+
+| Concern | Covered? |
+|---|---|
+| Runaway memory or disk from one huge request | Partly: `--max-request-bytes` and `--request-timeout` bound a single request. |
+| Total data served over the process lifetime | Yes: `--max-total-bytes`. |
+| Too many simultaneous connections | Partly: `--max-connections` caps them, but globally, not per client. |
+| Unauthenticated or unwanted clients | **No.** Anyone who can reach the port can use it. |
+| Abuse by an allowed client | **No.** One client can hold every connection slot or spend the whole `--max-total-bytes`, after which everyone, including you, gets `429` until restart. There is no per-client or rate limit. |
+| Resource exhaustion by slow or numerous clients | Limited: the idle (10 s) and request timeouts free slots, but a client can reconnect and refill them. |
+| Interception or tampering on the path | **No.** Traffic is plain HTTP. Measurement payloads are random bytes, but anyone on the path can observe or alter them and the identity document. |
+| Public internet exposure | **Unsupported.** Never expose a Probe publicly. |
+
+If you need authentication, per-client limits or TLS, that is a gap in the Probe, not a
+setting you have missed. Any such feature needs a separate, bounded proposal for maintainer
+review.
+
 ## What the client does when something goes wrong
 
 | Situation | Client behavior |
