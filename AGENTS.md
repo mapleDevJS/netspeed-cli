@@ -24,6 +24,12 @@ Rust CLI for testing internet bandwidth via speedtest.net. Published via Homebre
 3. **Hand off one draft.** If the assignment authorizes GitHub writes, push only the task branch and open or update one linked draft PR. Include issue and scope, base and candidate SHAs, commands and PASS / FAIL / NOT RUN evidence, documentation impact, and remaining risks or decisions. Keep unfinished work in draft and report any missing required evidence. Use the stricter issue-specific gate if it limits when a draft may be opened. Do not claim a human review or add AI co-author trailers.
 4. **Escalate at the boundary.** Ask before expanding scope, acting without necessary access or authority, or overriding an existing decision. Never mark ready, merge, tag, publish a release, deploy, change permissions, or spend without explicit maintainer approval. A review-only request stays read-only. CI is evidence, not permission to merge.
 
+## Linking issues and resolving them
+
+- When opening an authorized issue PR, prefer a branch linked to that issue from its GitHub Development area, with the correct base. Verify the resulting PR link, and always include the explicit same-repository issue number in the PR body. If platform linking is unavailable, report that and keep the plain reference; do not claim a sidebar link was created.
+- For `develop`, partial stages, umbrella work or pending checks, use `Refs #N`. For a PR targeting the default branch (`main`) that completes all acceptance criteria, use a standalone `Closes #N` in the PR body. Do not use a closing keyword in a partial commit or PR. In a promotion PR, name only fully completed issues; a shipped change is not automatically full acceptance.
+- Native closing is a consequence of an authorized merge, not permission to merge. Do not add a writer bot, change GitHub settings, close issues manually, or mutate the Hub queue under this rule. The existing post-release reconciliation helper is dry-run first; live closure requires maintainer approval.
+
 ## Documentation impact
 
 When behavior changes, update its documentation in the same PR. Check README/help for public options and defaults, methodology and examples for measurement or output changes, and CHANGELOG for user-visible changes. Explain any unaffected documentation in the PR rather than editing it just to satisfy a check.

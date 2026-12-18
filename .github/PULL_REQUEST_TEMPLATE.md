@@ -2,12 +2,17 @@
 
 Brief description of changes made.
 
-Refs #(issue)
+## Issue link and resolution
 
-<!-- Use `Closes #N` only for a PR into main: GitHub closes issues only when the
-change reaches the default branch. For PRs into develop, use `Refs #N`; shipped
-issues are closed after the release with scripts/close_shipped_issues.py
-(see CONTRIBUTING.md, Issues). -->
+Refs #<issue-number>
+
+<!-- Replace the placeholder with the same-repository issue number, or say "No issue"
+if none applies. Verify the link in Development; where possible start from a branch
+linked from the issue using the correct base (feature work: develop).
+For develop, partial work, or release/acceptance still pending, use Refs.
+Only in a PR targeting main that fully satisfies the issue, replace Refs with a
+standalone closing keyword and the issue number. Never use closing keywords in
+commit messages for partial work. Do not close an issue just because one PR merged. -->
 
 ## Type of Change
 

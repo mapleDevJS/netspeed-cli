@@ -307,11 +307,16 @@ Use the issue forms; the Task form is for planned work (Why, To do, Acceptance c
 | Priority | `priority: high`, `priority: medium` or `priority: low` |
 | When | Milestone: **Near-term** (next few weeks), **Next release**, **Backlog** (accepted, not scheduled) |
 
-Every open issue has a type, a priority and a milestone. `Closes #N` in a commit only closes
-the issue once it reaches the default branch, and feature work merges into `develop` first.
-After a release reaches `main`, run
-`python3 scripts/close_shipped_issues.py <previous-tag> --release <tag>` to see which issues
-shipped, then add `--apply` to close them.
+Every open issue has a type, a priority and a milestone.
+
+### Linking and completing an issue
+
+1. Start assigned work from a branch connected to the issue through its **Development** area when available. Choose the correct base (`develop` for feature work); do not let a default-branch assumption change the base. Confirm the PR is linked in Development and include the issue number in the PR body. If the sidebar link is unavailable, an explicit reference still lets people follow the work.
+2. Use `Refs #N` in PRs to `develop`, or any partial PR. Examples: Probe Stage 1 did not complete #147; an implementation merge is not the first OIDC publication for #216 or an exact-tag docs gate for #221.
+3. Use a standalone `Closes #N` in a PR to `main` only when it satisfies the entire issue. This also applies to promotion and hotfix PRs. [GitHub only interprets PR closing keywords for the default branch](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue). Never put a closing keyword in a commit for partial work; it can close the issue later when that commit reaches `main`.
+4. The existing `python3 scripts/close_shipped_issues.py <previous-tag> --release <tag>` is a **dry-run reconciliation** for older commit markers, not an automatic completion rule. Inspect each candidate for unfinished acceptance; use `--apply` only with explicit maintainer approval and no ineligible issue in its candidate list. Do not retroactively close issues just because a release shipped.
+
+Keep the same reference-versus-resolution distinction in other repositories, but confirm their default/working branches and approval rules independently. Engineering Hub execution remains separate from GitHub issue state.
 
 ## What to Contribute
 
