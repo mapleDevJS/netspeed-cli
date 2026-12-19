@@ -19,6 +19,9 @@ its own.
 Probe**. It never contacts speedtest.net, does not look up your location or IP, and does not
 fall back to speedtest.net when the Probe is unavailable.
 
+For a copy-paste first run between two machines on a private network, see
+[Probe first run](../docs/PROBE_FIRST_RUN.md).
+
 ## Build, start, stop, verify
 
 ```bash

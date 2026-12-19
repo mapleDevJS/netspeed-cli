@@ -1,0 +1,93 @@
+# Probe first run: private network
+
+Measure the path between two machines you control on a private network, using
+`netspeed-probe` on the server and `netspeed-cli --probe-url` on the client. The result
+describes that path only. It is not your internet connection, and it is not a capacity
+benchmark. See [netspeed-probe/README.md](../netspeed-probe/README.md) for limits and the
+full scope.
+
+The Probe is not published yet. Build both binaries from source at the commit you are testing,
+and record that commit with your results.
+
+## You need
+
+- Two machines on the same private network (for example home LAN), each with a Rust toolchain.
+- The server's private address, for example `192.168.1.50`. Do not use a public address.
+- A host firewall rule that allows only your client's address to reach TCP port `8787`.
+
+## 1. Build (both machines)
+
+```bash
+git clone https://github.com/mapleDevJS/netspeed-cli.git
+cd netspeed-cli
+git checkout <commit-under-test>
+cargo build --release -p netspeed-probe -p netspeed-cli
+```
+
+## 2. Start the Probe (server)
+
+```bash
+./target/release/netspeed-probe --listen 192.168.1.50:8787 --allow-non-loopback
+```
+
+It prints its address and limits, then waits. Leave it running only while you measure.
+It has no authentication and no encryption. Keep the default limits.
+
+## 3. Check it is reachable (client)
+
+```bash
+curl -s http://192.168.1.50:8787/netspeed-probe/v1/identity
+```
+
+Expected: a JSON object with `"service":"netspeed-probe"` and `"api_version":1`.
+If this fails, fix the address, firewall or bind address before going on.
+
+## 4. Measure (client)
+
+```bash
+./target/release/netspeed-cli --probe-url http://192.168.1.50:8787
+```
+
+For scripts, add `--format json`. Human output names the Probe as the target and says
+"path to this Probe only".
+
+## What a good run looks like
+
+| Field | Human output | JSON field |
+|---|---|---|
+| Latency, jitter, packet loss | `Latency … · Jitter … · Packet loss …` | `ping`, `jitter`, `packet_loss` |
+| Download | `Download …` with a rating | `download`, `download_grade` |
+| Upload | `Upload …` with a rating | `upload`, `upload_grade` |
+| Probe identity | `Server: Netspeed Probe` | `server.sponsor` |
+| Success | exit code `0` | exit code `0` |
+
+Bits per second are shown in human units (for example Mb/s or Gb/s). The JSON values are in
+bits per second.
+
+## Stop the Probe
+
+Press Ctrl-C in its terminal, or send SIGTERM. The Probe keeps no state.
+
+## If something goes wrong
+
+| Symptom | Exit code | Likely cause and fix |
+|---|---|---|
+| "could not be reached" or "timed out" | `69` | Probe not running, wrong address, or firewall blocks port 8787. Re-run step 3. |
+| Wrong or incompatible endpoint | `69` | Something other than the Probe is on that port. Stop it or change `--listen`. |
+| "Download/Upload byte cap limited the measurement" warning | `0` | A very fast link reached the per-phase cap. The result is valid but marked low confidence. |
+| Run fails after a previous run | `69` | The Probe's total byte budget (`--max-total-bytes`, default 2 GiB) is used up. Restart the Probe. |
+| Ctrl-C during a run | `130` | Stopped by you. No partial result is reported. |
+
+A redirect is reported as a failure and is never followed. Proxies from the environment are
+not used.
+
+## Share results safely
+
+Share the command, the client and Probe build commit, the exit code and the rating or numbers.
+Do not share raw IP addresses or hostnames. Describe the hosts as "server A" and "client B".
+
+Example labels for an evidence note:
+
+- Commit under test: `<sha>`
+- Path: wired LAN, client and server on one switch (or Wi-Fi, if that is what you used)
+- Result: exit `0`, download `<value>`, upload `<value>`, latency `<value>`
