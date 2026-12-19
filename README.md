@@ -434,6 +434,11 @@ Runtime failures in JSON mode also emit a JSON object with a stable error envelo
 {"status":"error","exit_code":69,"timestamp":"2026-04-18T12:00:00Z","error":{"code":"download_failed","category":"network","message":"Download test failed: all streams failed","suggestion":"Try with --single for a simpler test."}}
 ```
 
+When the underlying cause is not already part of `message` (for example a connection reset behind
+"error sending request"), the error object also carries `causes`, a list of those messages, outermost
+first. The field is omitted when there is nothing to add. Human output prints the same lines as
+`Caused by:`.
+
 ### JSONL
 
 JSON Lines format - one JSON object per line, ideal for logging:

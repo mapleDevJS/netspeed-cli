@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Errors now report their underlying cause. JSON and JSONL errors gain an optional `causes` list,
+  and human output prints `Caused by:` lines. A failure such as "error sending request" can now be
+  told apart as a connection reset, a refused connection or a timeout (#274).
+
 ### Fixed
 
 - `--probe-url` runs now print Probe-specific tips (also in the `suggestion` field of JSON errors)
