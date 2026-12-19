@@ -841,6 +841,18 @@ recorded, did complete, so the failure was intermittent and appeared only inside
 and is left for a separate issue,
 [#274](https://github.com/mapleDevJS/netspeed-cli/issues/274). The Probe run above had no failed measurements.
 
+Loopback check for [#274](https://github.com/mapleDevJS/netspeed-cli/issues/274): the
+same `run.sh` sequence (iperf3 `-R`, then netspeed-cli over `--protocol http` with
+`NS_TARGET=bench`, then iperf3 upload; `NS_SINGLE=1 IPERF_STREAMS=1 NS_UNLIMITED_BYTES=1`)
+was run with `HOST=127.0.0.1` on one Apple M2 Max Mac, netspeed-cli 0.18.0 at
+`e9ea1e5`, iperf3 3.22.2. It did not reproduce the failure: 18 of 18 measurements
+exited 0 (6 runs, 5 s per phase) and 9 of 9 exited 0 (3 runs, 30 s per phase), with no
+stderr output. This is a negative result only. Loopback has no Wi-Fi loss, latency or
+resets, so it neither clears nor implicates netspeed-cli, `bench_server` or the
+Wi-Fi link. The loopback data is not published. The cause remains unresolved; a run on
+the authorized wired setup, with the client-side connection error captured, is still
+needed.
+
 ### Reproduce
 
 ```sh
