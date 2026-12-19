@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-18
+
 ### Changed
 
 - `--probe-url` results now label their grades as a path rating in human output: the dashboard
