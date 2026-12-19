@@ -735,7 +735,7 @@ accuracy claim, not a speedtest.net comparison, and not evidence of equivalence 
 
 | Item | Value |
 |---|---|
-| Link | Home Wi-Fi, one network, two floors of a townhouse. No wired path. Client Mac Studio: 802.11ax, 6 GHz ch 37, 160 MHz, -50 dBm, 1729 Mbit/s negotiated. Probe iMac: 802.11ac, 5 GHz ch 157, 80 MHz, -56 dBm, 975 Mbit/s negotiated (iMac figures read after the run, not recorded by the script; `meta.json` has `link_speed_mbps: unknown`). |
+| Link | Home Wi-Fi, one network, two floors of a townhouse. No wired path. Client Mac Studio: 802.11ax, 6 GHz ch 37, 160 MHz, -50 dBm, 1729 Mbit/s negotiated. Probe iMac: 802.11ac, 5 GHz ch 157, 80 MHz, -56 dBm, 975 Mbit/s negotiated (iMac figures read while the run was in progress, not recorded by the script; `meta.json` has `link_speed_mbps: unknown`). |
 | Client / Probe host roles | Mac Studio, Apple M2 Max, macOS (Darwin 27.2.0, arm64) / iMac (CPU and OS not recorded) |
 | NIC, MTU, shaping | client `en1`, MTU 1500, none recorded |
 | Probe flags | `--listen <iMac LAN address>:8787 --allow-non-loopback --max-total-bytes 64GiB` (default `--max-request-bytes` 32 MiB, `max_connections` 8) |
@@ -811,7 +811,7 @@ On this link, netspeed-cli reading the Probe is lower than iperf3 on every like 
 What this run does **not** establish: the cause of the gap (HTTP framing, Probe
 implementation, client sampling or Wi-Fi), whether it persists on a wired link, or any
 result above about 500 Mbit/s, wired Ethernet, WAN paths or other hosts. The iMac's
-Wi-Fi details were not recorded at run time, no valid HTTP-to-HTTP baseline was
+Wi-Fi details were not recorded in the run's metadata, no valid HTTP-to-HTTP baseline was
 obtained, and only three repetitions were done.
 
 ### HTTP-to-HTTP baseline: not obtained
