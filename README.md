@@ -47,6 +47,7 @@ status 130 after cancelling the active operation.
 - [Quick start](#quick-start)
 - [Overview](#overview)
 - [Trust signals](#trust-signals)
+- [Adoption](#adoption)
 - [Installation](#installation)
 - [System requirements](#system-requirements)
 - [Usage](#usage)
@@ -103,6 +104,10 @@ netspeed-cli is a young, community-maintained project and is not certified by an
 | **Transparent benchmarks** | A reproducible harness comparing netspeed-cli with `iperf3` on a controlled link, publishing raw data and the cases where netspeed-cli loses. | [`benchmarks/`](benchmarks/README.md), [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md) |
 
 The published benchmark ([`benchmarks/RESULTS.md`](benchmarks/RESULTS.md)) is a loopback comparison on one macOS host. With one stream per tool, netspeed-cli's raw transport read **lower** than `iperf3` (82.5 % download, 75.6 % upload; upload was 43.4 % before a raw-upload fix), and the results page lists that and every other unfavorable finding with the raw data. It also records that its first run was not like-for-like and was corrected. It shows repeatability, not equivalence: nothing here claims that netspeed-cli's numbers match `iperf3`, Ookla Speedtest, or any other tool. Grades are heuristic interpretations, not provider-certified.
+
+## Adoption
+
+Download counts are dated platform counters, not unique installs or users. The dated baseline, with its commands and limitations, is in [`docs/ADOPTION.md`](docs/ADOPTION.md). Homebrew tap install counts are not available.
 
 ## Installation
 
