@@ -50,7 +50,7 @@ fn main() {
     let orchestrator = match Orchestrator::new(args, file_config) {
         Ok(o) => o,
         Err(e) => {
-            print_error(&e, exit_codes::CONFIG_ERROR, machine_fmt);
+            print_error(&e, exit_codes::CONFIG_ERROR, machine_fmt, false);
             std::process::exit(exit_codes::CONFIG_ERROR);
         }
     };
@@ -60,13 +60,15 @@ fn main() {
         .build()
         .expect("Failed to create Tokio runtime");
 
-    let exit_code = rt.block_on(run_speedtest(orchestrator, machine_fmt));
+    let probe_mode = orchestrator.config().probe_url().is_some();
+    let exit_code = rt.block_on(run_speedtest(orchestrator, machine_fmt, probe_mode));
     std::process::exit(exit_code);
 }
 
 async fn run_speedtest(
     orchestrator: Orchestrator,
     machine_error_format: Option<OutputFormatType>,
+    probe_mode: bool,
 ) -> i32 {
     let run = orchestrator.run();
     let interrupt = async {
@@ -89,15 +91,30 @@ async fn run_speedtest(
         Ok(()) => exit_codes::SUCCESS,
         Err(ref e) if is_list_sentinel(e) => exit_codes::SUCCESS,
         Err(ref e) if is_network_error(e) => {
-            print_error(e, exit_codes::NETWORK_ERROR, machine_error_format);
+            print_error(
+                e,
+                exit_codes::NETWORK_ERROR,
+                machine_error_format,
+                probe_mode,
+            );
             exit_codes::NETWORK_ERROR
         }
         Err(ref e) if is_config_error(e) => {
-            print_error(e, exit_codes::CONFIG_ERROR, machine_error_format);
+            print_error(
+                e,
+                exit_codes::CONFIG_ERROR,
+                machine_error_format,
+                probe_mode,
+            );
             exit_codes::CONFIG_ERROR
         }
         Err(e) => {
-            print_error(&e, exit_codes::INTERNAL_ERROR, machine_error_format);
+            print_error(
+                &e,
+                exit_codes::INTERNAL_ERROR,
+                machine_error_format,
+                probe_mode,
+            );
             exit_codes::INTERNAL_ERROR
         }
     }

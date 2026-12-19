@@ -79,7 +79,7 @@ Press Ctrl-C in its terminal, or send SIGTERM. The Probe keeps no state.
 | Run fails after a previous run | `69` | The Probe's total byte budget (`--max-total-bytes`, default 2 GiB) is used up. Restart the Probe. |
 | Ctrl-C during a run | `130` | Stopped by you. No partial result is reported. |
 | "Download degraded: N of 4 streams failed" warning | `0` | One transfer stream dropped. The run still reports a result, but treat it as unreliable. Rerun; if it repeats, check the link (try wired) and the Probe's terminal. |
-| "Download test failed" or "Upload test failed", with a tip about a firewall, proxy, `--single`, `--no-upload` or `--server` | `69` | The transfer to the Probe broke mid-run. The tip is generic and does not fit a Probe: do not use those flags. Rerun, then confirm the Probe is still running (step 3), look at its terminal for errors, and try a wired link. |
+| "Download test failed" or "Upload test failed" | `69` | The transfer to the Probe broke mid-run. Confirm the Probe is still running (step 3), look at its terminal for errors or limits, rerun, and try a wired link. Builds before the #270 fix print a generic tip about a firewall, proxy, `--single`, `--no-upload` or `--server`; ignore it. |
 | Probe stops answering mid-session | `69` | Check its terminal, restart it, and confirm with step 3. The client gives "timed out" until it is back. |
 
 A redirect is reported as a failure and is never followed. Proxies from the environment are
