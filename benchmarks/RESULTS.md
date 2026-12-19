@@ -838,7 +838,8 @@ not show whether the server saw the failing requests. Separate short runs of the
 netspeed-cli command against the same server, made between attempts 2 and 3 and not
 recorded, did complete, so the failure was intermittent and appeared only inside
 `run.sh`. Whether it is a netspeed-cli, `bench_server` or Wi-Fi problem is not established
-and is left for a separate issue. The Probe run above had no failed measurements.
+and is left for a separate issue,
+[#274](https://github.com/mapleDevJS/netspeed-cli/issues/274). The Probe run above had no failed measurements.
 
 ### Reproduce
 
