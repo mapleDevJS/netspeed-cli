@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `--probe-url` runs now print Probe-specific tips (also in the `suggestion` field of JSON errors)
+  when a transfer fails or the Probe cannot be reached, instead of advice about proxies,
+  `--single`, `--no-upload` or `--server` that does not apply to a Probe (#270).
+
 ## [0.18.0] - 2026-12-18
 
 ### Changed

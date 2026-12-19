@@ -84,30 +84,40 @@ pub fn is_config_error(e: &Error) -> bool {
 }
 
 /// Print a user-friendly error message.
-pub fn print_error(e: &Error, exit_code: i32, machine_format: Option<OutputFormatType>) {
+pub fn print_error(
+    e: &Error,
+    exit_code: i32,
+    machine_format: Option<OutputFormatType>,
+    probe_mode: bool,
+) {
     if let Some(format) = machine_format {
-        print_machine_error(e, exit_code, format);
+        print_machine_error(e, exit_code, format, probe_mode);
         return;
     }
 
     let nc = no_color();
     if nc {
         eprintln!("\nError: {e}");
-        print_suggestion(e);
+        print_suggestion(e, probe_mode);
     } else {
         eprintln!("\n{}", format!("Error: {e}").red().bold());
-        print_suggestion(e);
+        print_suggestion(e, probe_mode);
     }
 }
 
 /// Output machine-readable error.
-pub fn print_machine_error(e: &Error, exit_code: i32, format: OutputFormatType) {
-    let output = render_machine_error(e, exit_code, format);
+pub fn print_machine_error(e: &Error, exit_code: i32, format: OutputFormatType, probe_mode: bool) {
+    let output = render_machine_error(e, exit_code, format, probe_mode);
     println!("{output}");
 }
 
 /// Render error to machine-readable string.
-pub fn render_machine_error(e: &Error, exit_code: i32, format: OutputFormatType) -> String {
+pub fn render_machine_error(
+    e: &Error,
+    exit_code: i32,
+    format: OutputFormatType,
+    probe_mode: bool,
+) -> String {
     let (code, category) = machine_error_identity(e);
     let payload = MachineErrorOutput {
         status: "error",
@@ -117,7 +127,7 @@ pub fn render_machine_error(e: &Error, exit_code: i32, format: OutputFormatType)
             code,
             category,
             message: e.to_string(),
-            suggestion: suggestion_for_error(e),
+            suggestion: suggestion_for_error(e, probe_mode),
         },
     };
 
@@ -161,9 +171,9 @@ pub fn machine_error_identity(e: &Error) -> (&'static str, &'static str) {
 }
 
 /// Print contextual suggestions based on error type.
-fn print_suggestion(e: &Error) {
+fn print_suggestion(e: &Error, probe_mode: bool) {
     let nc = no_color();
-    let suggestion = suggestion_for_error(e);
+    let suggestion = suggestion_for_error(e, probe_mode);
     if nc {
         eprintln!("{suggestion}");
     } else {
@@ -172,7 +182,25 @@ fn print_suggestion(e: &Error) {
 }
 
 /// Get suggestion text for error type.
-pub fn suggestion_for_error(e: &Error) -> &'static str {
+///
+/// With `probe_mode` (`--probe-url`), transfer and reachability failures name the Probe
+/// instead of suggesting proxy, `--single`, `--no-upload` or `--server`, none of which
+/// apply to a Probe run.
+pub fn suggestion_for_error(e: &Error, probe_mode: bool) -> &'static str {
+    if probe_mode {
+        match e {
+            Error::DownloadTest(_)
+            | Error::DownloadFailure(_)
+            | Error::UploadTest(_)
+            | Error::UploadFailure(_) => {
+                return "Tip: The transfer to the Probe broke mid-run. Check that it is still running\n      and look at its terminal for errors or limits, then rerun.";
+            }
+            Error::NoReachableServers(_) => {
+                return "Tip: Start the Probe with `netspeed-probe`, and check the --probe-url\n      address and any firewall on its port.";
+            }
+            _ => {}
+        }
+    }
     match e {
         Error::NetworkError(_) | Error::ServerListFetch(_) | Error::IpDiscovery(_) => {
             "Tip: Check your network connection and try again.\n      You can also use --list to verify server access."
@@ -474,6 +502,7 @@ mod tests {
             &Error::DownloadFailure("all streams failed".to_string()),
             exit_codes::NETWORK_ERROR,
             OutputFormatType::Jsonl,
+            false,
         );
         let payload: serde_json::Value = serde_json::from_str(&output).unwrap();
         assert_eq!(payload["status"], "error");
@@ -491,6 +520,7 @@ mod tests {
             &Error::DownloadFailure("test error".to_string()),
             exit_codes::NETWORK_ERROR,
             OutputFormatType::Json,
+            false,
         );
         let payload: serde_json::Value = serde_json::from_str(&output).unwrap();
         assert_eq!(payload["status"], "error");
@@ -505,6 +535,7 @@ mod tests {
             &Error::ServerNotFound("missing".to_string()),
             exit_codes::CONFIG_ERROR,
             OutputFormatType::Json,
+            false,
         );
         let payload: serde_json::Value = serde_json::from_str(&output).unwrap();
         let timestamp = payload["timestamp"].as_str().unwrap();
@@ -518,6 +549,7 @@ mod tests {
             &Error::UploadFailure("connection reset".to_string()),
             exit_codes::NETWORK_ERROR,
             OutputFormatType::Json,
+            false,
         );
         let payload: serde_json::Value = serde_json::from_str(&output).unwrap();
 
@@ -534,39 +566,84 @@ mod tests {
     }
 
     #[test]
+    fn test_probe_suggestions_name_the_probe_not_speedtest_flags() {
+        for err in [
+            Error::DownloadFailure("x".into()),
+            Error::UploadFailure("x".into()),
+            Error::NoReachableServers("x".into()),
+        ] {
+            let tip = suggestion_for_error(&err, true);
+            assert!(tip.contains("Probe"), "{tip}");
+            for flag in ["--single", "--no-upload", "--server", "proxy"] {
+                assert!(!tip.contains(flag), "{tip} mentions {flag}");
+            }
+        }
+    }
+
+    #[test]
+    fn test_probe_mode_leaves_unrelated_suggestions_unchanged() {
+        let err = Error::ServerNotFound("missing".into());
+        assert_eq!(
+            suggestion_for_error(&err, true),
+            suggestion_for_error(&err, false)
+        );
+    }
+
+    #[test]
+    fn test_machine_error_uses_probe_suggestion_in_probe_mode() {
+        let output = render_machine_error(
+            &Error::UploadFailure("x".into()),
+            exit_codes::NETWORK_ERROR,
+            OutputFormatType::Jsonl,
+            true,
+        );
+        let payload: serde_json::Value = serde_json::from_str(&output).unwrap();
+        assert!(
+            payload["error"]["suggestion"]
+                .as_str()
+                .unwrap()
+                .contains("Probe")
+        );
+    }
+
+    #[test]
     fn test_suggestion_for_error_download_failure() {
         let err = Error::DownloadFailure("connection timed out".into());
-        let suggestion = suggestion_for_error(&err);
+        let suggestion = suggestion_for_error(&err, false);
         assert!(suggestion.contains("firewall") || suggestion.contains("--single"));
     }
 
     #[test]
     fn test_suggestion_for_error_upload_failure() {
         let err = Error::UploadFailure("timeout".into());
-        let suggestion = suggestion_for_error(&err);
+        let suggestion = suggestion_for_error(&err, false);
         assert!(suggestion.contains("firewall") || suggestion.contains("--no-upload"));
     }
 
     #[test]
     fn test_suggestion_for_error_server_not_found() {
-        let suggestion = suggestion_for_error(&Error::ServerNotFound("missing".into()));
+        let suggestion = suggestion_for_error(&Error::ServerNotFound("missing".into()), false);
         assert!(suggestion.contains("--list"));
     }
 
     #[test]
     fn test_suggestion_for_error_io_error() {
-        let suggestion = suggestion_for_error(&Error::IoError(std::io::Error::new(
-            std::io::ErrorKind::NotFound,
-            "not found",
-        )));
+        let suggestion = suggestion_for_error(
+            &Error::IoError(std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                "not found",
+            )),
+            false,
+        );
         assert!(suggestion.contains("permissions") || suggestion.contains("disk"));
     }
 
     #[test]
     fn test_suggestion_for_error_parse_json() {
-        let suggestion = suggestion_for_error(&Error::ParseJson(
-            serde_json::from_str::<serde_json::Value>("invalid").unwrap_err(),
-        ));
+        let suggestion = suggestion_for_error(
+            &Error::ParseJson(serde_json::from_str::<serde_json::Value>("invalid").unwrap_err()),
+            false,
+        );
         assert!(suggestion.contains("malformed") || suggestion.contains("Try again"));
     }
 
@@ -575,7 +652,7 @@ mod tests {
         let io_err = std::io::Error::new(std::io::ErrorKind::InvalidData, "invalid xml");
         let xml_err = quick_xml::Error::Io(io_err.into());
         let err = Error::ParseXml(xml_err);
-        let suggestion = suggestion_for_error(&err);
+        let suggestion = suggestion_for_error(&err, false);
         assert!(suggestion.contains("malformed") || suggestion.contains("Try again"));
     }
 
@@ -585,7 +662,7 @@ mod tests {
         let result: Result<serde_json::Value, _> = quick_xml::de::from_str(invalid_xml);
         assert!(result.is_err());
         let err = Error::DeserializeXml(result.unwrap_err());
-        let suggestion = suggestion_for_error(&err);
+        let suggestion = suggestion_for_error(&err, false);
         assert!(suggestion.contains("malformed") || suggestion.contains("Try again"));
     }
 
@@ -595,7 +672,7 @@ mod tests {
             msg: "unknown".into(),
             source: None,
         };
-        let suggestion = suggestion_for_error(&err);
+        let suggestion = suggestion_for_error(&err, false);
         assert!(suggestion.contains("--help"));
     }
 
