@@ -1,0 +1,1 @@
+{"status":"error","exit_code":69,"timestamp":"2026-12-19T06:05:55.442559Z","error":{"code":"download_failed","category":"network","message":"Download test failed: error decoding response body","suggestion":"Tip: Download may be blocked by a firewall or proxy.\n      Try with --single for a simpler test."}}

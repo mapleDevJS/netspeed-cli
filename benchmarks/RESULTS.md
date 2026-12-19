@@ -782,7 +782,8 @@ mean, so its higher ratios (92.5%, 98.5%) must not be read as the headline.
 
 - The Probe speaks **HTTP only**; iperf3 sends raw TCP. The gap includes HTTP framing and
   the Probe's request model (32 MiB per-request cap), so it is not a pure client-versus-iperf3
-  gap. No HTTP-to-HTTP run against `bench_server` was done on this link.
+  gap. An HTTP-to-HTTP run against `bench_server` on this link was attempted three times and
+  did not produce a valid baseline (see below).
 - Different server processes and implementations on the iMac (`netspeed-probe` vs `iperf3 -s`).
 - netspeed-cli reports interval samples (540 download and 471 upload samples in
   run 1) and derives sustained, median and average from them; iperf3 reports one total.
@@ -810,8 +811,34 @@ On this link, netspeed-cli reading the Probe is lower than iperf3 on every like 
 What this run does **not** establish: the cause of the gap (HTTP framing, Probe
 implementation, client sampling or Wi-Fi), whether it persists on a wired link, or any
 result above about 500 Mbit/s, wired Ethernet, WAN paths or other hosts. The iMac's
-Wi-Fi details were not recorded at run time, no HTTP-to-HTTP baseline was run, and
-only three repetitions were done.
+Wi-Fi details were not recorded at run time, no valid HTTP-to-HTTP baseline was
+obtained, and only three repetitions were done.
+
+### HTTP-to-HTTP baseline: not obtained
+
+To separate HTTP framing from anything specific to the Probe, the same `run.sh` settings
+were run against `bench_server` (`NS_TARGET=bench`, `--protocol http`, 1 stream, 30 s
+phases, same iMac and Studio, interleaved with iperf3). It was attempted three times on
+the same evening. None produced three successful netspeed-cli runs, so **no baseline
+table is published and the HTTP share of the gap above is not known.**
+
+| Attempt | Raw data | netspeed-cli runs failed | Error |
+|---|---|---|---|
+| 1 | [`20261219T060102Z`](data/probe/20261219T060102Z/) | 1 of 3 | run 3 download: `error decoding response body` |
+| 2 | [`20261219T060703Z`](data/probe/20261219T060703Z/) | 3 of 3 | run 1 download `error decoding response body`; runs 2 and 3 upload `error sending request` to `/upload.php` |
+| 3 | [`20261219T061715Z`](data/probe/20261219T061715Z/) | 3 of 3 | upload `error sending request` to `/upload.php` in every run |
+
+Per-run status and error text are in each directory's `netspeed-N.json` and `run.log`
+(failed runs exit 69). All 18 iperf3 runs in these three attempts completed. `run.sh`
+marks each attempt as not publishable. Attempt 1 contains two successful netspeed-cli
+runs, but two runs are below the three-repetition floor and are not used here.
+
+The cause is unknown. The `bench_server` log recorded only its start line, so it does
+not show whether the server saw the failing requests. Separate short runs of the same
+netspeed-cli command against the same server, made between attempts 2 and 3 and not
+recorded, did complete, so the failure was intermittent and appeared only inside
+`run.sh`. Whether it is a netspeed-cli, `bench_server` or Wi-Fi problem is not established
+and is left for a separate issue. The Probe run above had no failed measurements.
 
 ### Reproduce
 
