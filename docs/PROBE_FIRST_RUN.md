@@ -56,6 +56,11 @@ If this fails, fix the address, firewall or bind address before going on.
 For scripts, add `--format json`. Human output names the Probe as the target and says
 "path to this Probe only".
 
+Keep the default flags for a first run. `--duration` removes the default 256 MiB per-phase
+cap, so on a fast link one run can move more than the Probe's whole 2 GiB budget
+(`--max-total-bytes`) and fail with `429`. In a two-VM rehearsal, one `--duration 5s` phase
+moved 1.46 GB. For longer runs, start the Probe with a larger `--max-total-bytes` first.
+
 ## What a good run looks like
 
 | Field | Human output | JSON field |
@@ -91,7 +96,7 @@ Press Ctrl-C in its terminal, or send SIGTERM. The Probe keeps no state.
 | "could not be reached" or "timed out" | `69` | Probe not running, wrong address, or firewall blocks port 8787. Re-run step 3. |
 | Wrong or incompatible endpoint | `69` | Something other than the Probe is on that port. Stop it or change `--listen`. |
 | "Download/Upload byte cap limited the measurement" warning | `0` | A very fast link reached the per-phase cap. The result is valid but marked low confidence. |
-| Run fails after a previous run | `69` | The Probe's total byte budget (`--max-total-bytes`, default 2 GiB) is used up. Restart the Probe. |
+| Run fails after a previous run, or an upload `429` on a run with `--duration` | `69` | The Probe's total byte budget (`--max-total-bytes`, default 2 GiB) is used up. Restart the Probe; for `--duration` runs, raise `--max-total-bytes`. |
 | Ctrl-C during a run | `130` | Stopped by you. No partial result is reported. |
 | "Download degraded: N of 4 streams failed" warning | `0` | One transfer stream dropped. The run still reports a result, but treat it as unreliable. Rerun; if it repeats, check the link (try wired) and the Probe's terminal. |
 | "Download test failed" or "Upload test failed" | `69` | The transfer to the Probe broke mid-run. Confirm the Probe is still running (step 3), look at its terminal for errors or limits, rerun, and try a wired link. Builds before the #270 fix print a generic tip about a firewall, proxy, `--single`, `--no-upload` or `--server`; ignore it. |
