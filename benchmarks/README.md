@@ -119,6 +119,51 @@ Everything lands in `benchmarks/results/<UTC timestamp>/`:
 (see [Publishing a result](#publishing-a-result)). The summary can be regenerated from
 the raw files at any time: `python3 benchmarks/compare.py <run directory>`.
 
+## Probe benchmark (`NS_TARGET=probe`)
+
+Issue #247 asks for a controlled benchmark of `netspeed-probe` over a real private link.
+`run.sh` supports it with `NS_TARGET=probe`: netspeed-cli measures a running Probe with
+`--probe-url`, interleaved with `iperf3` exactly as above. It needs two distinct,
+non-loopback hosts; it never starts a server for you.
+
+```sh
+# on the server machine (private address only; no authentication, plain HTTP)
+iperf3 -s -p 5201 &
+./target/release/netspeed-probe --listen 192.0.2.10:8787 --allow-non-loopback \
+    --max-total-bytes 64GiB   # the 2 GiB default ends a 30 s run on a fast link
+
+# on the client machine
+HOST=192.0.2.10 NS_TARGET=probe NS_SINGLE=1 IPERF_STREAMS=1 NS_UNLIMITED_BYTES=1 \
+PROBE_ARGS="--max-total-bytes 64GiB" \
+LINK_DESC="1GbE LAN, Cat6, one switch" LINK_SPEED_MBPS=1000 \
+benchmarks/run.sh
+```
+
+What differs from the `bench_server` runs, and must be stated next to any number:
+
+- The Probe speaks **HTTP only** (`--protocol http`); the iperf3 baseline is raw TCP. The
+  gap includes HTTP framing, so it is not a pure client-versus-iperf3 gap. For an
+  HTTP-to-HTTP view, also run `NS_PROTOCOL=http benchmarks/run.sh` against `bench_server`
+  on the same link and compare the two.
+- The Probe caps one request at `--max-request-bytes` (32 MiB default) and the process at
+  `--max-total-bytes`. A run that hits a cap ends on `max_bytes` or `429`; record the
+  Probe flags in `PROBE_ARGS`, since the script cannot see them. Restart the Probe between
+  runs if you keep the default total cap.
+- `meta.json` records `methodology_versions_emitted` and `probe_versions_seen` from the
+  actual output. Do not copy 2.0.0 from the documentation.
+
+To publish: copy the run with addresses redacted, then check it by eye.
+
+```sh
+python3 benchmarks/redact_run.py benchmarks/results/<UTC> benchmarks/data/probe/<UTC> \
+    --redact <client hostname> --redact <server hostname>
+```
+
+`benchmarks/data/probe/` holds Probe runs (redacted at copy time). Earlier loopback and
+speedtest.net runs stay in `published/`, which holds unredacted loopback data. Link each
+number in `RESULTS.md` to the file under `data/probe/<UTC>/` it came from. Start from
+[`PROBE_RESULTS_TEMPLATE.md`](PROBE_RESULTS_TEMPLATE.md).
+
 ## Controlled link requirements
 
 A comparison is only as good as the link description. Record all of:
