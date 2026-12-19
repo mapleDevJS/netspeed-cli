@@ -226,7 +226,7 @@ pub async fn run_concurrent_streams(
             Ok(Ok(())) => {}
             Ok(Err(err)) => {
                 failed_streams += 1;
-                let msg = format!("Warning: {label} stream {i} failed: {err}");
+                let msg = stream_failure_warning(label, i, &err);
                 state.progress.warning(&msg);
                 if first_error.is_none() {
                     first_error = Some(err);
@@ -267,9 +267,40 @@ pub async fn run_concurrent_streams(
     Ok(result)
 }
 
+/// Warning for a failed stream, naming the underlying causes a bare "error sending request"
+/// hides (#274).
+fn stream_failure_warning(label: &str, index: usize, err: &Error) -> String {
+    let mut msg = format!("Warning: {label} stream {index} failed: {err}");
+    for cause in crate::bin_errors::error_causes(err) {
+        msg.push_str("; caused by: ");
+        msg.push_str(&cause);
+    }
+    msg
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stream_warning_without_source_is_unchanged() {
+        let err = Error::DownloadFailure("boom".into());
+        assert_eq!(
+            stream_failure_warning("download", 2, &err),
+            "Warning: download stream 2 failed: Download test failed: boom"
+        );
+    }
+
+    #[test]
+    fn stream_warning_appends_causes() {
+        let inner = std::io::Error::other("connection reset by peer");
+        let err = Error::with_source("Upload test failed: error sending request", inner);
+        let msg = stream_failure_warning("upload", 0, &err);
+        assert!(
+            msg.ends_with("; caused by: connection reset by peer"),
+            "{msg}"
+        );
+    }
     use std::sync::atomic::Ordering;
     use std::thread;
     use std::time::Duration;
