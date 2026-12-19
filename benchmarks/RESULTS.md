@@ -718,3 +718,111 @@ run at commit `5020e88` and the corrected two at `23c190d`; the only difference 
 - `bench_server` can limit throughput at very high speeds; that would lower
   netspeed-cli's number and not iperf3's.
 - One link, one time. Repeat on other links and at other times before generalizing.
+
+## Probe over a real link (`--probe-url`)
+
+Run `20261219T054711Z`, netspeed-cli 0.18.0 (`91d4686`, tree clean: yes), netspeed-probe
+0.1.0 (api 1). Emitted `methodology_version`: **`2.0.0`**
+([methodology](../docs/METHODOLOGY.md); the documented version is 2.0.0). Raw data:
+[`data/probe/20261219T054711Z/`](data/probe/20261219T054711Z/) (addresses, hostnames and
+the local username redacted with `redact_run.py`).
+
+This is a quantitative benchmark of one link on one occasion. It is not a general
+accuracy claim, not a speedtest.net comparison, and not evidence of equivalence with
+`iperf3` or Ookla.
+
+### Setup
+
+| Item | Value |
+|---|---|
+| Link | Home Wi-Fi, one network, two floors of a townhouse. No wired path. Client Mac Studio: 802.11ax, 6 GHz ch 37, 160 MHz, -50 dBm, 1729 Mbit/s negotiated. Probe iMac: 802.11ac, 5 GHz ch 157, 80 MHz, -56 dBm, 975 Mbit/s negotiated (iMac figures read after the run, not recorded by the script; `meta.json` has `link_speed_mbps: unknown`). |
+| Client / Probe host roles | Mac Studio, Apple M2 Max, macOS (Darwin 27.2.0, arm64) / iMac (CPU and OS not recorded) |
+| NIC, MTU, shaping | client `en1`, MTU 1500, none recorded |
+| Probe flags | `--listen <iMac LAN address>:8787 --allow-non-loopback --max-total-bytes 64GiB` (default `--max-request-bytes` 32 MiB, `max_connections` 8) |
+| Client flags | `netspeed-cli --probe-url http://HOST-1:8787 --duration 30s --single --unlimited-bytes true --format json --no-history` |
+| Streams | netspeed-cli 1 (`--single`), iperf3 1 (`-P 1`) |
+| Phase duration, byte caps | 30 s; client unlimited; Probe 64 GiB total, 32 MiB per request |
+| Test order, repetitions | iperf3 download, Probe, iperf3 upload, interleaved; 3 runs |
+| Background load | Other household devices not controlled or measured. Both Macs otherwise idle; an SSH session to the iMac was open and idle. |
+| Units | Mbit/s (decimal, 1,000,000 bit/s) |
+
+### Results
+
+Median of 3 runs; min to max; spread = (max - min) / median. Per-run values are in
+[`netspeed-1.json`](data/probe/20261219T054711Z/netspeed-1.json),
+[`-2`](data/probe/20261219T054711Z/netspeed-2.json),
+[`-3`](data/probe/20261219T054711Z/netspeed-3.json) and the `iperf3-*` files; aggregates
+in [`summary.json`](data/probe/20261219T054711Z/summary.json) and
+[`summary.md`](data/probe/20261219T054711Z/summary.md). The iperf3 column is the
+receiver-side `sum_received` rate.
+
+| Direction | Metric | Median | Min to max | Spread | iperf3 receiver-side median (min to max) | Ratio to iperf3 |
+|---|---|---|---|---|---|---|
+| Download | sustained | 417.7 | 391.1 to 455.2 | 15.3% | 451.4 (444.3 to 490.8) | 92.5% |
+| Download | median | 359.9 | 321.7 to 413.6 | 25.5% | | 79.7% |
+| Download | average | 330.5 | 289.8 to 346.5 | 17.1% | | 73.2% |
+| Upload | sustained | 307.2 | 209.0 to 316.2 | 34.9% | 311.8 (297.2 to 360.7) | 98.5% |
+| Upload | median | 274.8 | 161.3 to 298.9 | 50.1% | | 88.1% |
+| Upload | average | 242.6 | 154.2 to 281.2 | 52.3% | | 77.8% |
+| Latency, idle (ms) | client-reported `ping` | 6.6 | 6.3 to 7.0 | | n/a (not comparable) | n/a |
+
+iperf3 spread: download 10.3%, upload 20.4%. Latency under load (client's
+`latency_download` / `latency_upload`, ms): 30.6 / 29.7, 34.9 / 68.5, 49.3 / 49.0 for
+runs 1 to 3. Packet loss 0.0% in all runs; jitter 2.2 to 3.7 ms. All 6 phases ended on
+`duration` with `high` confidence. iperf3 reported 180 to 984 TCP retransmits per
+30 s phase.
+
+The "Ratio to iperf3" column divides each netspeed-cli metric by iperf3's single
+receiver-side rate, which is a whole-phase mean. The like-for-like quantity is
+therefore **average**, not sustained: 73.2% (download) and 77.8% (upload). Sustained
+is a trimmed percentile of interval samples and is not the same quantity as iperf3's
+mean, so its higher ratios (92.5%, 98.5%) must not be read as the headline.
+
+### Remaining differences between the two tools
+
+- The Probe speaks **HTTP only**; iperf3 sends raw TCP. The gap includes HTTP framing and
+  the Probe's request model (32 MiB per-request cap), so it is not a pure client-versus-iperf3
+  gap. No HTTP-to-HTTP run against `bench_server` was done on this link.
+- Different server processes and implementations on the iMac (`netspeed-probe` vs `iperf3 -s`).
+- netspeed-cli reports interval samples (540 download and 471 upload samples in
+  run 1) and derives sustained, median and average from them; iperf3 reports one total.
+- The three runs are 30 s phases spread over about 7 to 8 minutes of wall time on a shared
+  Wi-Fi link, so any change in radio conditions lands in both tools' spread but not
+  necessarily equally.
+
+### Where the Probe underperforms
+
+On this link, netspeed-cli reading the Probe is lower than iperf3 on every like quantity:
+
+- **Download:** average is 73.2% of iperf3 (330.5 vs 451.4 Mbit/s) and median is 79.7%.
+  Sustained is 92.5%, below the 95% tolerance used by `compare.py`. Average and median are below iperf3 in
+  all three runs; sustained is below in runs 2 and 3 but not run 1 (455.2 vs 451.4 Mbit/s,
+  [values](data/probe/20261219T054711Z/summary.json)).
+- **Upload:** average is 77.8% of iperf3 (242.6 vs 311.8 Mbit/s) and median is 88.1%.
+  Sustained is 98.5%, within tolerance, but the run-to-run spread is much wider than
+  iperf3's (sustained 34.9% vs 20.4%; average 52.3%). Run 3 is the low outlier
+  (sustained 209.0, average 154.2 Mbit/s) and is kept in the data.
+- **Burstiness:** within a phase, individual download samples range from about 17 to
+  800 Mbit/s (run 1, [`netspeed-1.json`](data/probe/20261219T054711Z/netspeed-1.json)), which
+  is why average, median and sustained diverge. This run does not show whether the
+  variation comes from the Wi-Fi link, from HTTP, or from the Probe or client.
+
+What this run does **not** establish: the cause of the gap (HTTP framing, Probe
+implementation, client sampling or Wi-Fi), whether it persists on a wired link, or any
+result above about 500 Mbit/s, wired Ethernet, WAN paths or other hosts. The iMac's
+Wi-Fi details were not recorded at run time, no HTTP-to-HTTP baseline was run, and
+only three repetitions were done.
+
+### Reproduce
+
+```sh
+# server host (private address only; no authentication, plain HTTP)
+iperf3 -s -p 5201 &
+./target/release/netspeed-probe --listen SERVER_IP:8787 --allow-non-loopback --max-total-bytes 64GiB
+
+# client host
+HOST=SERVER_IP NS_TARGET=probe NS_SINGLE=1 IPERF_STREAMS=1 NS_UNLIMITED_BYTES=1 \
+PROBE_ARGS="--max-total-bytes 64GiB" LINK_DESC="<describe the link>" benchmarks/run.sh
+python3 benchmarks/redact_run.py benchmarks/results/<UTC> benchmarks/data/probe/<UTC> \
+    --redact <client hostname> --redact <server hostname>
+```
