@@ -298,16 +298,24 @@ when a tracked `.rs` file lacks them.
 
 Titles use the commit style: `type(scope): imperative summary`, with type one of `feat`, `fix`,
 `perf`, `refactor`, `docs`, `test`, `build`, `ci`, `chore`, or `tracking` for an umbrella issue.
-Use the issue forms; the Task form is for planned work (Why, To do, Acceptance criteria).
+Use the [Task form](.github/ISSUE_TEMPLATE/task.yml) for planned work. Keep public bug and feature reports easy to submit; the maintainer adds any missing triage fields before scheduling implementation.
+
+Put **Recommended model (manual selection)** first in actionable issues, with separate **Claude Code** and **Codex** lines, each giving the model and effort. Use **Not applicable** for an owner-only action or **Maintainer to confirm** if no recommendation is known. A recommendation does not switch a model, assign an issue, or authorize paid usage. Then include:
+
+1. **Goal and evidence**: what problem to solve and the smallest useful evidence links.
+2. **Scope and boundaries**: what to change, and what not to touch.
+3. **Dependencies and ownership**: blocking issues or PRs, access, hardware and decisions, or `None known`.
+4. **Acceptance criteria**: observable outcomes and required checks, with a Markdown checklist.
 
 | Kind | Where it lives |
 |---|---|
 | Type | One of `bug`, `enhancement`, `documentation`, `chore` |
 | Area | `ci`, `security`, `release`, `testing`, `openssf` (and `openssf: silver` / `openssf: gold`) |
 | Priority | `priority: high`, `priority: medium` or `priority: low` |
-| When | Milestone: **Near-term** (next few weeks), **Next release**, **Backlog** (accepted, not scheduled) |
+| Milestone | Set only for a named outcome or an approved release; otherwise leave unset |
+| Execution order | [Work queue: Now / Next (#264)](https://github.com/mapleDevJS/netspeed-cli/issues/264), not labels or milestones |
 
-Every open issue has a type, a priority and a milestone.
+Assign one existing type and one priority during triage, plus relevant area labels. A task without a milestone is unscheduled unless it is explicitly listed in #264. If asked only what is next, recommend without starting work. When asked to take the next issue, follow the queue's order and skip closed, blocked, or already-covered work; do not pull in unrelated tasks.
 
 ### Linking and completing an issue
 
