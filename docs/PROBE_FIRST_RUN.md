@@ -12,6 +12,7 @@ and record that commit with your results.
 ## You need
 
 - Two machines on the same private network (for example home LAN), each with a Rust toolchain.
+- For a first run, put both machines on wired Ethernet if you can. Wi-Fi can be unstable, and a noisy first result is hard to tell from a problem with the tool.
 - The server's private address, for example `192.168.1.50`. Do not use a public address.
 - A host firewall rule that allows only your client's address to reach TCP port `8787`.
 
@@ -77,6 +78,9 @@ Press Ctrl-C in its terminal, or send SIGTERM. The Probe keeps no state.
 | "Download/Upload byte cap limited the measurement" warning | `0` | A very fast link reached the per-phase cap. The result is valid but marked low confidence. |
 | Run fails after a previous run | `69` | The Probe's total byte budget (`--max-total-bytes`, default 2 GiB) is used up. Restart the Probe. |
 | Ctrl-C during a run | `130` | Stopped by you. No partial result is reported. |
+| "Download degraded: N of 4 streams failed" warning | `0` | One transfer stream dropped. The run still reports a result, but treat it as unreliable. Rerun; if it repeats, check the link (try wired) and the Probe's terminal. |
+| "Download test failed" or "Upload test failed", with a tip about a firewall, proxy, `--single`, `--no-upload` or `--server` | `69` | The transfer to the Probe broke mid-run. The tip is generic and does not fit a Probe: do not use those flags. Rerun, then confirm the Probe is still running (step 3), look at its terminal for errors, and try a wired link. |
+| Probe stops answering mid-session | `69` | Check its terminal, restart it, and confirm with step 3. The client gives "timed out" until it is back. |
 
 A redirect is reported as a failure and is never followed. Proxies from the environment are
 not used.
