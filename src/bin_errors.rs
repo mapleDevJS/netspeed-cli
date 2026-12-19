@@ -44,7 +44,35 @@ pub struct MachineErrorBody<'a> {
     code: &'static str,
     category: &'static str,
     message: String,
+    /// Underlying causes that `message` does not already show, outermost first.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    causes: Vec<String>,
     suggestion: &'a str,
+}
+
+/// Upper bound on how many source links are walked, so a cyclic chain cannot loop forever.
+const MAX_CAUSE_DEPTH: usize = 16;
+
+/// Collect the messages of `e`'s source chain that its own message does not already contain.
+///
+/// HTTP client errors render as e.g. "error sending request for url (...)" and keep the
+/// actual reason (connection reset, broken pipe, timeout) only in their source chain, so
+/// without this a failure report cannot tell those reasons apart (#274).
+pub fn error_causes(e: &Error) -> Vec<String> {
+    let mut shown = e.to_string();
+    let mut causes = Vec::new();
+    let mut next = std::error::Error::source(e);
+    for _ in 0..MAX_CAUSE_DEPTH {
+        let Some(cause) = next else { break };
+        let text = cause.to_string();
+        if !text.is_empty() && !shown.contains(&text) {
+            shown.push('\n');
+            shown.push_str(&text);
+            causes.push(text);
+        }
+        next = cause.source();
+    }
+    causes
 }
 
 /// Determine machine-readable error format from CLI args.
@@ -98,11 +126,13 @@ pub fn print_error(
     let nc = no_color();
     if nc {
         eprintln!("\nError: {e}");
-        print_suggestion(e, probe_mode);
     } else {
         eprintln!("\n{}", format!("Error: {e}").red().bold());
-        print_suggestion(e, probe_mode);
     }
+    for cause in error_causes(e) {
+        eprintln!("  Caused by: {cause}");
+    }
+    print_suggestion(e, probe_mode);
 }
 
 /// Output machine-readable error.
@@ -127,6 +157,7 @@ pub fn render_machine_error(
             code,
             category,
             message: e.to_string(),
+            causes: error_causes(e),
             suggestion: suggestion_for_error(e, probe_mode),
         },
     };
@@ -514,6 +545,97 @@ mod tests {
         assert!(!output.contains('\n'));
     }
 
+    /// Error with a fixed message and an optional source, standing in for a client error chain.
+    #[derive(Debug)]
+    struct Link(&'static str, Option<Box<Link>>);
+
+    impl std::fmt::Display for Link {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str(self.0)
+        }
+    }
+
+    impl std::error::Error for Link {
+        fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+            self.1.as_deref().map(|l| l as _)
+        }
+    }
+
+    fn sending_request_error() -> Error {
+        // Mirrors reqwest: the outer message hides the reason, which is two links down.
+        Error::with_source(
+            "Upload test failed: error sending request for url (http://HOST:8080/upload.php)",
+            Link(
+                "error sending request for url (http://HOST:8080/upload.php)",
+                Some(Box::new(Link(
+                    "client error (SendRequest)",
+                    Some(Box::new(Link("connection reset by peer", None))),
+                ))),
+            ),
+        )
+    }
+
+    #[test]
+    fn error_causes_skips_links_the_message_already_shows() {
+        assert_eq!(
+            error_causes(&sending_request_error()),
+            ["client error (SendRequest)", "connection reset by peer"]
+        );
+    }
+
+    #[test]
+    fn error_causes_is_empty_without_a_source() {
+        assert!(error_causes(&Error::UploadFailure("timeout".into())).is_empty());
+    }
+
+    #[test]
+    fn machine_error_lists_causes() {
+        let output = render_machine_error(
+            &sending_request_error(),
+            exit_codes::NETWORK_ERROR,
+            OutputFormatType::Jsonl,
+            false,
+        );
+        let payload: serde_json::Value = serde_json::from_str(&output).unwrap();
+        assert_eq!(
+            payload["error"]["causes"],
+            serde_json::json!(["client error (SendRequest)", "connection reset by peer"])
+        );
+    }
+
+    #[test]
+    fn machine_error_omits_causes_when_there_are_none() {
+        let output = render_machine_error(
+            &Error::DownloadFailure("all streams failed".into()),
+            exit_codes::NETWORK_ERROR,
+            OutputFormatType::Jsonl,
+            false,
+        );
+        let payload: serde_json::Value = serde_json::from_str(&output).unwrap();
+        assert!(payload["error"].get("causes").is_none());
+    }
+
+    #[tokio::test]
+    async fn error_causes_reveal_why_a_real_request_failed() {
+        // Bind then drop a listener so the port is known to be closed.
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        let err = reqwest::get(format!("http://127.0.0.1:{port}/upload.php"))
+            .await
+            .unwrap_err();
+        let error = Error::UploadTest(err);
+        let causes = error_causes(&error);
+        assert!(!causes.is_empty(), "no cause beyond: {error}");
+        assert!(
+            causes
+                .iter()
+                .all(|c| !error.to_string().contains(c.as_str()))
+        );
+    }
+
     #[test]
     fn test_render_machine_error_json() {
         let output = render_machine_error(
@@ -714,6 +836,7 @@ mod tests {
                 code: "test_code",
                 category: "test_category",
                 message: "Test error message".to_string(),
+                causes: Vec::new(),
                 suggestion: "Test suggestion",
             },
         };
@@ -735,6 +858,7 @@ mod tests {
             code: "network_error",
             category: "network",
             message: "Connection failed".to_string(),
+            causes: Vec::new(),
             suggestion: "Check connection",
         };
 
