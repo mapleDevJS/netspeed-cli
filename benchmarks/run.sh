@@ -17,8 +17,18 @@
 #   IPERF_PORT     iperf3 server port                      (default 5201)
 #   NS_PORT        bench_server port (HTTP + raw TCP)      (default 8080)
 #   IPERF_OMIT     iperf3 -O warm-up seconds               (default 0)
-#   NS_PROTOCOL    netspeed-cli --protocol: raw | http | auto (default raw).
-#                  Use http to quantify the HTTP transport overhead.
+#   NS_TARGET      what netspeed-cli measures: bench (bench_server via --server-url,
+#                  the default) or probe (a running netspeed-probe via --probe-url,
+#                  issue #247). probe needs a distinct, non-loopback HOST, forces
+#                  --protocol http, never starts servers for netspeed-cli, and records
+#                  the Probe identity and emitted methodology_version in meta.json.
+#   NS_PROTOCOL    netspeed-cli --protocol: raw | http | auto (default raw; http when
+#                  NS_TARGET=probe). Use http to quantify the HTTP transport overhead.
+#   PROBE_PORT     netspeed-probe port, NS_TARGET=probe only    (default 8787)
+#   PROBE_ARGS     the netspeed-probe flags used on the Probe host (free text, recorded
+#                  in meta.json; the script cannot see them). Record --max-total-bytes.
+#   NS_UNLIMITED_BYTES  1 = pass --unlimited-bytes true so the phase ends on --duration
+#                  and not on the 256 MiB client cap       (default 0)
 #   NS_SINGLE      1 = pass --single to netspeed-cli (one TCP connection per
 #                  direction)                              (default 0: its default,
 #                  4 streams). Pair it with IPERF_STREAMS so both tools use the
@@ -39,7 +49,14 @@ DURATION="${DURATION:-30}"
 IPERF_PORT="${IPERF_PORT:-5201}"
 NS_PORT="${NS_PORT:-8080}"
 IPERF_OMIT="${IPERF_OMIT:-0}"
-NS_PROTOCOL="${NS_PROTOCOL:-raw}"
+NS_TARGET="${NS_TARGET:-bench}"
+case "${NS_TARGET}" in
+    bench) NS_PROTOCOL="${NS_PROTOCOL:-raw}" ;;
+    probe) NS_PROTOCOL="${NS_PROTOCOL:-http}" ;;
+esac
+PROBE_PORT="${PROBE_PORT:-8787}"
+PROBE_ARGS="${PROBE_ARGS:-}"
+NS_UNLIMITED_BYTES="${NS_UNLIMITED_BYTES:-0}"
 NS_SINGLE="${NS_SINGLE:-0}"
 IPERF_STREAMS="${IPERF_STREAMS:-1}"
 BUILD="${BUILD:-1}"
@@ -50,6 +67,9 @@ case "${HOST}" in
     *) is_local=0 ;;
 esac
 START_SERVERS="${START_SERVERS:-${is_local}}"
+if [[ "${NS_TARGET}" == probe ]]; then
+    START_SERVERS=0 # the Probe and iperf3 run on the other host, started by the operator
+fi
 
 die() {
     echo "run.sh: $*" >&2
@@ -86,6 +106,19 @@ fi
 case "${NS_PROTOCOL}" in
     raw | http | auto) ;;
     *) die "NS_PROTOCOL must be raw, http or auto" ;;
+esac
+case "${NS_TARGET}" in
+    bench) ;;
+    probe)
+        [[ "${NS_PROTOCOL}" == http ]] || die "NS_TARGET=probe requires NS_PROTOCOL=http"
+        [[ "${is_local}" == 0 ]] || die "NS_TARGET=probe needs a distinct, non-loopback HOST (issue #247)"
+        is_int "${PROBE_PORT}" || die "PROBE_PORT must be an integer"
+        ;;
+    *) die "NS_TARGET must be bench or probe" ;;
+esac
+case "${NS_UNLIMITED_BYTES}" in
+    0 | 1) ;;
+    *) die "NS_UNLIMITED_BYTES must be 0 or 1" ;;
 esac
 
 require iperf3 "install iperf3, for example: apt install iperf3 / brew install iperf3"
@@ -145,12 +178,17 @@ if [[ "${START_SERVERS}" == 1 ]]; then
     pids+=("$!")
 fi
 wait_for_port "${HOST}" "${IPERF_PORT}" || die "no iperf3 server answering on ${HOST}:${IPERF_PORT}"
-wait_for_port "${HOST}" "${NS_PORT}" || die "no bench_server answering on ${HOST}:${NS_PORT}"
+if [[ "${NS_TARGET}" == probe ]]; then
+    wait_for_port "${HOST}" "${PROBE_PORT}" || die "no netspeed-probe answering on ${HOST}:${PROBE_PORT}"
+else
+    wait_for_port "${HOST}" "${NS_PORT}" || die "no bench_server answering on ${HOST}:${NS_PORT}"
+fi
 
 echo "==> Recording environment"
 HOST="${HOST}" RUNS="${RUNS}" DURATION="${DURATION}" IPERF_OMIT="${IPERF_OMIT}" \
     IPERF_PORT="${IPERF_PORT}" NS_PORT="${NS_PORT}" START_SERVERS="${START_SERVERS}" \
-    NS_PROTOCOL="${NS_PROTOCOL}" NS_SINGLE="${NS_SINGLE}" IPERF_STREAMS="${IPERF_STREAMS}" \
+    NS_PROTOCOL="${NS_PROTOCOL}" NS_TARGET="${NS_TARGET}" PROBE_PORT="${PROBE_PORT}" \
+    PROBE_ARGS="${PROBE_ARGS}" NS_UNLIMITED_BYTES="${NS_UNLIMITED_BYTES}" NS_SINGLE="${NS_SINGLE}" IPERF_STREAMS="${IPERF_STREAMS}" \
     NETSPEED="${NETSPEED}" ROOT="${ROOT}" python3 - "${OUT}/meta.json" <<'PY'
 import json, os, platform, re, subprocess, sys, datetime
 
@@ -219,12 +257,20 @@ meta = {
     "iperf3_omit_seconds": int(os.environ["IPERF_OMIT"]),
     "iperf3_port": int(os.environ["IPERF_PORT"]),
     "bench_server_port": int(os.environ["NS_PORT"]),
+    "netspeed_target": os.environ["NS_TARGET"],
+    "probe_port": int(os.environ["PROBE_PORT"]),
+    "probe_args": os.environ["PROBE_ARGS"] or "not recorded",
+    "netspeed_unlimited_bytes": os.environ["NS_UNLIMITED_BYTES"] == "1",
     "netspeed_protocol_requested": os.environ["NS_PROTOCOL"],
     "netspeed_single_connection": os.environ["NS_SINGLE"] == "1",
     "iperf3_parallel_streams": int(os.environ["IPERF_STREAMS"]),
-    "netspeed_command": f"netspeed-cli --server-url http://{host}:{os.environ['NS_PORT']} "
-                        f"--protocol {os.environ['NS_PROTOCOL']} --duration {os.environ['DURATION']}s "
+    "netspeed_command": ("netspeed-cli --probe-url http://" + f"{host}:{os.environ['PROBE_PORT']}"
+                         if os.environ["NS_TARGET"] == "probe"
+                         else f"netspeed-cli --server-url http://{host}:{os.environ['NS_PORT']} "
+                              f"--protocol {os.environ['NS_PROTOCOL']}")
+                        + f" --duration {os.environ['DURATION']}s "
                         + ("--single " if os.environ["NS_SINGLE"] == "1" else "")
+                        + ("--unlimited-bytes true " if os.environ["NS_UNLIMITED_BYTES"] == "1" else "")
                         + "--format json --no-history",
 }
 with open(sys.argv[1], "w") as handle:
@@ -247,7 +293,15 @@ printf 'start_utc\tend_utc\texit\tcommand (stdout -> *.json, stderr -> *.err)\n'
 
 ns_single_args=()
 if [[ "${NS_SINGLE}" == 1 ]]; then
-    ns_single_args=(--single)
+    ns_single_args+=(--single)
+fi
+if [[ "${NS_UNLIMITED_BYTES}" == 1 ]]; then
+    ns_single_args+=(--unlimited-bytes true)
+fi
+if [[ "${NS_TARGET}" == probe ]]; then
+    ns_target_args=(--probe-url "http://${HOST}:${PROBE_PORT}")
+else
+    ns_target_args=(--server-url "http://${HOST}:${NS_PORT}" --protocol "${NS_PROTOCOL}")
 fi
 
 failures=0
@@ -259,7 +313,7 @@ for ((i = 1; i <= RUNS; i++)); do
 
     echo "==> Run ${i}/${RUNS}: netspeed-cli (--protocol ${NS_PROTOCOL}, ${DURATION}s per direction)"
     run_logged "${OUT}/netspeed-${i}.json" "${OUT}/netspeed-${i}.err" \
-        "${NETSPEED}" --server-url "http://${HOST}:${NS_PORT}" --protocol "${NS_PROTOCOL}" \
+        "${NETSPEED}" "${ns_target_args[@]}" \
         --duration "${DURATION}s" ${ns_single_args[@]+"${ns_single_args[@]}"} --format json --no-history --no-live-ui ||
         { echo "    netspeed-cli run ${i} failed (see ${OUT}/netspeed-${i}.err)" >&2; failures=$((failures + 1)); }
 
@@ -268,6 +322,32 @@ for ((i = 1; i <= RUNS; i++)); do
         iperf3 -c "${HOST}" -p "${IPERF_PORT}" -t "${DURATION}" -P "${IPERF_STREAMS}" -O "${IPERF_OMIT}" -J ||
         { echo "    iperf3 upload run ${i} failed (see ${OUT}/iperf3-upload-${i}.err)" >&2; failures=$((failures + 1)); }
 done
+
+if [[ "${NS_TARGET}" == probe ]]; then
+    echo "==> Recording emitted methodology_version and Probe identity"
+    python3 - "${OUT}" <<'PY'
+import glob, json, sys
+out = sys.argv[1]
+versions, probes = set(), set()
+for path in sorted(glob.glob(f"{out}/netspeed-*.json")):
+    try:
+        doc = json.load(open(path))
+    except (OSError, ValueError):
+        continue
+    if doc.get("methodology_version"):
+        versions.add(doc["methodology_version"])
+    probe = doc.get("probe") or {}
+    if probe:
+        probes.add((probe.get("version"), probe.get("api_version")))
+meta_path = f"{out}/meta.json"
+meta = json.load(open(meta_path))
+meta["methodology_versions_emitted"] = sorted(versions) or ["none emitted"]
+meta["probe_versions_seen"] = [{"version": v, "api_version": a} for v, a in sorted(probes, key=str)]
+with open(meta_path, "w") as handle:
+    json.dump(meta, handle, indent=2, sort_keys=True)
+    handle.write("\n")
+PY
+fi
 
 echo "==> Summarizing"
 python3 "${ROOT}/benchmarks/compare.py" "${OUT}"
