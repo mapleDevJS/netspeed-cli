@@ -6,8 +6,9 @@ describes that path only. It is not your internet connection, and it is not a ca
 benchmark. See [netspeed-probe/README.md](../netspeed-probe/README.md) for limits and the
 full scope.
 
-The Probe is not published yet. Build both binaries from source at the commit you are testing,
-and record that commit with your results.
+The Probe is not published yet. Build both binaries from source at the release tag or commit
+you are testing, and record it with your results. This guide lives on the default branch and is
+not inside older tags, so read it online and build the tag you want.
 
 ## You need
 
@@ -19,10 +20,9 @@ and record that commit with your results.
 ## 1. Build (both machines)
 
 ```bash
-git clone https://github.com/mapleDevJS/netspeed-cli.git
+git clone --branch v0.18.0 https://github.com/mapleDevJS/netspeed-cli.git   # or clone, then git checkout <commit-under-test>
 cd netspeed-cli
-git checkout <commit-under-test>
-cargo build --release -p netspeed-probe -p netspeed-cli
+cargo build --release --locked -p netspeed-probe -p netspeed-cli
 ```
 
 ## 2. Start the Probe (server)
@@ -33,6 +33,10 @@ cargo build --release -p netspeed-probe -p netspeed-cli
 
 It prints its address and limits, then waits. Leave it running only while you measure.
 It has no authentication and no encryption. Keep the default limits.
+
+If it exits with `Address already in use`, stop here. An older Probe (or another program) holds
+that port, and steps 3 and 4 would measure *that* process, possibly one whose byte budget is
+already spent (`429`). Stop the old one, or pick another port with `--listen`.
 
 ## 3. Check it is reachable (client)
 
@@ -61,6 +65,17 @@ For scripts, add `--format json`. Human output names the Probe as the target and
 | Upload | `Upload …` with a rating | `upload`, `upload_grade` |
 | Probe identity | `Server: Netspeed Probe` | `server.sponsor` |
 | Success | exit code `0` | exit code `0` |
+
+Illustrative output, **not a measurement** (the layout is real, the numbers are made up; real
+network figures are in [benchmarks/RESULTS.md](../benchmarks/RESULTS.md)):
+
+```text
+  ↓  Download …                                       940 Mb/s
+  ↑  Upload …                                         930 Mb/s
+  ◈  Latency 0.6 ms   ·   Jitter 0.1 ms   ·   Packet loss 0.0%
+  Server: Netspeed Probe
+  Target: 192.168.1.50:8787 · path to this Probe only
+```
 
 Bits per second are shown in human units (for example Mb/s or Gb/s). The JSON values are in
 bits per second.
