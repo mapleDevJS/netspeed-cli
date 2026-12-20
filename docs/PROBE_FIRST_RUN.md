@@ -74,7 +74,8 @@ moved 1.46 GB. For longer runs, start the Probe with a larger `--max-total-bytes
 | Success | exit code `0` | exit code `0` |
 
 Illustrative output, **not a measurement** (the layout is real, the numbers are made up; real
-network figures are in [benchmarks/RESULTS.md](../benchmarks/RESULTS.md)):
+network Probe figures are tracked in #247; see the
+[Probe benchmark](../benchmarks/README.md#probe-benchmark-ns_targetprobe) method):
 
 ```text
   ↓  Download …                                       940 Mb/s
@@ -86,6 +87,8 @@ network figures are in [benchmarks/RESULTS.md](../benchmarks/RESULTS.md)):
 
 Bits per second are shown in human units (for example Mb/s or Gb/s). The JSON values are in
 bits per second.
+
+A one-minute walkthrough for a recording or live demo is in [Probe demo script](PROBE_DEMO.md).
 
 ## Stop the Probe
 
