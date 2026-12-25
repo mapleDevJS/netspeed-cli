@@ -17,7 +17,7 @@ repos:
       - id: check-merge-conflict
       - id: detect-private-key
         # Public, disposable localhost key used only by rustls negotiation tests.
-        exclude: ^tests/fixtures/tls-key\.pem$
+        exclude: ^tests/fixtures/tls-key\.pem\.txt$
       - id: mixed-line-ending
         args: [--fix=lf]
       - id: check-added-large-files
@@ -31,7 +31,7 @@ repos:
       - id: detect-secrets
         args: [--baseline, .secrets.baseline]
         # Keep the intentional test key exception limited to this exact fixture.
-        exclude: ^(\.github/|deny\.toml$|fuzz/|tests/fixtures/tls-key\.pem$)
+        exclude: ^(\.github/|deny\.toml$|fuzz/|tests/fixtures/tls-key\.pem\.txt$)
         fail_on_never: false
 
   # Commit message linting (conventional commits)
