@@ -69,7 +69,7 @@ pub fn build_profile_targets(
     let Some(dl) = download_bps else {
         return String::new();
     };
-    let dl_mbps = dl_mbps.unwrap_or_else(|| dl / 1_000_000.0);
+    let dl_mbps = dl_mbps.unwrap_or(dl / 1_000_000.0);
 
     let mut lines = Vec::new();
 
