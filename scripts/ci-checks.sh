@@ -29,9 +29,12 @@ case "${1:-qa}" in
     t socket-integration cargo test --locked --test mock_network_test --test integration_upload_fetch_test --test e2e_test --test probe_client_test -- --ignored --nocapture
     t socket-probe cargo test --locked -p netspeed-probe -- --ignored --nocapture
     ;;
-  quality)
+  lint)
     t fmt cargo fmt --all -- --check
     t clippy cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+    ;;
+  quality)
+    bash scripts/ci-checks.sh lint
     RUSTDOCFLAGS="-D warnings" t doc cargo doc --locked --no-deps --workspace
     t package cargo package "${package_args[@]}"
     t package-probe cargo package -p netspeed-probe "${package_args[@]}"
@@ -42,7 +45,7 @@ case "${1:-qa}" in
     ;;
   workflows)
     t actionlint actionlint
-    t shellcheck shellcheck scripts/ci-checks.sh scripts/act-local.sh scripts/pre-push.sh scripts/install-hooks.sh scripts/check-commit-identity.sh scripts/bench-compare.sh scripts/bench-relevant.sh scripts/push-scope.sh scripts/stage-timer.sh scripts/check-local-ci-tools.sh scripts/probe-loopback-rehearsal.sh benchmarks/run.sh benchmarks/ookla.sh
+    t shellcheck shellcheck scripts/ci-checks.sh scripts/act-local.sh scripts/pre-push.sh scripts/install-hooks.sh scripts/check-commit-identity.sh scripts/check-commit-message.sh scripts/bench-compare.sh scripts/bench-relevant.sh scripts/push-scope.sh scripts/stage-timer.sh scripts/check-local-ci-tools.sh scripts/probe-loopback-rehearsal.sh benchmarks/run.sh benchmarks/ookla.sh
     ;;
   msrv)
     RUSTC="$(rustup which --toolchain 1.86 rustc)" t msrv rustup run 1.86 cargo check --locked
@@ -73,5 +76,5 @@ case "${1:-qa}" in
     bash scripts/ci-checks.sh coverage
     t bench-compare bash scripts/bench-compare.sh
     ;;
-  *) echo "Usage: $0 {qa|full|test|socket|quality|workflows|msrv|build|coverage|publish}" >&2; exit 2 ;;
+  *) echo "Usage: $0 {qa|full|test|socket|lint|quality|workflows|msrv|build|coverage|publish}" >&2; exit 2 ;;
 esac

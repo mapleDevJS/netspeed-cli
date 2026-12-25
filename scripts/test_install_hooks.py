@@ -10,6 +10,7 @@ INSTALLER = Path(__file__).with_name("install-hooks.sh").resolve()
 OLD_PRE_PUSH = "#!/usr/bin/env bash\n# Installed by `just install-hooks`.\njust ci-local\n"
 NEW_PRE_PUSH = "#!/usr/bin/env bash\n# Installed by `just install-hooks`.\necho scope-aware\n"
 IDENTITY = "#!/usr/bin/env bash\necho identity\n"
+MESSAGE = "#!/usr/bin/env bash\necho message\n"
 
 
 class InstallHooksTest(unittest.TestCase):
@@ -24,6 +25,7 @@ class InstallHooksTest(unittest.TestCase):
         (self.repo / "scripts").mkdir()
         self.write("scripts/pre-push.sh", OLD_PRE_PUSH)
         self.write("scripts/check-commit-identity.sh", IDENTITY)
+        self.write("scripts/check-commit-message.sh", MESSAGE)
         self.commit("old hook")
         self.write("scripts/pre-push.sh", NEW_PRE_PUSH)
         self.commit("scope-aware hook")
@@ -67,6 +69,7 @@ class InstallHooksTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((self.hooks / "pre-push").read_text(), NEW_PRE_PUSH)
         self.assertTrue(os.access(self.hooks / "pre-push", os.X_OK))
+        self.assertEqual((self.hooks / "commit-msg").read_text(), MESSAGE)
         self.assertEqual(self.git("config", "core.hooksPath"), ".githooks")
         self.assertEqual(self.run_installer("--check").returncode, 0)
 
