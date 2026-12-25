@@ -11,8 +11,8 @@ troubleshooting are in [Probe first run](PROBE_FIRST_RUN.md).
 
 ## Before you record
 
-- Build both binaries on both machines from the commit named in the first-run guide, and say
-  that commit on screen.
+- Install the Probe on server A and the released CLI on client B as the first-run guide describes,
+  and say both versions on screen.
 - Use documentation addresses (`192.0.2.x`) or crop the terminal. Never show a real IP or
   hostname.
 - Two terminals side by side: **server A** on the left, **client B** on the right.
@@ -22,11 +22,11 @@ troubleshooting are in [Probe first run](PROBE_FIRST_RUN.md).
 
 | # | Where | Say | Run |
 |---|---|---|---|
-| 1 | A | "The Probe is a small bounded server. It binds to loopback unless I opt in, and it has no authentication, so it stays on a private network." | `./target/release/netspeed-probe --listen 192.0.2.50:8787 --allow-non-loopback` |
+| 1 | A | "The Probe is a small bounded server. It binds to loopback unless I opt in, and it has no authentication, so it stays on a private network." | `netspeed-probe --listen 192.0.2.50:8787 --allow-non-loopback` |
 | 2 | B | "First check that it is reachable and is really a Probe." | `curl -s http://192.0.2.50:8787/netspeed-probe/v1/identity` |
-| 3 | B | "Now measure the path to that Probe. It never contacts speedtest.net." | `./target/release/netspeed-cli --probe-url http://192.0.2.50:8787` |
+| 3 | B | "Now measure the path to that Probe. It never contacts speedtest.net." | `netspeed-cli --probe-url http://192.0.2.50:8787` |
 | 4 | A | "Stop the Probe." | Ctrl-C |
-| 5 | B | "No fallback: if the Probe is gone, the run fails instead of measuring something else." | `./target/release/netspeed-cli --probe-url http://192.0.2.50:8787; echo "exit $?"` |
+| 5 | B | "No fallback: if the Probe is gone, the run fails instead of measuring something else." | `netspeed-cli --probe-url http://192.0.2.50:8787; echo "exit $?"` |
 
 ## What to expect on screen
 
