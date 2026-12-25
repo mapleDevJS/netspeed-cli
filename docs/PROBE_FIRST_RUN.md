@@ -73,9 +73,9 @@ moved 1.46 GB. For longer runs, start the Probe with a larger `--max-total-bytes
 | Probe identity | `Server: Netspeed Probe` | `server.sponsor` |
 | Success | exit code `0` | exit code `0` |
 
-Illustrative output, **not a measurement** (the layout is real, the numbers are made up; real
-network Probe figures are tracked in #247; see the
-[Probe benchmark](../benchmarks/README.md#probe-benchmark-ns_targetprobe) method):
+Illustrative output, **not a measurement** (the layout is real, the numbers are made up; for
+measured figures from one home Wi-Fi link, see the
+[Probe results](../benchmarks/RESULTS.md#probe-over-a-real-link---probe-url)):
 
 ```text
   ↓  Download …                                       940 Mb/s
