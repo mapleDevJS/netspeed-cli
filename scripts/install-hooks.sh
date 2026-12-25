@@ -145,4 +145,4 @@ if [[ "$hooks_path" != "$hooks_dir" ]]; then
   [[ -z "$hooks_path" ]] || echo "hooks: core.hooksPath was '$hooks_path'; set it to '$hooks_dir'"
   git config core.hooksPath "$hooks_dir"
 fi
-echo 'Hooks installed: pre-push runs just ci-local on a clean candidate; pre-commit and pre-merge-commit reject .invalid identities; commit-msg rejects AI co-author trailers.'
+echo 'Hooks installed: pre-push needs a clean candidate and picks its gate from what changed; pre-commit and pre-merge-commit reject .invalid identities; commit-msg rejects AI co-author trailers.'

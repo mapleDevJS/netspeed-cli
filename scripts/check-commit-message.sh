@@ -2,15 +2,21 @@
 # Installed as the commit-msg hook by `just install-hooks`.
 # Rejects `Co-authored-by:` trailers that name an AI assistant or model (see "AI-assisted
 # contributions" in CONTRIBUTING.md). Some tools add them by default. Human co-authors and
-# `Assisted-by:` trailers pass. Matching needs a product name or a tool's own address, because
-# a bare first name such as "Claude" can be a person.
+# `Assisted-by:` trailers pass. A trailer is rejected when its name holds a whole product name, or
+# when its address is one a tool uses. Names and addresses are matched separately, and first names
+# such as "Claude" or "Gemini" are not enough, because people have them too.
 set -euo pipefail
 message_file="${1:?usage: check-commit-message.sh <commit-message-file>}"
 
-names='claude[ -]?(code|ai|opus|sonnet|haiku|fable|[0-9])|codex|copilot|chatgpt|gpt-[0-9]|gemini|cursor (agent|ai)|aider'
-addresses='noreply@anthropic\.com|(noreply|codex)@openai\.com|cursoragent@cursor\.com|@aider\.chat'
+trailer='^[[:space:]]*co-authored-by:'
+products='claude[ -](code|opus|sonnet|haiku|fable|[0-9][0-9.]*)|codex|copilot|chatgpt|gpt-[0-9][0-9.]*|gemini[ -](cli|code|pro|flash|[0-9][0-9.]*)|cursor agent'
+name="$trailer([^<]*[^<[:alnum:]])?($products)([^[:alnum:]]|\$)"
+whole_name="${trailer}[[:space:]]*(cursor|aider)[[:space:]]*(<|\$)"
+mailboxes='noreply@(anthropic\.com|openai\.com|cursor\.com|cursor\.sh|aider\.chat)|codex@openai\.com|cursoragent@cursor\.com|copilot@github\.com|aider@aider\.chat'
+github_logins='copilot|copilot-swe-agent\[bot\]|claude\[bot\]|gemini-code-assist\[bot\]|gemini-cli'
+address="$trailer.*<($mailboxes|([0-9]+\\+)?($github_logins)@users\\.noreply\\.github\\.com)>"
 
-if found="$(grep -iE "^[[:space:]]*co-authored-by:.*($names|$addresses)" "$message_file")"; then
+if found="$(grep -iE "$name|$whole_name|$address" "$message_file")"; then
   echo 'error: refusing to commit: AI assistants are not credited as co-authors here.' >&2
   while IFS= read -r line; do printf '  %s\n' "$line" >&2; done <<<"$found"
   echo 'Remove the trailer, or use Assisted-by:. See "AI-assisted contributions" in CONTRIBUTING.md.' >&2
