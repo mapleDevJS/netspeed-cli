@@ -35,4 +35,18 @@ jobs:
           python3 scripts/check_readme.py --skip-crate
           python3 -m unittest discover -s scripts -p 'test_check_readme.py'
           python3 -m unittest discover -s scripts -p 'test_release*.py'
-          python3 scripts/check_doc_links.py docs/*.md CONTRIBUTING.md SECURITY.md CHANGELOG.md
+          python3 scripts/check_doc_links.py docs/*.md CONTRIBUTING.md GLOSSARY.md SECURITY.md CHANGELOG.md
+
+  lint:
+    name: Lint (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
+        with:
+          components: clippy, rustfmt
+      - name: Cache dependencies
+        uses: Swatinem/rust-cache@df37377b3192c40600c03a34012e0a8131f55926 # v2
+      - name: Check formatting and run clippy
+        run: bash scripts/ci-checks.sh lint

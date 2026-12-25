@@ -25,7 +25,8 @@ corrections do not require a note.
 Use the commit's real author identity. Reserve `Co-authored-by:` for actual
 human co-authors, not tool suggestions, generated text, or bot review comments.
 An optional `Assisted-by:` trailer can record tool use without assigning human
-co-authorship. Preserve existing credits, required attribution, and the bot
+co-authorship. The `commit-msg` hook from `just install-hooks` rejects known AI
+co-author trailers. Preserve existing credits, required attribution, and the bot
 identity on genuine automated commits from Dependabot or GitHub Actions.
 AI output or automated review is not independent approval.
 
@@ -106,7 +107,7 @@ The hook picks the gate from what the push changed (`scripts/push-scope.sh`):
 | Push | Gate |
 |---|---|
 | No tree change against the push base (for example a merge of `main` into `develop` that only adds a squash commit) | None: there is nothing new to validate |
-| Only `docs/*.md`, `CONTRIBUTING.md`, `SECURITY.md` and `CHANGELOG.md` | `just docs-check` (script tests and a relative-link check) |
+| Only `docs/*.md`, `CONTRIBUTING.md`, `GLOSSARY.md`, `SECURITY.md` and `CHANGELOG.md` | `just docs-check` (script tests and a relative-link check) |
 | Only the files above plus release and security tooling (`release*.yml`, `security-*.yml`, `codeql.yml`,
   `dependabot.yml`, issue and PR templates, release scripts, `check_doc_links.py`, `scripts/test_*.py`) | `just tooling-check` (docs check, actionlint and shellcheck) |
 | Any other change (source, tests, `Cargo.*`, `README.md`, other config) | `just qa`, the native fast gate |
@@ -114,7 +115,8 @@ The hook picks the gate from what the push changed (`scripts/push-scope.sh`):
 
 The fast gate is what must hold for every push to `develop`: formatting, clippy, docs, package and
 generated-doc checks, README check, script tests, `cargo deny`, regular and socket tests, a release
-build and the MSRV check. Hosted `tests.yml` also runs `cargo test` on every push and pull request.
+build and the MSRV check. Hosted `tests.yml` also runs `cargo test`, formatting and clippy on pull requests
+and on pushes to `develop` and `main`.
 Coverage (83% lines), the publication dry run, the benchmark comparison and the Docker `act`
 jobs are not run on push; run `just ci-local` on the candidate commit before opening or merging
 a PR (the verification record in [review-policy](docs/review-policy.md)) and before a release.
@@ -195,7 +197,7 @@ checking x86 Linux on Apple Silicon. Containers approximate GitHub runners;
 local success does not replace exact-commit GitHub release validation.
 
 The checked-in `tests.yml` workflow targets pushes and PRs for `develop` and
-`main` and runs locked Cargo tests on Ubuntu. Confirm that a check actually ran
+`main` and runs locked Cargo tests, formatting and clippy on Ubuntu. Confirm that a check actually ran
 on the PR before recording it as passed. It does not replace the full local
 gate, managed CodeQL, or the manually dispatched release matrix. Dependency
 updates are managed by Dependabot. Use `just release-sync` to check release

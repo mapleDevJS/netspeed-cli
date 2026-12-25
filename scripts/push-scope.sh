@@ -48,7 +48,7 @@ if git diff --quiet "$base" HEAD; then
 fi
 changed="$(git diff --name-only "$base" HEAD)" || emit full 'could not list the changed files'
 [[ -n "$changed" ]] || emit full 'could not list the changed files'
-docs_re='^(docs/[^/]+\.md|CONTRIBUTING\.md|SECURITY\.md|CHANGELOG\.md)$'
+docs_re='^(docs/[^/]+\.md|CONTRIBUTING\.md|GLOSSARY\.md|SECURITY\.md|CHANGELOG\.md)$'
 # Files the full gate cannot exercise beyond actionlint, shellcheck and the script unit
 # tests. ci.yml, ci-checks.sh, pre-push.sh, act-local.sh, the Justfile and README.md are
 # deliberately absent: they change what the gate itself does.

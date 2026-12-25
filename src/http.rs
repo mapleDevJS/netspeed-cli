@@ -515,7 +515,7 @@ zNy2CsJRW5MveqScOpZpiaD4B35sERh8z4z6bj6LOzuxVS6HSEcScJPJAg==
             let cert_file = tempfile::NamedTempFile::new().unwrap();
             std::fs::write(
                 cert_file.path(),
-                include_bytes!("../tests/fixtures/tls-cert.pem"),
+                include_bytes!("../tests/fixtures/tls-cert.pem.txt"),
             )
             .unwrap();
             let client_config = build_tls_config(
@@ -524,12 +524,13 @@ zNy2CsJRW5MveqScOpZpiaD4B35sERh8z4z6bj6LOzuxVS6HSEcScJPJAg==
                     .with_ca_cert(cert_file.path().into()),
             )
             .unwrap();
-            let certs =
-                CertificateDer::pem_slice_iter(include_bytes!("../tests/fixtures/tls-cert.pem"))
-                    .collect::<Result<Vec<_>, _>>()
-                    .unwrap();
+            let certs = CertificateDer::pem_slice_iter(include_bytes!(
+                "../tests/fixtures/tls-cert.pem.txt"
+            ))
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
             let key =
-                PrivateKeyDer::from_pem_slice(include_bytes!("../tests/fixtures/tls-key.pem"))
+                PrivateKeyDer::from_pem_slice(include_bytes!("../tests/fixtures/tls-key.pem.txt"))
                     .unwrap();
             let server_config = rustls::ServerConfig::builder_with_provider(Arc::new(
                 rustls::crypto::aws_lc_rs::default_provider(),

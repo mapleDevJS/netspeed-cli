@@ -142,7 +142,7 @@ fn test_tls_conflict_warning() {
     // Create a dummy certificate file for testing
     let temp_dir = tempfile::tempdir().unwrap();
     let cert_path = temp_dir.path().join("test_ca_cert.pem");
-    std::fs::write(&cert_path, include_bytes!("fixtures/tls-cert.pem"))
+    std::fs::write(&cert_path, include_bytes!("fixtures/tls-cert.pem.txt"))
         .expect("Failed to create temp cert file");
 
     // Run with both --ca-cert and --pin-certs

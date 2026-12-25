@@ -90,6 +90,7 @@ class PushScopeTest(unittest.TestCase):
     def test_docs_only_change_is_docs(self):
         self.repo.write("docs/guide.md", "guide v2\n")
         self.repo.write("CHANGELOG.md", "# Changelog\n- entry\n")
+        self.repo.write("GLOSSARY.md", "terms\n")
         self.repo.commit("docs")
         self.assertEqual(self.scope(), "docs")
 

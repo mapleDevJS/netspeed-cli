@@ -37,7 +37,8 @@ fn existing_directory_path() -> std::path::PathBuf {
 
 /// Helper to create a test certificate file.
 fn create_test_cert(path: &std::path::Path) {
-    fs::write(path, include_bytes!("fixtures/tls-cert.pem")).expect("Failed to write test cert");
+    fs::write(path, include_bytes!("fixtures/tls-cert.pem.txt"))
+        .expect("Failed to write test cert");
 }
 
 // ── Help Documentation Tests ─────────────────────────────────────────

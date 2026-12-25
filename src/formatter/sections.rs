@@ -47,18 +47,6 @@ fn format_speed_value(bps: f64, bytes: bool) -> String {
     format!("{value:>8.2} {unit}")
 }
 
-#[cfg(test)]
-mod presentation_tests {
-    use super::format_speed_value;
-
-    #[test]
-    fn detailed_rate_respects_byte_mode_and_invalid_values() {
-        assert!(format_speed_value(80_000_000.0, true).contains("10.00 MB/s"));
-        assert!(format_speed_value(80_000_000.0, false).contains("80.00 Mb/s"));
-        assert_eq!(format_speed_value(f64::NAN, false), "unavailable");
-    }
-}
-
 // ── Layout Mode ──────────────────────────────────────────────────────────────
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -686,4 +674,16 @@ pub fn build_list(servers: &[Server], theme: Theme) -> String {
 pub fn format_list(servers: &[Server], theme: Theme) -> Result<(), std::io::Error> {
     eprintln!("{}", build_list(servers, theme));
     Ok(())
+}
+
+#[cfg(test)]
+mod presentation_tests {
+    use super::format_speed_value;
+
+    #[test]
+    fn detailed_rate_respects_byte_mode_and_invalid_values() {
+        assert!(format_speed_value(80_000_000.0, true).contains("10.00 MB/s"));
+        assert!(format_speed_value(80_000_000.0, false).contains("80.00 Mb/s"));
+        assert_eq!(format_speed_value(f64::NAN, false), "unavailable");
+    }
 }

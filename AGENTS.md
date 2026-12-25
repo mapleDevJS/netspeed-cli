@@ -39,29 +39,28 @@ When behavior changes, update its documentation in the same PR. Check README/hel
 ```bash
 cargo build          # Build
 cargo test           # Run tests
-cargo clippy --all-targets --all-features -- -D warnings  # Lint (mirrors CI)
+cargo clippy --all-targets --all-features -- -D warnings  # Lint
 cargo fmt --check    # Format check
-just lint            # Format + clippy (mirrors CI exactly)
+just lint            # Format + clippy (the PR lint job)
 just qa              # Native QA: fmt + clippy + tests + docs + package + deny
 just ci-local        # Native full QA + local Ubuntu workflow jobs
-just install-hooks   # Install the scope-aware pre-push hook
+just hooks-status    # Check that the Git hooks are installed and current
+just install-hooks   # Install the Git hooks
 netspeed-cli         # Run speed test
 ```
 
-## Pre-Push Hook
+On a PR, the only repo workflow that runs is `tests.yml`: Ubuntu tests, fmt, clippy, and the README check without the crate. CodeQL and the CLA check run from GitHub settings. `ci.yml` (macOS, Windows, the full quality gate, benchmarks) is started manually, so record its checks as NOT RUN unless a run exists for the exact head.
 
-Install the hook once per clone with `just install-hooks`. It requires a clean candidate and selects the local gate by change scope; follow the [current contribution instructions](CONTRIBUTING.md#testing-guidelines) and do not bypass the hook to skip checks. Local Linux and native checks do not establish Windows acceptance.
+## Git Hooks
+
+Before your first commit in a clone, run `just hooks-status`. If a hook is missing or stale, run `just install-hooks`; it writes `.git/config`, so ask the maintainer to run it if your sandbox blocks that. Without the hooks a push runs no gate and gives no warning. The pre-push hook requires a clean candidate and selects the local gate by change scope; follow the [current contribution instructions](CONTRIBUTING.md#testing-guidelines) and do not bypass the hook to skip checks. Local Linux and native checks do not establish Windows acceptance.
 
 ## Commit and PR attribution
 
 Follow [AI-assisted contributions](CONTRIBUTING.md#ai-assisted-contributions).
-Never add a `Co-authored-by:` trailer for Codex, Claude Code, or any other AI
-assistant or model. Before creating a commit, inspect the planned message and
-remove any automatically suggested AI co-author trailer. After committing,
-inspect the actual commit message; if an AI trailer remains, do not push it.
-Correct only your own unpublished commit or report the blocker if the tool
-controls the commit message. Do not rewrite published history to change the
-Contributors list.
+Never add a `Co-authored-by:` trailer for an AI assistant or model, even when your
+tool's defaults ask for one; the `commit-msg` hook rejects the known ones. Amend
+only your own unpublished commit, and leave published history alone.
 
 Keep genuine human co-authors, automation author identities, and required notices.
 Disclose substantial AI assistance in the PR verification record instead.
