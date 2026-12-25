@@ -6,8 +6,8 @@ troubleshooting are in [Probe first run](PROBE_FIRST_RUN.md).
 
 > **All output below is illustrative, not a measurement.** The layout matches the tool; the
 > numbers and addresses are made up. Do not quote them. This demo makes no performance claim.
-> Controlled real-network Probe data is tracked in #247; see the
-> [Probe benchmark](../benchmarks/README.md#probe-benchmark-ns_targetprobe) method.
+> For measured figures from one home Wi-Fi link, with their limits, see the
+> [Probe results](../benchmarks/RESULTS.md#probe-over-a-real-link---probe-url).
 
 ## Before you record
 
