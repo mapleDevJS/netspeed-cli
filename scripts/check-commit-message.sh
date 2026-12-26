@@ -16,7 +16,11 @@ mailboxes='noreply@(anthropic\.com|openai\.com|cursor\.com|cursor\.sh|aider\.cha
 github_logins='copilot|copilot-swe-agent\[bot\]|claude\[bot\]|gemini-code-assist\[bot\]|gemini-cli'
 address="$trailer.*<($mailboxes|([0-9]+\\+)?($github_logins)@users\\.noreply\\.github\\.com)>"
 
-if found="$(grep -iE "$name|$whole_name|$address" "$message_file")"; then
+# `git commit -v` adds the diff below a scissors line and drops both from the final message, so check
+# only what is above it. The C locale lets sed read a diff in any encoding.
+message="$(LC_ALL=C sed -E '/^[^[:space:]]+ -{24} >8 -{24}$/,$d' "$message_file")"
+
+if found="$(grep -iE "$name|$whole_name|$address" <<<"$message")"; then
   echo 'error: refusing to commit: AI assistants are not credited as co-authors here.' >&2
   while IFS= read -r line; do printf '  %s\n' "$line" >&2; done <<<"$found"
   echo 'Remove the trailer, or use Assisted-by:. See "AI-assisted contributions" in CONTRIBUTING.md.' >&2
