@@ -120,9 +120,14 @@ and on pushes to `develop` and `main`.
 Coverage (83% lines), the publication dry run, the benchmark comparison and the Docker `act`
 jobs are not run on push; run `just ci-local` on the candidate commit before opening or merging
 a PR (the verification record in [review-policy](docs/review-policy.md)) and before a release.
+Settle open review questions first: any new commit needs a new run.
+
+The test and socket stages run through `scripts/with-test-home.sh`, which gives them an empty home
+folder and fails if a test saves history there. A plain `cargo test` has no such protection, so give
+a test its own folder whenever it saves results.
 
 Files that define the gate itself (`ci.yml`, `tests.yml`, `ci-checks.sh`, `pre-push.sh`,
-`push-scope.sh`, `act-local.sh`, `stage-timer.sh`, `check-local-ci-tools.sh`, `bench-compare.sh`,
+`push-scope.sh`, `act-local.sh`, `stage-timer.sh`, `with-test-home.sh`, `check-local-ci-tools.sh`, `bench-compare.sh`,
 `bench-relevant.sh`, `install-hooks.sh`, `deny.toml`, `rust-toolchain.toml`, the `Justfile`) always take the full gate.
 
 `README.md` is not on the docs list because `scripts/check_readme.py` verifies it against
@@ -147,17 +152,24 @@ never downgraded: anything the hook cannot classify runs `just ci-local`.
 runs an older installed one that cannot warn about itself. Check without changing anything:
 
 ```bash
-just hooks-status     # exit 1 unless every installed hook matches the tracked script
+just hooks-status     # exit 1 unless every hook is up to date and runs in every worktree
 just install-hooks    # install missing hooks, upgrade known older copies, change nothing else
 ```
 
 `hooks-status` reports each hook as current, missing, stale (an earlier committed version of the
-tracked script) or custom, and flags a `core.hooksPath` other than `.githooks`. `just install-hooks`
-is idempotent. It refuses to overwrite a custom hook or a different `core.hooksPath`, and changes
-nothing in that case. After reviewing the custom hook, `NETSPEED_HOOKS_FORCE=1 just install-hooks`
-moves it to `<hook>.custom-<timestamp>` and installs the tracked one. Run it only from a trusted
-checkout: it installs that checkout's scripts. A current hook also prints a warning when it differs
-from the checkout's `scripts/pre-push.sh`; it never runs or replaces another copy itself.
+tracked script, or one that only another branch has), newer (`develop` or `main` has a later version
+than this checkout) or custom.
+
+The hooks live in the main checkout's `.githooks`, and `core.hooksPath` holds its full path, so they
+also run in linked worktrees. `hooks-status` flags any other value. If it reports a relative path from
+an older install, or you moved the checkout, run `just install-hooks` again.
+
+`just install-hooks` is idempotent. It refuses to overwrite a custom hook or a different
+`core.hooksPath`, and changes nothing in that case. After reviewing the custom hook,
+`NETSPEED_HOOKS_FORCE=1 just install-hooks` moves it to `<hook>.custom-<timestamp>` and installs the
+tracked one. Run it only from a trusted checkout: it installs that checkout's scripts. A current
+hook also prints a warning when it differs from the checkout's `scripts/pre-push.sh`; it never runs
+or replaces another copy itself.
 
 `just ci-local` and `scripts/ci-checks.sh` print a per-stage timing table at the end.
 Measured on one idle machine with warm caches (2026-12-17, sum of stage times):

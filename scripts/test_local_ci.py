@@ -47,7 +47,7 @@ class LocalCiHookTests(unittest.TestCase):
         git_variables = subprocess.check_output(
             ["git", "rev-parse", "--local-env-vars"], text=True).splitlines()
         fixture_env = {key: value for key, value in os.environ.items()
-                       if key not in git_variables}
+                       if key not in git_variables and not key.startswith("NETSPEED_")}
         self.env = dict(fixture_env, PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
                         GATE_LOG=str(self.log), GIT_AUTHOR_NAME="CI test",
                         GIT_AUTHOR_EMAIL="ci@example.invalid",
