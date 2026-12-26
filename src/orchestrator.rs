@@ -194,29 +194,8 @@ impl Orchestrator {
         storage: StorageBuilder,
         library_api: bool,
     ) -> Result<Self, Error> {
-        // The raw TCP transport connects without binding a source address, so
-        // `--source` would be silently ignored. Refuse instead of measuring the
-        // wrong interface.
-        if config.source().is_some() && config.protocol() != crate::cli::TransportType::Http {
-            return Err(Error::context(
-                "--source is only supported with --protocol http; the raw TCP transport cannot bind a source address",
-            ));
-        }
-
         // Fail before a long measurement if `--share` cannot work.
         crate::share::preflight(config.share())?;
-        if let Some(url) = config.server_url() {
-            crate::servers::server_from_url(url)?;
-        }
-        if let Some(url) = config.probe_url() {
-            crate::probe::normalize_url(url)?;
-            // The Probe serves HTTP only; refuse instead of silently measuring another path.
-            if config.protocol() != crate::cli::TransportType::Http {
-                return Err(Error::context(
-                    "--probe-url is only supported with --protocol http (the default)",
-                ));
-            }
-        }
 
         let http_settings = http::Settings::from(&config);
         let client = http::create_client(&http_settings)?;
@@ -581,29 +560,6 @@ mod tests {
             dry_run: false,
             no_live_ui: false,
         }
-    }
-
-    #[test]
-    fn test_source_address_rejected_for_non_http_protocols() {
-        for protocol in [
-            crate::cli::TransportType::Raw,
-            crate::cli::TransportType::Auto,
-        ] {
-            let mut source = ConfigSource::default();
-            source.network.source = Some("127.0.0.1".into());
-            source.network.protocol = Some(protocol);
-            let err = Orchestrator::from_config(Config::from_source(&source), default_early_exit())
-                .err()
-                .expect("--source with a non-HTTP protocol must be rejected");
-            assert!(err.to_string().contains("--source"), "{err}");
-        }
-
-        let mut source = ConfigSource::default();
-        source.network.source = Some("127.0.0.1".into());
-        source.network.protocol = Some(crate::cli::TransportType::Http);
-        assert!(
-            Orchestrator::from_config(Config::from_source(&source), default_early_exit()).is_ok()
-        );
     }
 
     #[test]

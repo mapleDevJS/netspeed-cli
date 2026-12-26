@@ -75,8 +75,10 @@ options from explicitly enabled or disabled values.
 
 `config::resolve` is the entry point: it takes the parsed flags and where to find
 the config file, and returns a usable configuration with its messages, or the
-reason to stop. It prints nothing; the CLI prints the messages. Library runs use
-no config file.
+reason to stop. It also checks the rules between options: `--source` and
+`--probe-url` require `--protocol http`, and the server and Probe URLs must be
+valid. The orchestrator relies on this; it checks only the share settings itself.
+It prints nothing; the CLI prints the messages. Library runs use no config file.
 
 The formatter modules
 render structured results into human-readable and machine-readable formats;

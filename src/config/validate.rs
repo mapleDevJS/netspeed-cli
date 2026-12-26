@@ -211,13 +211,11 @@ pub fn validate_config(file_config: &File) -> ValidationResult {
 }
 
 /// Get the configuration file path (also used by orchestrator for --show-config-path).
+///
+/// A config directory that cannot be created is reported by [`read_config_file`].
 #[must_use]
 pub fn get_config_path_internal() -> Option<PathBuf> {
-    let (path, problem) = standard_config_path()?;
-    if let Some(problem) = problem {
-        eprintln!("Warning: {problem}");
-    }
-    Some(path)
+    standard_config_path().map(|(path, _)| path)
 }
 
 /// The standard config file path, and why its directory could not be created, if so.
@@ -351,17 +349,13 @@ pub(super) fn read_config_file_at(path: &Path) -> LoadedFile {
     }
 }
 
-/// Load the configuration file from the standard path, printing any problems to stderr.
+/// Load the configuration file from the standard path, ignoring invalid values.
 ///
-/// Returns `None` if there is no config file. Use [`read_config_file`] to receive the
-/// problems instead.
+/// Returns `None` if there is no config file. Use [`read_config_file`] to also receive
+/// what was wrong with it.
 pub fn load_config_file() -> Option<File> {
     if !standard_config_path()?.0.exists() {
         return None;
     }
-    let LoadedFile { file, report, .. } = read_config_file();
-    for problem in report.errors.iter().chain(&report.warnings) {
-        eprintln!("Warning: {problem}");
-    }
-    Some(file)
+    Some(read_config_file().file)
 }

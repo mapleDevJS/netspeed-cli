@@ -183,18 +183,9 @@ fn build_tls_config(tls: &TlsConfig) -> Result<ClientConfig, Error> {
     let versions: &[&rustls::SupportedProtocolVersion] = match tls.min_tls_version.as_deref() {
         Some("1.2") => &[&rustls::version::TLS13, &rustls::version::TLS12],
         Some("1.3") => &[&rustls::version::TLS13],
-        Some(v) => {
-            eprintln!("Warning: Unknown TLS version '{}', using defaults", v);
-            rustls::DEFAULT_VERSIONS
-        }
-        None => rustls::DEFAULT_VERSIONS,
+        // `config::resolve` warns about an unknown version.
+        _ => rustls::DEFAULT_VERSIONS,
     };
-
-    if tls.pin_speedtest_certs && tls.ca_cert_path.is_some() {
-        eprintln!(
-            "Warning: Both --ca-cert and --restrict-tls-domains (--pin-certs alias) are set. Custom CA verification will be used before the speedtest.net domain restriction."
-        );
-    }
 
     let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     let builder = ClientConfig::builder_with_provider(Arc::clone(&provider))
