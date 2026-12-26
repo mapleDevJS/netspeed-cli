@@ -2281,6 +2281,91 @@ fn resolve_always_rejects_an_invalid_tls_setting() {
     }
 }
 
+/// Why the entry point refuses these flags.
+fn refusal(flags: &[&str], toml: &str) -> String {
+    let rejected = resolve_file(flags, toml).expect_err("the settings must be refused");
+    assert!(crate::bin_errors::is_config_error(&rejected.error));
+    rejected.error.to_string()
+}
+
+#[test]
+fn resolve_accepts_a_source_address_only_with_http() {
+    let source = "--source=127.0.0.1";
+    let message = "--source is only supported with --protocol http; the raw TCP transport cannot bind a source address";
+    assert_eq!(refusal(&[source, "--protocol=raw"], ""), message);
+    assert_eq!(refusal(&[source, "--protocol=auto"], ""), message);
+    assert_eq!(refusal(&[source], "protocol = \"raw\""), message);
+
+    assert!(resolve_file(&[source], "").is_ok());
+    assert!(resolve_file(&[source, "--protocol=http"], "protocol = \"raw\"").is_ok());
+}
+
+#[test]
+fn resolve_accepts_a_probe_url_only_with_http() {
+    let probe = "--probe-url=http://127.0.0.1:8787";
+    let message = "--probe-url is only supported with --protocol http (the default)";
+    assert_eq!(refusal(&[probe, "--protocol=raw"], ""), message);
+    assert_eq!(refusal(&[probe, "--protocol=auto"], ""), message);
+    assert_eq!(refusal(&[probe], "protocol = \"raw\""), message);
+
+    assert!(resolve_file(&[probe], "").is_ok());
+}
+
+#[test]
+fn resolve_refuses_an_invalid_server_url() {
+    assert_eq!(
+        refusal(&["--server-url=ftp://host.example"], ""),
+        "Invalid --server-url 'ftp://host.example': expected an http or https URL with a host"
+    );
+    assert!(resolve_file(&["--server-url=http://127.0.0.1:8080"], "").is_ok());
+}
+
+#[test]
+fn resolve_refuses_an_invalid_probe_url() {
+    assert_eq!(
+        refusal(&["--probe-url=http://127.0.0.1:8787/upload.php"], ""),
+        "Invalid --probe-url 'http://127.0.0.1:8787/upload.php': use the Probe address only, without a path, query or fragment"
+    );
+}
+
+#[test]
+fn resolve_keeps_the_messages_and_format_when_a_rule_refuses_the_settings() {
+    let toml = "timeout = 500\nformat = \"json\"\nprotocol = \"raw\"";
+    let rejected = resolve_file(&["--source=127.0.0.1"], toml).unwrap_err();
+    assert_eq!(rejected.report.errors.len(), 1);
+    assert_eq!(rejected.config.format(), Some(Format::Json));
+}
+
+#[test]
+fn resolve_warns_when_a_custom_ca_is_combined_with_the_domain_restriction() {
+    let (ca, restrict) = ("ca_cert = \"/ca.pem\"", "pin_certs = true");
+    let resolved = resolve_file(&["--strict-config"], &format!("{ca}\n{restrict}")).unwrap();
+    assert_eq!(
+        resolved.report.warnings,
+        [
+            "Both --ca-cert and --restrict-tls-domains (--pin-certs alias) are set. Custom CA verification will be used before the speedtest.net domain restriction."
+        ]
+    );
+    for alone in [ca, restrict] {
+        let resolved = resolve_file(&[], alone).unwrap();
+        assert!(resolved.report.warnings.is_empty(), "{alone}");
+    }
+}
+
+#[test]
+fn resolve_warns_about_an_unknown_tls_version_given_by_rust_code() {
+    // The flag parser and the config file both refuse such a value earlier.
+    let args = Args {
+        tls_version: Some("99.0".into()),
+        ..Args::default()
+    };
+    let resolved = super::resolve(&args, &ConfigFile::Ignored).unwrap();
+    assert_eq!(
+        resolved.report.warnings,
+        ["Unknown TLS version '99.0', using defaults"]
+    );
+}
+
 #[test]
 fn resolve_reports_an_unknown_profile_flag_once() {
     let resolved = resolve_file(&["--profile=nobody"], "").unwrap();

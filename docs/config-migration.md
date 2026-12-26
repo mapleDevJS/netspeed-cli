@@ -39,6 +39,8 @@ user's config file. If you use the unsupported modules directly:
 | `config::OutputSource`, `config::OutputConfig` | New field `no_emoji` |
 | `bin_errors::machine_error_format` | Takes the resolved `Config` instead of `Args`. Get one from the new `config::resolve` |
 | `config::Config::validate_and_report` | `None` now means "no file"; it no longer reads the file itself |
+| `config::load_config_file`, `config::Config::from_args`, `config::Config::from_source`, `config::get_config_path_internal`, `http::create_client` | No longer print warnings. Get the messages from `config::resolve` |
+| `orchestrator::Orchestrator::from_resolved` | Expects a `Config` that `config::resolve` accepted; it does not repeat the option rules |
 
 ## v0.8.0 → v0.9.0
 

@@ -7,8 +7,11 @@
 
 use std::path::PathBuf;
 
-use super::validate::{LoadedFile, read_config_file, read_config_file_at};
+use super::validate::{
+    LoadedFile, read_config_file, read_config_file_at, validate_tls_version_config,
+};
 use super::{Config, ConfigSource, File, ValidationResult};
+use crate::cli::TransportType;
 use crate::error::Error;
 
 /// Where [`resolve`] looks for the config file.
@@ -45,8 +48,9 @@ pub struct Rejected {
 ///
 /// # Errors
 ///
-/// Fails if strict mode is on and any value is invalid, or if a TLS setting in the config
-/// file is invalid, strict or not.
+/// Fails if strict mode is on and any value is invalid. Strict or not, fails if a TLS setting
+/// in the config file is invalid, if the server or Probe URL is invalid, or if `--source` or
+/// `--probe-url` is combined with a protocol other than HTTP.
 ///
 /// # Example
 ///
@@ -83,16 +87,67 @@ pub(crate) fn resolve_loaded(
     let config = Config::from_source_with_file(&source, Some(file.clone()));
     let report = report.merge(config.validate_and_report(&source, Some(file)));
 
-    let error = if invalid_tls_setting {
-        "Invalid TLS setting in the config file; refusing to continue without it"
+    let checked = if invalid_tls_setting {
+        Err(Error::context(
+            "Invalid TLS setting in the config file; refusing to continue without it",
+        ))
     } else if config.strict() && !report.valid {
-        "Configuration validation failed"
+        Err(Error::context("Configuration validation failed"))
     } else {
-        return Ok(Resolved { config, report });
+        check_option_rules(&config)
     };
-    Err(Box::new(Rejected {
-        error: Error::context(error),
-        report,
-        config,
-    }))
+    match checked {
+        Ok(()) => Ok(Resolved {
+            report: with_tls_warnings(report, &config),
+            config,
+        }),
+        Err(error) => Err(Box::new(Rejected {
+            error,
+            report,
+            config,
+        })),
+    }
+}
+
+/// Refuse values that are invalid, or that cannot be used together.
+fn check_option_rules(config: &Config) -> Result<(), Error> {
+    let http = config.protocol() == TransportType::Http;
+
+    // The raw TCP transport connects without binding a source address, so
+    // `--source` would be silently ignored. Refuse instead of measuring the
+    // wrong interface.
+    if config.source().is_some() && !http {
+        return Err(Error::context(
+            "--source is only supported with --protocol http; the raw TCP transport cannot bind a source address",
+        ));
+    }
+    if let Some(url) = config.server_url() {
+        crate::servers::server_from_url(url)?;
+    }
+    if let Some(url) = config.probe_url() {
+        crate::probe::normalize_url(url)?;
+        // The Probe serves HTTP only; refuse instead of silently measuring another path.
+        if !http {
+            return Err(Error::context(
+                "--probe-url is only supported with --protocol http (the default)",
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Add warnings about TLS settings that are usable but may surprise.
+fn with_tls_warnings(mut report: ValidationResult, config: &Config) -> ValidationResult {
+    if let Some(version) = config.tls_version() {
+        if validate_tls_version_config(version).is_err() {
+            report =
+                report.with_warning(format!("Unknown TLS version '{version}', using defaults"));
+        }
+    }
+    if config.pin_certs() && config.ca_cert().is_some() {
+        report = report.with_warning(
+            "Both --ca-cert and --restrict-tls-domains (--pin-certs alias) are set. Custom CA verification will be used before the speedtest.net domain restriction.",
+        );
+    }
+    report
 }
