@@ -2,6 +2,9 @@
 // Copyright (c) 2026 netspeed-cli contributors
 //! Abstraction over HTTP client used by phases.
 
+// Callers decide what to show, so this code returns warnings and errors instead of printing.
+#![deny(clippy::print_stdout, clippy::print_stderr)]
+
 use crate::error::Error;
 use async_trait::async_trait;
 use reqwest::Response;

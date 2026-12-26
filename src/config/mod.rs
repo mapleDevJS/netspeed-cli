@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 netspeed-cli contributors
+// Callers decide what to show, so this code returns warnings and errors instead of printing.
+#![deny(clippy::print_stdout, clippy::print_stderr)]
+
 use crate::theme::Theme;
 use serde::Deserialize;
 use std::path::PathBuf;

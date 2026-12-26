@@ -19,6 +19,9 @@ package_args=(--locked)
 if [[ "${NETSPEED_ALLOW_DIRTY:-0}" == 1 ]]; then
   package_args+=(--allow-dirty)
 fi
+# Packaging compiles an unpacked copy of the crate. In the shared target directory, Cargo would
+# then track that copy instead of src/ and stop rebuilding after edits (#315).
+package_target_dir="${CARGO_TARGET_DIR:-target}/package-check"
 case "${1:-qa}" in
   test)
     t test bash scripts/with-test-home.sh cargo test --locked --verbose
@@ -36,8 +39,8 @@ case "${1:-qa}" in
   quality)
     bash scripts/ci-checks.sh lint
     RUSTDOCFLAGS="-D warnings" t doc cargo doc --locked --no-deps --workspace
-    t package cargo package "${package_args[@]}"
-    t package-probe cargo package -p netspeed-probe "${package_args[@]}"
+    CARGO_TARGET_DIR="$package_target_dir" t package cargo package "${package_args[@]}"
+    CARGO_TARGET_DIR="$package_target_dir" t package-probe cargo package -p netspeed-probe "${package_args[@]}"
     t generated-docs bash scripts/check-generated-docs.sh
     t readme-check python3 scripts/check_readme.py
     t script-tests python3 -m unittest discover -s scripts -p 'test_*.py'
@@ -69,7 +72,7 @@ case "${1:-qa}" in
     done
     t doctest cargo test --locked --doc
     ;;
-  publish) t publish cargo publish --dry-run "${package_args[@]}" ;;
+  publish) CARGO_TARGET_DIR="$package_target_dir" t publish cargo publish --dry-run "${package_args[@]}" ;;
   full)
     bash scripts/ci-checks.sh qa
     bash scripts/ci-checks.sh publish
