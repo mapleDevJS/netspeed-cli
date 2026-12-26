@@ -145,7 +145,7 @@ impl ValidationResult {
 }
 
 /// Validate CSV delimiter character.
-fn validate_csv_delimiter_config(delimiter: char) -> Result<(), String> {
+pub(super) fn validate_csv_delimiter_config(delimiter: char) -> Result<(), String> {
     if !",;|\t".contains(delimiter) {
         return Err(format!(
             "Invalid CSV delimiter '{}'. Must be one of: comma, semicolon, pipe, or tab",
@@ -153,6 +153,16 @@ fn validate_csv_delimiter_config(delimiter: char) -> Result<(), String> {
         ));
     }
     Ok(())
+}
+
+/// Validate a minimum TLS version from the config file.
+pub(super) fn validate_tls_version_config(version: &str) -> Result<(), String> {
+    if matches!(version, "1.2" | "1.3") {
+        return Ok(());
+    }
+    Err(format!(
+        "Invalid TLS version '{version}'. Must be 1.2 or 1.3"
+    ))
 }
 
 /// Validate the entire file config structure.
@@ -173,6 +183,12 @@ pub fn validate_config(file_config: &File) -> ValidationResult {
 
     if let Some(delimiter) = file_config.csv_delimiter {
         if let Err(e) = validate_csv_delimiter_config(delimiter) {
+            result = result.with_error(e);
+        }
+    }
+
+    if let Some(ref version) = file_config.tls_version {
+        if let Err(e) = validate_tls_version_config(version) {
             result = result.with_error(e);
         }
     }
@@ -206,41 +222,101 @@ pub fn get_config_path_internal() -> Option<PathBuf> {
     })
 }
 
-/// Load the configuration file from the standard config path.
-///
-/// Returns `None` if no config file exists or if loading fails.
-pub fn load_config_file() -> Option<File> {
-    let path = get_config_path_internal()?;
+/// A config file's usable settings, and what was wrong with the rest.
+#[derive(Debug, Clone)]
+pub struct LoadedFile {
+    /// Settings that parsed. Invalid values are left unset.
+    pub file: File,
+    /// One error per invalid value and one warning per unknown key.
+    pub report: ValidationResult,
+}
+
+impl LoadedFile {
+    fn unusable(error: impl Into<String>) -> Self {
+        Self {
+            file: File::default(),
+            report: ValidationResult::error(error),
+        }
+    }
+}
+
+/// Parse config file text, dropping only the keys whose values are invalid.
+#[must_use]
+pub fn parse_config_file(content: &str) -> LoadedFile {
+    use serde::Deserialize as _;
+
+    let table = match content.parse::<toml::Table>() {
+        Ok(table) => table,
+        Err(e) => return LoadedFile::unusable(format!("Failed to parse config: {e}")),
+    };
+
+    let mut report = ValidationResult::ok();
+    let mut valid = toml::Table::new();
+    for (key, value) in table {
+        let alone = |value| toml::Table::from_iter([(key.clone(), value)]);
+        // `File` ignores keys it does not know, and no setting accepts an array.
+        if File::deserialize(alone(toml::Value::Array(Vec::new()))).is_ok() {
+            report = report.with_warning(format!("Unknown config key '{key}' ignored."));
+            continue;
+        }
+        match File::deserialize(alone(value.clone())) {
+            Ok(File {
+                timeout: Some(timeout),
+                ..
+            }) if !(1..=300).contains(&timeout) => {
+                report = report.with_error(format!(
+                    "Invalid config timeout ({timeout}s, must be 1-300). Using default."
+                ));
+            }
+            Ok(_) => {
+                valid.insert(key, value);
+            }
+            Err(e) => {
+                report =
+                    report.with_error(format!("Invalid config value for '{key}': {}", e.message()));
+            }
+        }
+    }
+
+    match File::deserialize(valid) {
+        Ok(file) => LoadedFile { file, report },
+        Err(e) => LoadedFile::unusable(format!("Failed to parse config: {e}")),
+    }
+}
+
+/// Read the config file from the standard path. A missing file is not a problem.
+#[must_use]
+pub fn read_config_file() -> LoadedFile {
+    let empty = LoadedFile {
+        file: File::default(),
+        report: ValidationResult::ok(),
+    };
+    let Some(path) = get_config_path_internal() else {
+        return empty;
+    };
     if !path.exists() {
+        return empty;
+    }
+    match fs::read_to_string(&path) {
+        Ok(content) => parse_config_file(&content),
+        Err(e) => LoadedFile::unusable(format!(
+            "Failed to read config file {}: {e}",
+            path.display()
+        )),
+    }
+}
+
+/// Load the configuration file from the standard path, printing any problems to stderr.
+///
+/// Returns `None` if there is no config file. Use [`read_config_file`] to receive the
+/// problems instead.
+pub fn load_config_file() -> Option<File> {
+    if !get_config_path_internal()?.exists() {
         return None;
     }
-
-    let content = match fs::read_to_string(&path) {
-        Ok(c) => c,
-        Err(e) => {
-            eprintln!(
-                "Warning: Failed to read config file {}: {e}",
-                path.display()
-            );
-            return None;
-        }
-    };
-    let mut config: File = match toml::from_str(&content) {
-        Ok(c) => c,
-        Err(e) => {
-            eprintln!("Warning: Failed to parse config: {e}");
-            return None;
-        }
-    };
-
-    if let Some(timeout) = config.timeout {
-        if timeout == 0 || timeout > 300 {
-            eprintln!(
-                "Warning: Invalid config timeout ({timeout}s, must be 1-300). Using default."
-            );
-            config.timeout = None;
-        }
+    let LoadedFile { file, report } = read_config_file();
+    for problem in report.errors.iter().chain(&report.warnings) {
+        eprintln!("Warning: {problem}");
     }
-
-    Some(config)
+    Some(file)
 }

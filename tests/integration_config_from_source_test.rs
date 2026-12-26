@@ -81,7 +81,7 @@ fn test_config_from_source_only_output() {
 fn test_config_from_source_only_network() {
     let source = ConfigSource {
         network: NetworkSource {
-            timeout: 60,
+            timeout: Some(60),
             source: Some("0.0.0.0".to_string()),
             ca_cert: Some("/path/to/ca.pem".to_string()),
             tls_version: Some("1.3".to_string()),
@@ -157,7 +157,7 @@ fn test_config_from_source_fully_custom() {
             bytes: Some(true),
             simple: None,
             csv: None,
-            csv_delimiter: ';',
+            csv_delimiter: Some(';'),
             csv_header: Some(true),
             json: None,
             list: false,
@@ -165,7 +165,7 @@ fn test_config_from_source_fully_custom() {
             no_history: None,
             minimal: None,
             profile: Some("streamer".to_string()),
-            theme: "light".to_string(),
+            theme: Some("light".to_string()),
             format: Some(Format::Json),
         },
         test: TestSource {
@@ -175,7 +175,7 @@ fn test_config_from_source_fully_custom() {
         },
         network: NetworkSource {
             source: Some("192.168.1.100".to_string()),
-            timeout: 30,
+            timeout: Some(30),
             ca_cert: None,
             tls_version: Some("1.2".to_string()),
             pin_certs: None,
@@ -273,7 +273,7 @@ fn test_sub_sources_can_be_built_independently() {
         ..Default::default()
     };
     let _network = NetworkSource {
-        timeout: 45,
+        timeout: Some(45),
         ..Default::default()
     };
     let _servers = ServerSource {
@@ -296,7 +296,7 @@ fn test_config_source_composes_sub_sources() {
             ..Default::default()
         },
         network: NetworkSource {
-            timeout: 20,
+            timeout: Some(20),
             ..Default::default()
         },
         servers: ServerSource {
@@ -309,7 +309,7 @@ fn test_config_source_composes_sub_sources() {
 
     assert_eq!(source.output.json, Some(true));
     assert_eq!(source.test.single, Some(true));
-    assert_eq!(source.network.timeout, 20);
+    assert_eq!(source.network.timeout, Some(20));
     assert_eq!(source.servers.server_ids, vec!["99".to_string()]);
     assert!(source.strict_config.is_none());
 }

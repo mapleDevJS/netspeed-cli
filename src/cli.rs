@@ -141,9 +141,9 @@ pub struct Args {
     )]
     pub csv: Option<bool>,
 
-    /// Single character delimiter for CSV output (default: ",")
-    #[arg(long, default_value = ",", value_parser = validate_csv_delimiter)]
-    pub csv_delimiter: char,
+    /// Single character delimiter for CSV output [default: ,]
+    #[arg(long, value_parser = validate_csv_delimiter)]
+    pub csv_delimiter: Option<char>,
 
     /// Print CSV headers
     #[arg(long, action = ArgAction::Set, default_missing_value = "true", num_args = 0..=1)]
@@ -185,9 +185,9 @@ pub struct Args {
     #[arg(long, value_parser = validate_ip_address, long_help = "Source IP address to bind to (IPv4 or IPv6).\nUseful on multi-homed systems to select a specific interface.")]
     pub source: Option<String>,
 
-    /// HTTP timeout in seconds (default: 10)
-    #[arg(long, default_value = "10", value_parser = validate_timeout)]
-    pub timeout: u64,
+    /// HTTP timeout in seconds [default: 10]
+    #[arg(long, value_parser = validate_timeout)]
+    pub timeout: Option<u64>,
 
     /// Generate shell completion script
     #[arg(long, value_enum)]
@@ -230,8 +230,8 @@ pub struct Args {
     pub dry_run: bool,
 
     /// Disable emoji output (for environments where emojis don't render well)
-    #[arg(long)]
-    pub no_emoji: bool,
+    #[arg(long, action = ArgAction::Set, default_missing_value = "true", num_args = 0..=1, long_help = "Disable emoji output (for environments where emojis don't render well).\nUse --no-emoji=false to override no_emoji in the config file.")]
+    pub no_emoji: Option<bool>,
 
     /// Use ASCII/plain output; this is separate from --format minimal
     #[arg(long, action = ArgAction::Set, default_missing_value = "true", num_args = 0..=1, long_help = "Use ASCII/plain output without Unicode box-drawing characters. This is separate from --format minimal, which selects a terse grade-and-speeds format. Use --minimal=false to disable this setting.")]
@@ -248,9 +248,9 @@ pub struct Args {
     )]
     pub profile: Option<String>,
 
-    /// Output color theme (dark, light, high-contrast, monochrome)
-    #[arg(long, value_name = "THEME", default_value = "dark")]
-    pub theme: String,
+    /// Output color theme (dark, light, high-contrast, monochrome) [default: dark]
+    #[arg(long, value_name = "THEME")]
+    pub theme: Option<String>,
 
     /// Show the configuration file path and exit
     #[arg(long)]
@@ -300,8 +300,10 @@ pub struct Args {
     /// http: Standard HTTP/HTTPS (default, compatible with all servers)
     /// raw:  Raw TCP socket protocol on port 8080 (for gigabit+ testing)
     /// auto: Try raw first, fall back to HTTP with warning
-    #[arg(long, value_enum, default_value = "http")]
-    pub protocol: TransportType,
+    ///
+    /// [default: http]
+    #[arg(long, value_enum)]
+    pub protocol: Option<TransportType>,
 
     /// Run each measurement phase for a fixed duration (e.g., 10s, 30s, 60s)
     ///
@@ -827,13 +829,13 @@ mod tests {
     #[test]
     fn test_protocol_flag_values() {
         let args = Args::parse_from(["netspeed-cli", "--protocol", "raw"]);
-        assert_eq!(args.protocol, TransportType::Raw);
+        assert_eq!(args.protocol, Some(TransportType::Raw));
         let args = Args::parse_from(["netspeed-cli", "--protocol", "tcp"]);
-        assert_eq!(args.protocol, TransportType::Raw);
+        assert_eq!(args.protocol, Some(TransportType::Raw));
         let args = Args::parse_from(["netspeed-cli", "--protocol", "auto"]);
-        assert_eq!(args.protocol, TransportType::Auto);
+        assert_eq!(args.protocol, Some(TransportType::Auto));
         let args = Args::parse_from(["netspeed-cli"]);
-        assert_eq!(args.protocol, TransportType::Http);
+        assert_eq!(args.protocol, None);
     }
 
     #[test]

@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 netspeed-cli contributors
+//! `CLI flags > config file > built-in defaults`, checked through the real binary.
+//!
+//! Every run uses `--dry-run` or fails during setup, so nothing here uses the network.
+//! Unix only: on Windows the config directory cannot be redirected with an environment variable.
+#![cfg(unix)]
+
+use std::path::PathBuf;
+use std::process::{Command, Output};
+
+struct Cli {
+    home: tempfile::TempDir,
+}
+
+impl Cli {
+    fn command(&self) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_netspeed-cli"));
+        command
+            .env("HOME", self.home.path())
+            .env("XDG_CONFIG_HOME", self.home.path().join("config"))
+            .env("XDG_DATA_HOME", self.home.path().join("data"))
+            .env("NO_COLOR", "1");
+        command
+    }
+
+    /// An isolated home whose config file holds `toml`.
+    fn with_config(toml: &str) -> Self {
+        let cli = Self {
+            home: tempfile::tempdir().unwrap(),
+        };
+        let shown = cli.command().arg("--show-config-path").output().unwrap();
+        let shown = text(&shown);
+        let path = PathBuf::from(shown.trim().split_once(": ").unwrap().1);
+        assert!(path.starts_with(cli.home.path()), "not isolated: {path:?}");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, toml).unwrap();
+        cli
+    }
+
+    fn run(&self, args: &[&str]) -> Output {
+        self.command().args(args).output().unwrap()
+    }
+
+    fn dry_run(&self, args: &[&str]) -> String {
+        let output = self.run(&[&["--dry-run"], args].concat());
+        assert!(output.status.success(), "{}", text(&output));
+        text(&output)
+    }
+}
+
+fn text(output: &Output) -> String {
+    format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    )
+}
+
+#[test]
+fn explicit_timeout_equal_to_the_default_beats_the_file() {
+    let cli = Cli::with_config("timeout = 60\n");
+    assert!(cli.dry_run(&[]).contains("Timeout: 60s"));
+    assert!(cli.dry_run(&["--timeout", "10"]).contains("Timeout: 10s"));
+}
+
+#[test]
+fn file_protocol_applies_and_an_explicit_flag_beats_it() {
+    // `--source` is refused for raw, which makes the resolved protocol observable.
+    let cli = Cli::with_config("protocol = \"raw\"\n");
+    let refused = cli.run(&["--dry-run", "--source", "127.0.0.1"]);
+    assert_eq!(refused.status.code(), Some(65), "{}", text(&refused));
+    assert!(text(&refused).contains("--source is only supported with --protocol http"));
+
+    cli.dry_run(&["--source", "127.0.0.1", "--protocol", "http"]);
+}
+
+#[test]
+fn documented_format_and_quiet_keys_apply() {
+    let cli = Cli::with_config("format = \"json\"\nquiet = true\n");
+    let shown = cli.dry_run(&[]);
+    assert!(shown.contains("Format: JSON"), "{shown}");
+    assert!(shown.contains("Quiet: enabled"), "{shown}");
+
+    let overridden = cli.dry_run(&["--format", "compact", "--quiet=false"]);
+    assert!(overridden.contains("Format: Compact"), "{overridden}");
+    assert!(!overridden.contains("Quiet: enabled"), "{overridden}");
+}
+
+#[test]
+fn legacy_format_key_works_with_a_visible_warning_and_loses_to_format() {
+    let legacy = Cli::with_config("json = true\n").dry_run(&[]);
+    assert!(legacy.contains("Format: JSON"), "{legacy}");
+    assert!(legacy.contains("'json' option is deprecated"), "{legacy}");
+
+    let both = Cli::with_config("json = true\nformat = \"csv\"\n").dry_run(&[]);
+    assert!(both.contains("Format: CSV"), "{both}");
+}
+
+#[test]
+fn an_invalid_value_affects_only_its_own_key() {
+    let cli = Cli::with_config("protocol = \"bogus\"\nformat = \"xml\"\ntimeout = 60\n");
+    let shown = cli.dry_run(&[]);
+    assert!(shown.contains("Timeout: 60s"), "{shown}");
+    assert!(shown.contains("invalid protocol 'bogus'"), "{shown}");
+    assert!(shown.contains("invalid format 'xml'"), "{shown}");
+}
+
+#[test]
+fn strict_mode_fails_on_any_invalid_value() {
+    for line in [
+        "protocol = \"bogus\"",
+        "format = \"xml\"",
+        "timeout = 500",
+        "timeout = \"soon\"",
+        "tls_version = \"1.9\"",
+        "theme = \"neon\"",
+    ] {
+        let output = Cli::with_config(&format!("strict = true\n{line}\n")).run(&["--dry-run"]);
+        assert_eq!(output.status.code(), Some(65), "{line}: {}", text(&output));
+    }
+}
+
+#[test]
+fn an_unreadable_file_fails_only_in_strict_mode() {
+    let cli = Cli::with_config("this is not toml\n");
+    assert!(cli.dry_run(&[]).contains("Failed to parse config"));
+    let strict = cli.run(&["--dry-run", "--strict-config"]);
+    assert_eq!(strict.status.code(), Some(65), "{}", text(&strict));
+}
+
+#[test]
+fn an_unknown_key_warns_and_never_fails() {
+    let shown = Cli::with_config("strict = true\nfromat = \"json\"\n").dry_run(&[]);
+    assert!(shown.contains("fromat"), "{shown}");
+}
+
+#[test]
+fn failures_use_the_json_error_format_selected_by_the_file() {
+    // Refused during setup, before any request.
+    let args = ["--source", "127.0.0.1", "--protocol", "raw"];
+    let cli = Cli::with_config("format = \"json\"\n");
+    assert!(text(&cli.run(&args)).contains("\"exit_code\""));
+
+    let human = cli.run(&[&args[..], &["--format", "detailed"]].concat());
+    assert!(!text(&human).contains("\"exit_code\""), "{}", text(&human));
+}
+
+#[test]
+fn the_readme_sample_is_accepted_without_complaint() {
+    let readme = include_str!("../README.md");
+    let sample = readme.split_once("### Example `config.toml`").unwrap().1;
+    let sample = sample.split_once("```toml\n").unwrap().1;
+    let sample = sample.split_once("```").unwrap().0;
+    // The sample's certificate path is a placeholder.
+    let sample: String = sample
+        .lines()
+        .filter(|line| !line.starts_with("ca_cert"))
+        .map(|line| format!("{line}\n"))
+        .collect();
+    let shown = Cli::with_config(&sample).dry_run(&[]);
+    assert!(!shown.contains("Warning"), "{shown}");
+    assert!(!shown.contains("Error"), "{shown}");
+}

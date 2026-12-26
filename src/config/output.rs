@@ -236,34 +236,35 @@ impl OutputConfig {
         file_config: &File,
         merge_bool: impl Fn(Option<bool>, Option<bool>) -> bool,
     ) -> Self {
-        let theme = if source.theme == "dark" {
-            file_config
-                .theme
-                .as_ref()
-                .and_then(|t| Theme::from_name(t))
-                .unwrap_or_default()
-        } else {
-            Theme::from_name(&source.theme).unwrap_or_default()
-        };
+        let theme = source
+            .theme
+            .as_deref()
+            .or(file_config.theme.as_deref())
+            .and_then(Theme::from_name)
+            .unwrap_or_default();
+        let format = source.format.or(file_config.format);
+        // The deprecated file keys only choose a format when nothing else does.
+        let legacy = |key: Option<bool>| key.filter(|_| format.is_none());
 
         Self {
             bytes: merge_bool(source.bytes, file_config.bytes),
-            simple: merge_bool(source.simple, file_config.simple),
-            csv: merge_bool(source.csv, file_config.csv),
-            csv_delimiter: if source.csv_delimiter == ',' {
-                file_config.csv_delimiter.unwrap_or(',')
-            } else {
-                source.csv_delimiter
-            },
+            simple: merge_bool(source.simple, legacy(file_config.simple)),
+            csv: merge_bool(source.csv, legacy(file_config.csv)),
+            csv_delimiter: source
+                .csv_delimiter
+                .or(file_config
+                    .csv_delimiter
+                    .filter(|d| super::validate::validate_csv_delimiter_config(*d).is_ok()))
+                .unwrap_or(','),
             csv_header: merge_bool(source.csv_header, file_config.csv_header),
-            json: merge_bool(source.json, file_config.json),
+            json: merge_bool(source.json, legacy(file_config.json)),
             list: source.list,
-            quiet: merge_bool(source.quiet, None),
+            quiet: merge_bool(source.quiet, file_config.quiet),
             no_history: merge_bool(source.no_history, file_config.no_history),
             profile: source.profile.clone().or(file_config.profile.clone()),
             theme,
             minimal: merge_bool(source.minimal, None),
-            format: source.format,
+            format,
         }
     }
 }

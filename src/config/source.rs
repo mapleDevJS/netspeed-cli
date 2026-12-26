@@ -25,10 +25,10 @@ use super::Format;
 /// };
 ///
 /// assert_eq!(src.format, Some(Format::Json));
-/// assert_eq!(src.csv_delimiter, ','); // business-logic default preserved
-/// assert_eq!(src.theme, "dark");       // business-logic default preserved
+/// assert!(src.csv_delimiter.is_none()); // not given, so the file or default applies
+/// assert!(src.theme.is_none());
 /// ```
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct OutputSource {
     /// Display values in bytes instead of bits
     pub bytes: Option<bool>,
@@ -37,7 +37,7 @@ pub struct OutputSource {
     /// Output in CSV format (deprecated, use format)
     pub csv: Option<bool>,
     /// CSV field delimiter
-    pub csv_delimiter: char,
+    pub csv_delimiter: Option<char>,
     /// Include CSV headers
     pub csv_header: Option<bool>,
     /// Output in JSON format (deprecated, use format)
@@ -53,29 +53,9 @@ pub struct OutputSource {
     /// User profile for customized output
     pub profile: Option<String>,
     /// Color theme name
-    pub theme: String,
+    pub theme: Option<String>,
     /// Output format (supersedes legacy flags)
     pub format: Option<Format>,
-}
-
-impl Default for OutputSource {
-    fn default() -> Self {
-        Self {
-            bytes: None,
-            simple: None,
-            csv: None,
-            csv_delimiter: ',',
-            csv_header: None,
-            json: None,
-            list: false,
-            quiet: None,
-            no_history: None,
-            minimal: None,
-            profile: None,
-            theme: "dark".to_string(),
-            format: None,
-        }
-    }
 }
 
 /// Raw CLI input values for test execution settings.
@@ -112,20 +92,20 @@ pub struct TestSource {
 /// use netspeed_cli::config::NetworkSource;
 ///
 /// let src = NetworkSource {
-///     timeout: 30,
+///     timeout: Some(30),
 ///     tls_version: Some("1.3".to_string()),
 ///     ..Default::default()
 /// };
 ///
-/// assert_eq!(src.timeout, 30);
+/// assert_eq!(src.timeout, Some(30));
 /// assert!(src.source.is_none()); // unset fields default to None
 /// ```
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct NetworkSource {
     /// Source IP address to bind to
     pub source: Option<String>,
     /// HTTP request timeout in seconds
-    pub timeout: u64,
+    pub timeout: Option<u64>,
     /// Path to custom CA certificate for TLS
     pub ca_cert: Option<String>,
     /// Minimum TLS version (1.2 or 1.3)
@@ -142,23 +122,6 @@ pub struct NetworkSource {
     pub server_url: Option<String>,
     /// Measure a self-hosted Netspeed Probe instead of speedtest.net
     pub probe_url: Option<String>,
-}
-
-impl Default for NetworkSource {
-    fn default() -> Self {
-        Self {
-            source: None,
-            timeout: 10,
-            ca_cert: None,
-            tls_version: None,
-            pin_certs: None,
-            protocol: None,
-            duration: None,
-            unlimited_bytes: None,
-            server_url: None,
-            probe_url: None,
-        }
-    }
 }
 
 /// Raw CLI input values for server selection settings.
@@ -222,7 +185,7 @@ pub struct ShareSource {
 ///         ..Default::default()
 ///     },
 ///     network: NetworkSource {
-///         timeout: 60,
+///         timeout: Some(60),
 ///         ..Default::default()
 ///     },
 ///     ..Default::default()
@@ -293,7 +256,7 @@ impl ConfigSource {
                 ca_cert: args.ca_cert.clone(),
                 tls_version: args.tls_version.clone(),
                 pin_certs: args.pin_certs,
-                protocol: Some(args.protocol),
+                protocol: args.protocol,
                 duration: args.duration,
                 unlimited_bytes: args.unlimited_bytes,
                 server_url: args.server_url.clone(),
