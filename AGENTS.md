@@ -84,3 +84,17 @@ Graphify output under `graphify-out/` is generated locally and is not tracked. I
 - Give one compact handoff: current issue and checkpoint, what was checked and the result, the unresolved decision, the proposed model and effort for this client, and the exact next action. A suggestion does not switch the session. Wait for the operator's choice on the blocked step; continue independent authorized checks where useful.
 - When the uncertain decision is resolved, suggest returning to the issue's starting profile if the remaining work is routine. For a short deterministic follow-up, suggest a lighter profile only if the expected saving outweighs a new context. Do not repeat a declined recommendation without new evidence.
 - Do not change model settings, dispatch a differently configured subagent to bypass the operator's choice, or use paid extra usage as part of this policy. This policy does not override existing independent review, approval, or release rules.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live in GitHub Issues for `mapleDevJS/netspeed-cli`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default triage roles, used alongside the existing type, area and priority labels. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
