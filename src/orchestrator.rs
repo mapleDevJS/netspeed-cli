@@ -5,7 +5,7 @@
 //! Delegates phase execution to the [`phases`](crate::phases) module,
 //! which provides OCP via function-based phase definitions.
 
-use crate::config::{Config, ConfigProvider, ConfigSource};
+use crate::config::{Config, ConfigProvider};
 
 use crate::phase_runner::{DefaultPhaseRunner, PhaseRunner};
 use crate::result_processor::{DefaultResultProcessor, ResultProcessor};
@@ -128,67 +128,35 @@ impl Orchestrator {
         self.config.config()
     }
 
-    /// Create a new orchestrator from CLI arguments.
+    /// Create a new orchestrator from CLI arguments and an already parsed config file,
+    /// printing configuration messages to stderr.
     pub fn new(
         args: crate::cli::Args,
         file_config: Option<crate::config::File>,
     ) -> Result<Self, Error> {
-        Self::from_loaded_file(args, file_config.unwrap_or_default().into())
+        let loaded = file_config.unwrap_or_default().into();
+        let (config, report, error) = match crate::config::resolve::resolve_loaded(&args, loaded) {
+            Ok(resolved) => (resolved.config, resolved.report, None),
+            Err(rejected) => (rejected.config, rejected.report, Some(rejected.error)),
+        };
+        crate::bin_errors::print_config_messages(&report);
+        match error {
+            Some(error) => Err(error),
+            None => Self::from_resolved(&args, config),
+        }
     }
 
-    /// Create a new orchestrator from CLI arguments and the config file as it was read,
-    /// reporting the file's problems on stderr. Its errors fail in strict mode; an invalid
-    /// TLS setting always fails.
-    pub fn from_loaded_file(
-        args: crate::cli::Args,
-        loaded: crate::config::LoadedFile,
-    ) -> Result<Self, Error> {
-        Self::new_with_mode(args, loaded, false)
+    /// Create a new orchestrator from a configuration that [`crate::config::resolve()`]
+    /// accepted for `args`.
+    pub fn from_resolved(args: &crate::cli::Args, config: Config) -> Result<Self, Error> {
+        Self::from_config_with_mode(config, EarlyExitFlags::from_args(args), false)
     }
 
+    /// Library runs read no config file and print nothing.
     pub(crate) fn new_for_library(args: crate::cli::Args) -> Result<Self, Error> {
-        Self::new_with_mode(args, crate::config::File::default().into(), true)
-    }
-
-    fn new_with_mode(
-        args: crate::cli::Args,
-        loaded: crate::config::LoadedFile,
-        library_api: bool,
-    ) -> Result<Self, Error> {
-        let source = ConfigSource::from_args(&args);
-        let crate::config::LoadedFile {
-            file,
-            report,
-            invalid_tls_setting,
-        } = loaded;
-
-        // `validate_and_report` repeats the profile warning returned here.
-        let (config, _) = Config::from_args_with_file(&source, Some(file.clone()));
-        let report = report.merge(config.validate_and_report(&source, Some(file)));
-
-        if !library_api {
-            for warning in &report.warnings {
-                eprintln!("Warning: {warning}");
-            }
-            for error in &report.errors {
-                eprintln!("Error: {error}");
-            }
-        }
-
-        if invalid_tls_setting {
-            return Err(Error::context(
-                "Invalid TLS setting in the config file; refusing to continue without it",
-            ));
-        }
-        if config.strict() && !report.valid {
-            return Err(Error::Context {
-                msg: "Configuration validation failed".to_string(),
-                source: None,
-            });
-        }
-
-        let early_exit = EarlyExitFlags::from_args(&args);
-        Self::from_config_with_mode(config, early_exit, library_api)
+        let resolved = crate::config::resolve(&args, &crate::config::ConfigFile::Ignored)
+            .map_err(|rejected| rejected.error)?;
+        Self::from_config_with_mode(resolved.config, EarlyExitFlags::from_args(&args), true)
     }
 
     /// Create an orchestrator from pre-built config.

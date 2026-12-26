@@ -36,7 +36,8 @@ user's config file. If you use the unsupported modules directly:
 | `cli::Args` fields `timeout`, `theme`, `csv_delimiter`, `protocol`, `no_emoji` | Now `Option`; wrap the value in `Some`, or use `None` for "not given" |
 | `config::OutputSource` fields `theme`, `csv_delimiter`; `config::NetworkSource` field `timeout` | Now `Option`, as above |
 | `config::File` | New fields `format`, `quiet`, `no_emoji` |
-| `bin_errors::machine_error_format` | Takes the config `File` as a second argument |
+| `config::OutputSource`, `config::OutputConfig` | New field `no_emoji` |
+| `bin_errors::machine_error_format` | Takes the resolved `Config` instead of `Args`. Get one from the new `config::resolve` |
 | `config::Config::validate_and_report` | `None` now means "no file"; it no longer reads the file itself |
 
 ## v0.8.0 → v0.9.0

@@ -71,7 +71,14 @@ CLI flags > config file > built-in defaults
 ```
 
 Mergeable boolean CLI flags use tri-state parsing to distinguish omitted
-options from explicitly enabled or disabled values. The formatter modules
+options from explicitly enabled or disabled values.
+
+`config::resolve` is the entry point: it takes the parsed flags and where to find
+the config file, and returns a usable configuration with its messages, or the
+reason to stop. It prints nothing; the CLI prints the messages. Library runs use
+no config file.
+
+The formatter modules
 render structured results into human-readable and machine-readable formats;
 `output.rs` dispatches output, while `result_processor.rs` enriches results.
 JSON and JSONL failures use a machine-readable error envelope.

@@ -8,7 +8,7 @@
 
 use directories::ProjectDirs;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use super::File;
 
@@ -213,13 +213,21 @@ pub fn validate_config(file_config: &File) -> ValidationResult {
 /// Get the configuration file path (also used by orchestrator for --show-config-path).
 #[must_use]
 pub fn get_config_path_internal() -> Option<PathBuf> {
-    ProjectDirs::from("dev", "vibe", "netspeed-cli").map(|proj_dirs| {
-        let config_dir = proj_dirs.config_dir();
-        if let Err(e) = fs::create_dir_all(config_dir) {
-            eprintln!("Warning: Failed to create config directory: {e}");
-        }
-        config_dir.join("config.toml")
-    })
+    let (path, problem) = standard_config_path()?;
+    if let Some(problem) = problem {
+        eprintln!("Warning: {problem}");
+    }
+    Some(path)
+}
+
+/// The standard config file path, and why its directory could not be created, if so.
+fn standard_config_path() -> Option<(PathBuf, Option<String>)> {
+    let proj_dirs = ProjectDirs::from("dev", "vibe", "netspeed-cli")?;
+    let config_dir = proj_dirs.config_dir();
+    let problem = fs::create_dir_all(config_dir)
+        .err()
+        .map(|e| format!("Failed to create config directory: {e}"));
+    Some((config_dir.join("config.toml"), problem))
 }
 
 /// A config file's usable settings, and what was wrong with the rest.
@@ -318,13 +326,23 @@ pub fn parse_config_file(content: &str) -> LoadedFile {
 #[must_use]
 pub fn read_config_file() -> LoadedFile {
     let empty = LoadedFile::from(File::default());
-    let Some(path) = get_config_path_internal() else {
+    let Some((path, problem)) = standard_config_path() else {
         return empty;
     };
-    if !path.exists() {
-        return empty;
+    let mut loaded = if path.exists() {
+        read_config_file_at(&path)
+    } else {
+        empty
+    };
+    if let Some(problem) = problem {
+        loaded.report.warnings.insert(0, problem);
     }
-    match fs::read_to_string(&path) {
+    loaded
+}
+
+/// Read the config file at `path`. A missing file is an error in the report.
+pub(super) fn read_config_file_at(path: &Path) -> LoadedFile {
+    match fs::read_to_string(path) {
         Ok(content) => parse_config_file(&content),
         Err(e) => LoadedFile::unusable(format!(
             "Failed to read config file {}: {e}",
@@ -338,7 +356,7 @@ pub fn read_config_file() -> LoadedFile {
 /// Returns `None` if there is no config file. Use [`read_config_file`] to receive the
 /// problems instead.
 pub fn load_config_file() -> Option<File> {
-    if !get_config_path_internal()?.exists() {
+    if !standard_config_path()?.0.exists() {
         return None;
     }
     let LoadedFile { file, report, .. } = read_config_file();

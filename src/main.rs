@@ -3,9 +3,10 @@
 use clap::Parser;
 use netspeed_cli::bin_errors::{
     exit_codes, is_config_error, is_list_sentinel, is_network_error, machine_error_format,
-    print_error,
+    print_config_messages, print_error,
 };
 use netspeed_cli::cli::{Args, OutputFormatType};
+use netspeed_cli::config::{ConfigFile, resolve};
 use netspeed_cli::orchestrator::Orchestrator;
 
 fn main() {
@@ -36,10 +37,26 @@ fn main() {
         return;
     }
 
-    let loaded = netspeed_cli::config::read_config_file();
-    let machine_fmt = machine_error_format(&args, &loaded.file);
+    let config = match resolve(&args, &ConfigFile::Standard) {
+        Ok(resolved) => {
+            print_config_messages(&resolved.report);
+            resolved.config
+        }
+        Err(rejected) => {
+            print_config_messages(&rejected.report);
+            let machine_fmt = machine_error_format(&rejected.config);
+            print_error(
+                &rejected.error,
+                exit_codes::CONFIG_ERROR,
+                machine_fmt,
+                false,
+            );
+            std::process::exit(exit_codes::CONFIG_ERROR);
+        }
+    };
+    let machine_fmt = machine_error_format(&config);
 
-    if args.no_emoji.or(loaded.file.no_emoji) == Some(true) {
+    if config.output.no_emoji {
         // SAFETY: called before any threads are spawned; set_var is UB only under data races.
         #[allow(unsafe_code)]
         unsafe {
@@ -47,7 +64,7 @@ fn main() {
         }
     }
 
-    let orchestrator = match Orchestrator::from_loaded_file(args, loaded) {
+    let orchestrator = match Orchestrator::from_resolved(&args, config) {
         Ok(o) => o,
         Err(e) => {
             print_error(&e, exit_codes::CONFIG_ERROR, machine_fmt, false);
