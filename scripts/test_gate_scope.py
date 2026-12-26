@@ -152,6 +152,7 @@ class PushScopeTest(unittest.TestCase):
             "scripts/act-local.sh",
             "scripts/bench-compare.sh",
             "scripts/install-hooks.sh",
+            "scripts/with-test-home.sh",
             ".github/workflows/tests.yml",
             "rust-toolchain.toml",
             "deny.toml",

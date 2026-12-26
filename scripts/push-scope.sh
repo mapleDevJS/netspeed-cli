@@ -66,7 +66,7 @@ fi
 # Files that change what the gate does (or the Docker jobs only the full gate runs) are validated
 # by the full gate itself, because the fast gate would not exercise them.
 gate_re='^(\.github/workflows/(ci|tests)\.yml|Justfile|rust-toolchain\.toml|deny\.toml'
-gate_re+='|scripts/(ci-checks|pre-push|push-scope|act-local|stage-timer|check-local-ci-tools|bench-compare|bench-relevant|install-hooks)\.sh)$'
+gate_re+='|scripts/(ci-checks|pre-push|push-scope|act-local|stage-timer|with-test-home|check-local-ci-tools|bench-compare|bench-relevant|install-hooks)\.sh)$'
 gate_files="$(grep -E "$gate_re" <<<"$changed" || true)"
 if [[ -n "$gate_files" ]]; then
   shown="$(head -n 3 <<<"$gate_files" | paste -sd ',' - | sed 's/,/, /g')"

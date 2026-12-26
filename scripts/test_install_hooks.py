@@ -17,7 +17,9 @@ class InstallHooksTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
-        self.repo = Path(self.temp.name)
+        # Git reports real paths, and the macOS temporary directory is behind a symlink.
+        self.repo = Path(self.temp.name).resolve() / "repo"
+        self.repo.mkdir()
         self.git("init", "-q", "-b", "work")
         self.git("config", "user.email", "test@example.com")
         self.git("config", "user.name", "Test")
@@ -31,9 +33,14 @@ class InstallHooksTest(unittest.TestCase):
         self.commit("scope-aware hook")
         self.hooks = self.repo / ".githooks"
 
-    def git(self, *args):
-        return subprocess.run(["git", *args], cwd=self.repo, check=True,
+    def git(self, *args, cwd=None, **env):
+        return subprocess.run(["git", *args], cwd=cwd or self.repo, check=True, env={**os.environ, **env},
                               capture_output=True, text=True).stdout.strip()
+
+    def linked_worktree(self, *options, commit="HEAD"):
+        path = self.repo.parent / "linked"
+        self.git("worktree", "add", "-q", *options, str(path), commit)
+        return path
 
     def write(self, name, text, mode=None):
         path = self.repo / name
@@ -46,10 +53,10 @@ class InstallHooksTest(unittest.TestCase):
         self.git("add", "-A")
         self.git("commit", "-q", "-m", message)
 
-    def run_installer(self, *args, **env):
+    def run_installer(self, *args, cwd=None, **env):
         merged = {k: v for k, v in os.environ.items() if not k.startswith(("NETSPEED_", "GIT_"))}
         merged.update(env)
-        return subprocess.run(["bash", str(INSTALLER), *args], cwd=self.repo,
+        return subprocess.run(["bash", str(INSTALLER), *args], cwd=cwd or self.repo,
                               capture_output=True, text=True, env=merged)
 
     def install_all_current(self):
@@ -70,7 +77,7 @@ class InstallHooksTest(unittest.TestCase):
         self.assertEqual((self.hooks / "pre-push").read_text(), NEW_PRE_PUSH)
         self.assertTrue(os.access(self.hooks / "pre-push", os.X_OK))
         self.assertEqual((self.hooks / "commit-msg").read_text(), MESSAGE)
-        self.assertEqual(self.git("config", "core.hooksPath"), ".githooks")
+        self.assertEqual(self.git("config", "core.hooksPath"), str(self.hooks))
         self.assertEqual(self.run_installer("--check").returncode, 0)
 
     def test_missing_hooks_fail_the_check_without_changing_anything(self):
@@ -157,6 +164,60 @@ class InstallHooksTest(unittest.TestCase):
         check = self.run_installer("--check")
         self.assertEqual(check.returncode, 1)
         self.assertIn("core.hooksPath is unset", check.stdout)
+
+    def test_commit_and_push_from_a_linked_worktree_run_the_hooks(self):
+        log = self.repo.parent / "hooks.log"
+        for name in ("pre-push", "check-commit-identity", "check-commit-message"):
+            self.write(f"scripts/{name}.sh", f'#!/usr/bin/env bash\necho {name} >> "{log}"\n')
+        self.commit("logging hooks")
+        self.install_all_current()
+        remote = self.repo.parent / "remote.git"
+        self.git("init", "-q", "--bare", str(remote))
+        linked = self.linked_worktree("-b", "topic")
+
+        self.git("commit", "-q", "--allow-empty", "-m", "from a worktree", cwd=linked)
+        self.assertEqual(log.read_text().split(), ["check-commit-identity", "check-commit-message"])
+        self.git("push", "-q", str(remote), "topic", cwd=linked)
+        self.assertEqual(log.read_text().split()[-1], "pre-push")
+        self.assertEqual(self.run_installer("--check", cwd=linked).returncode, 0)
+
+    def test_install_from_a_linked_worktree_survives_its_removal(self):
+        linked = self.linked_worktree("-b", "topic")
+        self.assertEqual(self.run_installer(cwd=linked).returncode, 0)
+        self.assertFalse((linked / ".githooks").exists())
+        self.git("worktree", "remove", str(linked))
+        self.assertEqual(self.run_installer("--check").returncode, 0)
+
+    def test_relative_hooks_path_is_reported_and_upgraded(self):
+        self.install_all_current()
+        self.git("config", "core.hooksPath", ".githooks")
+        linked = self.linked_worktree("-b", "topic")
+        for checkout in (self.repo, linked):
+            check = self.run_installer("--check", cwd=checkout)
+            self.assertEqual(check.returncode, 1)
+            self.assertIn("linked worktrees run no hooks", check.stdout)
+            self.assertIn("just install-hooks", check.stdout)
+        self.assertEqual(self.run_installer().returncode, 0)
+        self.assertEqual(self.git("config", "core.hooksPath"), str(self.hooks))
+
+    def test_moved_checkout_is_reported_and_repaired(self):
+        self.install_all_current()
+        moved = self.repo.rename(self.repo.parent / "moved")
+        check = self.run_installer("--check", cwd=moved)
+        self.assertEqual(check.returncode, 1)
+        self.assertIn("does not exist", check.stdout)
+        self.assertEqual(self.run_installer(cwd=moved).returncode, 0)
+        self.assertEqual(self.git("config", "core.hooksPath", cwd=moved), str(moved / ".githooks"))
+
+    def test_older_worktree_accepts_and_keeps_a_newer_installed_hook(self):
+        self.install_all_current()
+        linked = self.linked_worktree("--detach", commit="HEAD~1")
+        before = self.snapshot()
+        check = self.run_installer("--check", cwd=linked)
+        self.assertRegex(check.stdout, r"pre-push\s+newer than this checkout")
+        self.assertEqual(check.returncode, 0, check.stdout)
+        self.assertEqual(self.run_installer(cwd=linked).returncode, 0)
+        self.assertEqual(self.snapshot(), before)
 
     def test_unknown_argument_is_a_usage_error(self):
         self.assertEqual(self.run_installer("--bogus").returncode, 2)

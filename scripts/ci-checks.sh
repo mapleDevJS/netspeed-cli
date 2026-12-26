@@ -21,13 +21,13 @@ if [[ "${NETSPEED_ALLOW_DIRTY:-0}" == 1 ]]; then
 fi
 case "${1:-qa}" in
   test)
-    t test cargo test --locked --verbose
-    t test-probe cargo test --locked -p netspeed-probe --verbose
+    t test bash scripts/with-test-home.sh cargo test --locked --verbose
+    t test-probe bash scripts/with-test-home.sh cargo test --locked -p netspeed-probe --verbose
     ;;
   socket)
-    t socket-lib cargo test --locked --lib socket_regression -- --ignored
-    t socket-integration cargo test --locked --test mock_network_test --test integration_upload_fetch_test --test e2e_test --test probe_client_test -- --ignored --nocapture
-    t socket-probe cargo test --locked -p netspeed-probe -- --ignored --nocapture
+    t socket-lib bash scripts/with-test-home.sh cargo test --locked --lib socket_regression -- --ignored
+    t socket-integration bash scripts/with-test-home.sh cargo test --locked --test mock_network_test --test integration_upload_fetch_test --test e2e_test --test probe_client_test -- --ignored --nocapture
+    t socket-probe bash scripts/with-test-home.sh cargo test --locked -p netspeed-probe -- --ignored --nocapture
     ;;
   lint)
     t fmt cargo fmt --all -- --check
@@ -45,7 +45,7 @@ case "${1:-qa}" in
     ;;
   workflows)
     t actionlint actionlint
-    t shellcheck shellcheck scripts/ci-checks.sh scripts/act-local.sh scripts/pre-push.sh scripts/install-hooks.sh scripts/check-commit-identity.sh scripts/check-commit-message.sh scripts/bench-compare.sh scripts/bench-relevant.sh scripts/push-scope.sh scripts/stage-timer.sh scripts/check-local-ci-tools.sh scripts/probe-loopback-rehearsal.sh benchmarks/run.sh benchmarks/ookla.sh
+    t shellcheck shellcheck scripts/ci-checks.sh scripts/act-local.sh scripts/pre-push.sh scripts/install-hooks.sh scripts/check-commit-identity.sh scripts/check-commit-message.sh scripts/bench-compare.sh scripts/bench-relevant.sh scripts/push-scope.sh scripts/stage-timer.sh scripts/with-test-home.sh scripts/check-local-ci-tools.sh scripts/probe-loopback-rehearsal.sh benchmarks/run.sh benchmarks/ookla.sh
     ;;
   msrv)
     RUSTC="$(rustup which --toolchain 1.86 rustc)" t msrv rustup run 1.86 cargo check --locked
