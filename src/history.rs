@@ -1244,19 +1244,6 @@ mod tests {
         assert_eq!(history.len(), 5);
     }
 
-    // ==================== format_comparison edge cases Tests ====================
-    // These test the internal helper paths - the public API reads from actual history path
-
-    #[test]
-    #[serial]
-    fn test_format_comparison_with_insufficient_history() {
-        // format_comparison calls get_averages() which uses actual history path
-        // Test that it gracefully returns None when there's no history
-        let result = format_comparison(50_000_000.0, 25_000_000.0, true, crate::theme::Theme::Dark);
-        // Result is None when there's no history data
-        assert!(result.is_none() || result.is_some());
-    }
-
     #[test]
     #[serial]
     fn test_get_recent_sparkline_helper_with_data() {
@@ -1282,18 +1269,17 @@ mod tests {
 
     // ==================== save_result Tests ====================
 
+    // Uses an explicit path: `save_result` would write to the developer's real history.
     #[test]
-    #[serial]
-    fn test_save_result_no_history_path() {
-        // save_result uses get_history_path which should always return Some
-        // But we can test the public API doesn't panic
-        let result = save_result(&make_test_result(
-            100_000_000.0,
-            50_000_000.0,
-            "2026-04-01T00:00:00Z",
-        ));
-        // Should succeed (may be no-op if no history dir available)
-        assert!(result.is_ok() || result.is_err());
+    fn save_result_creates_a_missing_history_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("new").join("history.json");
+        let result = make_test_result(100_000_000.0, 50_000_000.0, "2026-04-01T00:00:00Z");
+        save_result_to_path(&result, &path).unwrap();
+
+        let entries = load_history_from_path(&path).unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].timestamp, "2026-04-01T00:00:00Z");
     }
 
     // ==================== load Tests ====================

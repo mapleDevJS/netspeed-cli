@@ -240,6 +240,9 @@ fn pty_short_terminal_report_keeps_primary_results_and_context() {
     assert!(text.contains("Latency"));
 }
 
+/// Home directory for spawned processes, inside Cargo's own test directory.
+const TEST_HOME: &str = concat!(env!("CARGO_TARGET_TMPDIR"), "/pty-home");
+
 fn spawn_pty_fixture(mode: &str, cols: u16, rows: u16) -> (Child, File) {
     let mut command = Command::new(std::env::current_exe().expect("test executable path"));
     command
@@ -293,6 +296,16 @@ fn spawn_pty_command_with_environment(
         // reduced-motion mode. Individual fallback cases override this below.
         .env_remove("CI")
         .env_remove("PREFER_REDUCED_MOTION")
+        // The runs save their results: keep them out of the developer's real history.
+        .env("HOME", TEST_HOME)
+        .env(
+            "XDG_CONFIG_HOME",
+            concat!(env!("CARGO_TARGET_TMPDIR"), "/pty-home/config"),
+        )
+        .env(
+            "XDG_DATA_HOME",
+            concat!(env!("CARGO_TARGET_TMPDIR"), "/pty-home/data"),
+        )
         .env("TERM", "xterm-256color")
         .env("NO_COLOR", "1")
         .stdin(Stdio::from(
