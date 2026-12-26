@@ -211,6 +211,7 @@ class InstallHooksTest(unittest.TestCase):
 
     def test_older_worktree_accepts_and_keeps_a_newer_installed_hook(self):
         self.install_all_current()
+        self.git("branch", "develop")
         linked = self.linked_worktree("--detach", commit="HEAD~1")
         before = self.snapshot()
         check = self.run_installer("--check", cwd=linked)
@@ -218,6 +219,50 @@ class InstallHooksTest(unittest.TestCase):
         self.assertEqual(check.returncode, 0, check.stdout)
         self.assertEqual(self.run_installer(cwd=linked).returncode, 0)
         self.assertEqual(self.snapshot(), before)
+
+    def test_newer_hook_that_is_not_executable_is_reported_and_kept(self):
+        self.install_all_current()
+        self.git("branch", "develop")
+        linked = self.linked_worktree("--detach", commit="HEAD~1")
+        (self.hooks / "pre-push").chmod(0o644)
+        check = self.run_installer("--check", cwd=linked)
+        self.assertEqual(check.returncode, 1, check.stdout)
+        self.assertIn("not executable", check.stdout)
+        self.assertEqual(self.run_installer(cwd=linked).returncode, 0)
+        self.assertTrue(os.access(self.hooks / "pre-push", os.X_OK))
+        self.assertEqual((self.hooks / "pre-push").read_text(), NEW_PRE_PUSH)
+
+    def test_hook_from_an_unmerged_branch_is_reported_and_replaced(self):
+        self.install_all_current()
+        self.git("branch", "develop")
+        linked = self.linked_worktree("-b", "experiment")
+        (linked / "scripts/pre-push.sh").write_text("#!/usr/bin/env bash\nexit 0\n")
+        self.git("commit", "-q", "--no-verify", "-am", "disable the gate", cwd=linked)
+        self.assertEqual(self.run_installer(cwd=linked).returncode, 0)
+        check = self.run_installer("--check")
+        self.assertEqual(check.returncode, 1, check.stdout)
+        self.assertRegex(check.stdout, r"pre-push\s+STALE \(a version from another branch\)")
+        self.assertEqual(self.run_installer().returncode, 0)
+        self.assertEqual((self.hooks / "pre-push").read_text(), NEW_PRE_PUSH)
+
+    def test_worktrees_of_a_bare_repository_share_the_hooks(self):
+        bare = self.repo.parent / "bare.git"
+        self.git("clone", "-q", "--bare", str(self.repo), str(bare))
+        first, second = self.repo.parent / "first", self.repo.parent / "second"
+        for path in (first, second):
+            self.git("worktree", "add", "-q", "--detach", str(path), cwd=bare)
+        self.assertEqual(self.run_installer(cwd=first).returncode, 0)
+        self.git("worktree", "remove", str(first), cwd=bare)
+        check = self.run_installer("--check", cwd=second)
+        self.assertEqual(check.returncode, 0, check.stdout)
+
+    def test_another_spelling_of_the_hooks_path_is_accepted(self):
+        self.install_all_current()
+        alias = self.repo.parent / "alias"
+        alias.symlink_to(self.repo)
+        self.git("config", "core.hooksPath", str(alias / ".githooks"))
+        check = self.run_installer("--check")
+        self.assertEqual(check.returncode, 0, check.stdout)
 
     def test_unknown_argument_is_a_usage_error(self):
         self.assertEqual(self.run_installer("--bogus").returncode, 2)

@@ -157,7 +157,8 @@ just install-hooks    # install missing hooks, upgrade known older copies, chang
 ```
 
 `hooks-status` reports each hook as current, missing, stale (an earlier committed version of the
-tracked script), newer (this checkout is on an older version) or custom.
+tracked script, or one that only another branch has), newer (`develop` or `main` has a later version
+than this checkout) or custom.
 
 The hooks live in the main checkout's `.githooks`, and `core.hooksPath` holds its full path, so they
 also run in linked worktrees. `hooks-status` flags any other value. If it reports a relative path from

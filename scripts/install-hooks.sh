@@ -8,8 +8,9 @@
 # A hook is "stale" when the installed file is byte-for-byte an earlier committed version
 # of its tracked source; anything else that differs is "custom" and is never overwritten
 # unless NETSPEED_HOOKS_FORCE=1, which first moves it aside to <hook>.custom-<timestamp>.
-# It is "newer" when it is a later committed version than this checkout has, as in a worktree
-# on an older branch; it is left alone.
+# It is "newer" when develop or main has it as a later version than this checkout, as in a
+# worktree on an older branch; it is left alone. A version that only another branch has is
+# reported and replaced, because nothing says that branch was reviewed.
 # Hooks live in the main checkout, and core.hooksPath holds their full path: Git resolves a
 # relative path in each linked worktree separately, where the untracked folder does not exist.
 set -euo pipefail
@@ -26,7 +27,8 @@ common_dir="$(cd "$(git rev-parse --git-common-dir)" && pwd -P)"
 if [[ "$(basename "$common_dir")" == .git ]]; then
   hooks_dir="$(dirname "$common_dir")/.githooks"
 else
-  hooks_dir="$(pwd -P)/.githooks"
+  # A bare repository or submodule: keep the hooks where no worktree removal can delete them.
+  hooks_dir="$common_dir/.githooks"
 fi
 # hook name:tracked source
 managed=(
@@ -36,30 +38,45 @@ managed=(
   'commit-msg:scripts/check-commit-message.sh'
 )
 
-# Prints missing | current | unexecutable | stale | newer | custom for one installed hook.
+merged_refs=()
+for ref in refs/heads/develop refs/heads/main refs/remotes/origin/develop refs/remotes/origin/main; do
+  if git rev-parse -q --verify "$ref^{commit}" >/dev/null; then merged_refs+=("$ref"); fi
+done
+
+# Prints each commit reachable from the given revisions that changed $2 to the blob $1.
+commits_with() {
+  local blob="$1" src="$2" commit
+  shift 2
+  while IFS= read -r commit; do
+    if [[ "$(git rev-parse -q --verify "$commit:$src" 2>/dev/null || true)" == "$blob" ]]; then
+      echo "$commit"
+    fi
+  done < <(git log --format=%H "$@" -- "$src")
+}
+
+# Prints missing | current | unexecutable | stale | newer | unmerged | custom for one installed hook.
 hook_state() {
-  local dest="$hooks_dir/$1" src="$2" installed_hash commit here
+  local dest="$hooks_dir/$1" src="$2" blob commit checkout_commit state=custom
   [[ -f "$dest" ]] || { echo missing; return; }
   if cmp -s "$src" "$dest"; then
-    [[ -x "$dest" ]] && echo current || echo unexecutable
-    return
+    state=current
+  else
+    blob="$(git hash-object "$dest")"
+    if [[ -n "$(commits_with "$blob" "$src" HEAD)" ]]; then
+      state=stale
+    elif [[ -n "$(commits_with "$blob" "$src" --all)" ]]; then
+      state=unmerged
+      checkout_commit="$(git log -1 --format=%H -- "$src")"
+      if [[ -n "$checkout_commit" && "${#merged_refs[@]}" -gt 0 ]]; then
+        while IFS= read -r commit; do
+          if git merge-base --is-ancestor "$checkout_commit" "$commit"; then state=newer; fi
+        done < <(commits_with "$blob" "$src" "${merged_refs[@]}")
+      fi
+    fi
   fi
-  installed_hash="$(git hash-object "$dest")"
-  while IFS= read -r commit; do
-    if [[ "$(git rev-parse -q --verify "$commit:$src" 2>/dev/null || true)" == "$installed_hash" ]]; then
-      echo stale
-      return
-    fi
-  done < <(git log --format=%H -- "$src")
-  here="$(git log -1 --format=%H -- "$src")"
-  while [[ -n "$here" ]] && IFS= read -r commit; do
-    if [[ "$(git rev-parse -q --verify "$commit:$src" 2>/dev/null || true)" == "$installed_hash" ]] &&
-      git merge-base --is-ancestor "$here" "$commit"; then
-      echo newer
-      return
-    fi
-  done < <(git log --all --format=%H -- "$src")
-  echo custom
+  # Git silently skips a hook that is not executable.
+  if [[ ("$state" == current || "$state" == newer) && ! -x "$dest" ]]; then state=unexecutable; fi
+  echo "$state"
 }
 
 hooks_path="$(git config --get core.hooksPath || true)"
@@ -71,6 +88,8 @@ case "$hooks_path" in
   */.githooks) if [[ -e "$hooks_path" ]]; then path_state=foreign; else path_state=gone; fi ;;
   *) path_state=foreign ;;
 esac
+# The same folder under another spelling, such as through a symlink.
+if [[ "$hooks_path" == /* && "$hooks_path" -ef "$hooks_dir" ]]; then path_state=current; fi
 
 problems=0
 blocked=0
@@ -90,8 +109,9 @@ describe() {
   case "$1" in
     current) echo 'current' ;;
     missing) echo 'MISSING' ;;
-    unexecutable) echo 'STALE (matches the tracked file but is not executable)' ;;
+    unexecutable) echo 'STALE (up to date but not executable, so Git skips it)' ;;
     stale) echo 'STALE (an older tracked version)' ;;
+    unmerged) echo 'STALE (a version from another branch)' ;;
     newer) echo 'newer than this checkout (a later tracked version)' ;;
     custom) echo 'CUSTOM (not a version this repository ever tracked)' ;;
   esac
@@ -151,6 +171,11 @@ for entry in "${managed[@]}"; do
   case "$state" in
     current | newer)
       echo "hooks: $name unchanged"
+      continue
+      ;;
+    unexecutable)
+      chmod +x "$dest"
+      echo "hooks: $name made executable"
       continue
       ;;
     custom)
