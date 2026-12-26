@@ -26,6 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   upgrade; until then `just hooks-status` reports the old setup. The gate's test and socket stages
   use an empty home folder and fail if a test saves history there, and `NETSPEED_FULL_GATE=1 git push`
   works again (#311).
+- For contributors: the gate's packaging checks now build in `target/package-check`, so `cargo build`
+  no longer keeps an old binary after `just qa`. Run `cargo clean -p netspeed-cli -p netspeed-probe`
+  once in existing checkouts. Clippy now rejects prints in the config and HTTP client code (#315).
 
 ### Fixed
 
