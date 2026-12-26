@@ -1,6 +1,6 @@
 ---
 name: next-issue
-description: Pick the first actionable issue from the #264 work queue and set up its branch. Pass "check" to only report.
+description: 'Pick the first actionable issue from the #264 work queue and set up its branch. Pass "check" to only report.'
 disable-model-invocation: true
 argument-hint: "[check]"
 ---
