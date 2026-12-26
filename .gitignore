@@ -35,7 +35,11 @@ Thumbs.db
 # AI tool configs - using global only
 .qwen/
 .qwenignore
-.claude/
+.claude/*
+# Exception: skills that only make sense for this repo
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/next-issue/
 .kilo/
 .kilocode/
 kilo.json
