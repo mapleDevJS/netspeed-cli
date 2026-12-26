@@ -37,7 +37,8 @@ monitoring, cancellation, and aggregation for download and upload.
 behind traits. `endpoints.rs` derives canonical latency, upload, and download
 URLs from server feed entries. The `api` facade is the recommended embedding
 interface; lower-level modules remain public for compatibility, but are
-unsupported implementation details and may change between releases.
+unsupported. The crate documentation in `src/lib.rs` states the policy for
+changing them.
 
 ## Server Selection and History
 
