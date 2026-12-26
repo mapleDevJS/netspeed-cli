@@ -12,6 +12,4 @@ The skills speak in terms of five canonical triage roles. This file maps those r
 
 When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.
 
-These labels record triage state only. `ready-for-agent` means fully specified, not scheduled or assigned: [#264](https://github.com/mapleDevJS/netspeed-cli/issues/264) decides what is next. They are used alongside the type, area and priority labels in [CONTRIBUTING.md](../../CONTRIBUTING.md#issues), not instead of them.
-
-Edit the "Label in our tracker" column to match whatever vocabulary you actually use.
+These labels record triage state only. `ready-for-agent` means fully specified, not scheduled or assigned; see **Order of work** in [issue-tracker.md](issue-tracker.md#repo-rules-that-take-precedence). They are used alongside the type, area and priority labels in [CONTRIBUTING.md](../../CONTRIBUTING.md#issues), not instead of them.
