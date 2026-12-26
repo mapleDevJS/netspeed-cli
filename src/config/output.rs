@@ -199,6 +199,8 @@ pub struct OutputConfig {
     pub profile: Option<String>,
     /// Color theme for terminal output
     pub theme: Theme,
+    /// Replace emoji with plain text
+    pub no_emoji: bool,
     /// Minimal ASCII-only output (no Unicode box-drawing)
     pub minimal: bool,
     /// Output format (supersedes legacy --json/--csv/--simple)
@@ -221,6 +223,7 @@ impl Default for OutputConfig {
             no_history: false,
             profile: None,
             theme: Theme::Dark,
+            no_emoji: false,
             minimal: false,
             format: None,
         }
@@ -260,6 +263,7 @@ impl OutputConfig {
             json: merge_bool(source.json, legacy(file_config.json)),
             list: source.list,
             quiet: merge_bool(source.quiet, file_config.quiet),
+            no_emoji: merge_bool(source.no_emoji, file_config.no_emoji),
             no_history: merge_bool(source.no_history, file_config.no_history),
             profile: source.profile.clone().or(file_config.profile.clone()),
             theme,

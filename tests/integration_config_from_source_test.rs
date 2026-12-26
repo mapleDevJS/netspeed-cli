@@ -166,6 +166,7 @@ fn test_config_from_source_fully_custom() {
             minimal: None,
             profile: Some("streamer".to_string()),
             theme: Some("light".to_string()),
+            no_emoji: None,
             format: Some(Format::Json),
         },
         test: TestSource {

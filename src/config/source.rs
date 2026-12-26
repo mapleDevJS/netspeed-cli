@@ -54,6 +54,8 @@ pub struct OutputSource {
     pub profile: Option<String>,
     /// Color theme name
     pub theme: Option<String>,
+    /// Replace emoji with plain text
+    pub no_emoji: Option<bool>,
     /// Output format (supersedes legacy flags)
     pub format: Option<Format>,
 }
@@ -233,6 +235,7 @@ impl ConfigSource {
                 minimal: args.minimal,
                 profile: args.profile.clone(),
                 theme: args.theme.clone(),
+                no_emoji: args.no_emoji,
                 format: args.format.map(Format::from_cli_type).or({
                     if args.json == Some(true) {
                         Some(Format::Json)

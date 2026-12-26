@@ -5,11 +5,13 @@ use serde::Deserialize;
 use std::path::PathBuf;
 
 pub mod output;
+pub(crate) mod resolve;
 pub mod share;
 pub mod source;
 pub mod validate;
 
 pub use output::{Format, OutputConfig};
+pub use resolve::{ConfigFile, Rejected, Resolved, resolve};
 pub use share::ShareConfig;
 pub use source::{
     ConfigSource, NetworkSource, OutputSource, ServerSource, ShareSource, TestSource,

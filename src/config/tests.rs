@@ -2216,14 +2216,85 @@ fn test_termination_policy_precedence() {
 // These go through `resolve` only, so they hold whatever the types in between look like.
 
 fn resolve(flags: &[&str], toml: &str) -> (Config, ValidationResult) {
-    let args = Args::parse_from([&["netspeed-cli"], flags].concat());
-    let loaded = parse_config_file(toml);
-    let source = ConfigSource::from_args(&args);
-    let (config, _) = Config::from_args_with_file(&source, Some(loaded.file.clone()));
-    let report = loaded
-        .report
-        .merge(config.validate_and_report(&source, Some(loaded.file)));
-    (config, report)
+    match resolve_file(flags, toml) {
+        Ok(resolved) => (resolved.config, resolved.report),
+        Err(rejected) => (rejected.config, rejected.report),
+    }
+}
+
+/// Run the entry point the CLI uses, on a file at a temporary path.
+fn resolve_file(flags: &[&str], toml: &str) -> Result<Resolved, Box<Rejected>> {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("config.toml");
+    std::fs::write(&path, toml).unwrap();
+    super::resolve(&parse(flags), &ConfigFile::At(path))
+}
+
+fn parse(flags: &[&str]) -> Args {
+    Args::parse_from([&["netspeed-cli"], flags].concat())
+}
+
+#[test]
+fn resolve_without_a_file_uses_flags_and_defaults() {
+    let resolved = super::resolve(&parse(&["--timeout=30"]), &ConfigFile::Ignored).unwrap();
+    assert_eq!(resolved.config.timeout(), 30);
+    assert_eq!(resolved.config.format(), None);
+    assert!(resolved.report.valid && resolved.report.warnings.is_empty());
+}
+
+#[test]
+fn resolve_reports_a_given_file_that_is_missing() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = ConfigFile::At(dir.path().join("missing.toml"));
+
+    let resolved = super::resolve(&parse(&[]), &file).unwrap();
+    assert!(resolved.report.errors[0].contains("missing.toml"));
+    assert!(super::resolve(&parse(&["--strict-config"]), &file).is_err());
+}
+
+#[test]
+fn resolve_rejects_invalid_values_only_in_strict_mode() {
+    let toml = "timeout = 500\nformat = \"json\"";
+    let resolved = resolve_file(&[], toml).unwrap();
+    assert_eq!(resolved.config.timeout(), 10);
+    assert_eq!(resolved.report.errors.len(), 1);
+
+    let rejected = resolve_file(&["--strict-config"], toml).unwrap_err();
+    assert_eq!(
+        rejected.error.to_string(),
+        "Configuration validation failed"
+    );
+    assert_eq!(rejected.report.errors, resolved.report.errors);
+    // The caller presents the error in the format the run would have used.
+    assert_eq!(rejected.config.format(), Some(Format::Json));
+}
+
+#[test]
+fn resolve_always_rejects_an_invalid_tls_setting() {
+    for toml in [
+        "tls_version = \"1.9\"",
+        "strict = false\npin_certs = \"yes\"",
+    ] {
+        let rejected = resolve_file(&[], toml).unwrap_err();
+        assert!(rejected.error.to_string().contains("Invalid TLS setting"));
+        assert_eq!(rejected.report.errors.len(), 1, "{toml}");
+    }
+}
+
+#[test]
+fn resolve_reports_an_unknown_profile_flag_once() {
+    let resolved = resolve_file(&["--profile=nobody"], "").unwrap();
+    assert_eq!(resolved.report.warnings.len(), 1);
+}
+
+#[test]
+fn resolve_applies_no_emoji_from_the_file_unless_the_flag_turns_it_off() {
+    let hides_emoji =
+        |flags: &[&str], toml| resolve_file(flags, toml).unwrap().config.output.no_emoji;
+    assert!(!hides_emoji(&[], ""));
+    assert!(hides_emoji(&["--no-emoji"], ""));
+    assert!(hides_emoji(&[], "no_emoji = true"));
+    assert!(!hides_emoji(&["--no-emoji=false"], "no_emoji = true"));
 }
 
 #[test]
