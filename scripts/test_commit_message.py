@@ -63,15 +63,16 @@ class CommitMessageGuardTests(unittest.TestCase):
                 result = self.check(trailer)
                 self.assertEqual(result.returncode, 0, result.stderr)
 
-    def test_as_an_installed_hook_it_blocks_only_the_ai_trailer(self):
+    def repo_with_hook(self):
+        """Create an isolated repo with the guard installed; return its path and a git runner."""
         git_variables = subprocess.check_output(
             ["git", "rev-parse", "--local-env-vars"], text=True).splitlines()
         env = {k: v for k, v in os.environ.items() if k not in git_variables}
         env.update(HOME=str(self.root), GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull,
                    GIT_AUTHOR_NAME="Dev", GIT_AUTHOR_EMAIL="dev@example.com",
-                   GIT_COMMITTER_NAME="Dev", GIT_COMMITTER_EMAIL="dev@example.com")
-        repo = self.root / "repo"
-        repo.mkdir()
+                   GIT_COMMITTER_NAME="Dev", GIT_COMMITTER_EMAIL="dev@example.com",
+                   GIT_EDITOR="true")
+        repo = Path(tempfile.mkdtemp(dir=self.root))
 
         def git(*args):
             return subprocess.run(["git", *args], cwd=repo, env=env, capture_output=True, text=True)
@@ -81,11 +82,37 @@ class CommitMessageGuardTests(unittest.TestCase):
         hook.parent.mkdir(exist_ok=True)
         shutil.copy(GUARD, hook)
         hook.chmod(0o755)
+        return repo, git
+
+    def test_as_an_installed_hook_it_blocks_only_the_ai_trailer(self):
+        _, git = self.repo_with_hook()
         blocked = git("commit", "--allow-empty", "-m", "fix: a", "-m", REJECTED[0])
         self.assertNotEqual(blocked.returncode, 0)
         self.assertNotEqual(git("rev-parse", "--verify", "HEAD").returncode, 0)
         allowed = git("commit", "--allow-empty", "-m", "fix: a", "-m", ACCEPTED[0])
         self.assertEqual(allowed.returncode, 0, allowed.stderr)
+
+    def test_verbose_commit_checks_the_message_but_not_the_diff(self):
+        for comment_char in ("#", ";"):
+            with self.subTest(comment_char=comment_char):
+                repo, git = self.repo_with_hook()
+                git("config", "core.commentChar", comment_char)
+                doc = repo / "doc.md"
+                doc.write_text(f"{REJECTED[4]}\n", encoding="utf-8")
+                git("add", "doc.md")
+                first = git("commit", "-m", "docs: add example")
+                self.assertEqual(first.returncode, 0, first.stderr)
+                # The trailer is now a context line, which the diff indents by one space.
+                # The Latin-1 byte checks that a diff in another encoding does not break the hook.
+                with doc.open("ab") as file:
+                    file.write(b"caf\xe9\n")
+                git("add", "doc.md")
+                blocked = git("commit", "-v", "-e", "-m", "fix: a", "-m", REJECTED[0])
+                self.assertNotEqual(blocked.returncode, 0)
+                self.assertIn(REJECTED[0], blocked.stderr)
+                self.assertNotIn(REJECTED[4], blocked.stderr)
+                allowed = git("commit", "-v", "-e", "-m", "fix: a")
+                self.assertEqual(allowed.returncode, 0, allowed.stderr)
 
 
 if __name__ == "__main__":
