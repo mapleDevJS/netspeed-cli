@@ -296,7 +296,8 @@ Precedence: `CLI flags > config file > built-in defaults`. A flag you type alway
 its value is the default.
 
 An invalid value is reported and only that key is ignored; with `strict = true` or
-`--strict-config` the run fails instead. An unknown key is reported and ignored in both modes.
+`--strict-config` the run fails instead. An invalid `tls_version` or `pin_certs` always stops
+the run, so it never continues without protection you asked for. An unknown key is reported and ignored in both modes.
 When the file selects `json` or `jsonl`, failures are also reported as JSON, except for
 command-line usage errors, which happen before the file is read.
 

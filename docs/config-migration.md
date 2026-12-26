@@ -19,6 +19,7 @@ An explicit flag now always beats the file. Before, `--timeout 10`, `--theme dar
 ### Problems in the file
 
 - An invalid value no longer discards the whole file. Only that key is ignored, with a message.
+- An invalid `tls_version` or `pin_certs` now always stops the run, in strict mode or not.
 - `strict = true` and `--strict-config` now also fail on an invalid `protocol`, `format`,
   `duration`, `timeout` or `tls_version`, and on any value of the wrong type. `--strict-config`
   also fails when the file cannot be read or parsed.

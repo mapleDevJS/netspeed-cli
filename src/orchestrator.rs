@@ -133,15 +133,12 @@ impl Orchestrator {
         args: crate::cli::Args,
         file_config: Option<crate::config::File>,
     ) -> Result<Self, Error> {
-        let loaded = crate::config::LoadedFile {
-            file: file_config.unwrap_or_default(),
-            report: crate::config::ValidationResult::ok(),
-        };
-        Self::from_loaded_file(args, loaded)
+        Self::from_loaded_file(args, file_config.unwrap_or_default().into())
     }
 
     /// Create a new orchestrator from CLI arguments and the config file as it was read,
-    /// reporting the file's problems on stderr and failing on its errors in strict mode.
+    /// reporting the file's problems on stderr. Its errors fail in strict mode; an invalid
+    /// TLS setting always fails.
     pub fn from_loaded_file(
         args: crate::cli::Args,
         loaded: crate::config::LoadedFile,
@@ -150,11 +147,7 @@ impl Orchestrator {
     }
 
     pub(crate) fn new_for_library(args: crate::cli::Args) -> Result<Self, Error> {
-        let no_file = crate::config::LoadedFile {
-            file: crate::config::File::default(),
-            report: crate::config::ValidationResult::ok(),
-        };
-        Self::new_with_mode(args, no_file, true)
+        Self::new_with_mode(args, crate::config::File::default().into(), true)
     }
 
     fn new_with_mode(
@@ -163,7 +156,11 @@ impl Orchestrator {
         library_api: bool,
     ) -> Result<Self, Error> {
         let source = ConfigSource::from_args(&args);
-        let crate::config::LoadedFile { file, report } = loaded;
+        let crate::config::LoadedFile {
+            file,
+            report,
+            invalid_tls_setting,
+        } = loaded;
 
         // `validate_and_report` repeats the profile warning returned here.
         let (config, _) = Config::from_args_with_file(&source, Some(file.clone()));
@@ -178,6 +175,11 @@ impl Orchestrator {
             }
         }
 
+        if invalid_tls_setting {
+            return Err(Error::context(
+                "Invalid TLS setting in the config file; refusing to continue without it",
+            ));
+        }
         if config.strict() && !report.valid {
             return Err(Error::Context {
                 msg: "Configuration validation failed".to_string(),

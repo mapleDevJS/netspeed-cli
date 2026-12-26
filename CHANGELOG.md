@@ -20,7 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `config::*Source` fields are now `Option`. `api` is unchanged. See
   [the migration guide](docs/config-migration.md#v018x--v0190) (#299).
 - An invalid config value no longer discards the whole file: only that key is ignored. Strict mode
-  now fails on every invalid value. Unknown and deprecated keys print a warning (#299).
+  now fails on every invalid value. An invalid `tls_version` or `pin_certs` always stops the run,
+  so it never continues without protection you asked for. Unknown and deprecated keys print a warning (#299).
 
 ### Fixed
 

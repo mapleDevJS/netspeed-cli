@@ -229,18 +229,36 @@ pub struct LoadedFile {
     pub file: File,
     /// One error per invalid value and one warning per unknown key.
     pub report: ValidationResult,
+    /// A TLS setting was invalid. The run must stop, strict or not, rather than continue
+    /// without a protection the user asked for.
+    pub invalid_tls_setting: bool,
+}
+
+/// File keys whose invalid values must never fall back to a default.
+const TLS_KEYS: [&str; 2] = ["tls_version", "pin_certs"];
+
+impl From<File> for LoadedFile {
+    fn from(file: File) -> Self {
+        Self {
+            file,
+            report: ValidationResult::ok(),
+            invalid_tls_setting: false,
+        }
+    }
 }
 
 impl LoadedFile {
     fn unusable(error: impl Into<String>) -> Self {
         Self {
-            file: File::default(),
             report: ValidationResult::error(error),
+            ..File::default().into()
         }
     }
 }
 
 /// Parse config file text, dropping only the keys whose values are invalid.
+///
+/// An invalid TLS setting also sets [`LoadedFile::invalid_tls_setting`].
 #[must_use]
 pub fn parse_config_file(content: &str) -> LoadedFile {
     use serde::Deserialize as _;
@@ -252,6 +270,7 @@ pub fn parse_config_file(content: &str) -> LoadedFile {
 
     let mut report = ValidationResult::ok();
     let mut valid = toml::Table::new();
+    let mut invalid_tls_setting = false;
     for (key, value) in table {
         let alone = |value| toml::Table::from_iter([(key.clone(), value)]);
         // `File` ignores keys it does not know, and no setting accepts an array.
@@ -259,27 +278,38 @@ pub fn parse_config_file(content: &str) -> LoadedFile {
             report = report.with_warning(format!("Unknown config key '{key}' ignored."));
             continue;
         }
-        match File::deserialize(alone(value.clone())) {
+        let checked = match File::deserialize(alone(value.clone())) {
             Ok(File {
                 timeout: Some(timeout),
                 ..
-            }) if !(1..=300).contains(&timeout) => {
-                report = report.with_error(format!(
-                    "Invalid config timeout ({timeout}s, must be 1-300). Using default."
-                ));
-            }
-            Ok(_) => {
+            }) if !(1..=300).contains(&timeout) => Err(format!(
+                "Invalid config timeout ({timeout}s, must be 1-300). Using default."
+            )),
+            Ok(File {
+                tls_version: Some(version),
+                ..
+            }) => validate_tls_version_config(&version)
+                .map_err(|e| format!("Invalid config value for '{key}': {e}")),
+            Ok(_) => Ok(()),
+            Err(e) => Err(format!("Invalid config value for '{key}': {}", e.message())),
+        };
+        match checked {
+            Ok(()) => {
                 valid.insert(key, value);
             }
-            Err(e) => {
-                report =
-                    report.with_error(format!("Invalid config value for '{key}': {}", e.message()));
+            Err(problem) => {
+                report = report.with_error(problem);
+                invalid_tls_setting |= TLS_KEYS.contains(&key.as_str());
             }
         }
     }
 
     match File::deserialize(valid) {
-        Ok(file) => LoadedFile { file, report },
+        Ok(file) => LoadedFile {
+            file,
+            report,
+            invalid_tls_setting,
+        },
         Err(e) => LoadedFile::unusable(format!("Failed to parse config: {e}")),
     }
 }
@@ -287,10 +317,7 @@ pub fn parse_config_file(content: &str) -> LoadedFile {
 /// Read the config file from the standard path. A missing file is not a problem.
 #[must_use]
 pub fn read_config_file() -> LoadedFile {
-    let empty = LoadedFile {
-        file: File::default(),
-        report: ValidationResult::ok(),
-    };
+    let empty = LoadedFile::from(File::default());
     let Some(path) = get_config_path_internal() else {
         return empty;
     };
@@ -314,7 +341,7 @@ pub fn load_config_file() -> Option<File> {
     if !get_config_path_internal()?.exists() {
         return None;
     }
-    let LoadedFile { file, report } = read_config_file();
+    let LoadedFile { file, report, .. } = read_config_file();
     for problem in report.errors.iter().chain(&report.warnings) {
         eprintln!("Warning: {problem}");
     }

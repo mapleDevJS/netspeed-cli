@@ -162,3 +162,22 @@ fn the_readme_sample_is_accepted_without_complaint() {
     assert!(!shown.contains("Warning"), "{shown}");
     assert!(!shown.contains("Error"), "{shown}");
 }
+
+#[test]
+fn an_invalid_tls_setting_always_stops_the_run() {
+    for (line, key) in [
+        ("tls_version = \"1.9\"", "tls_version"),
+        ("tls_version = 1.3", "tls_version"),
+        ("pin_certs = \"yes\"", "pin_certs"),
+    ] {
+        // Not even an explicit `strict = false` continues without the protection asked for.
+        let output = Cli::with_config(&format!("strict = false\n{line}\n")).run(&["--dry-run"]);
+        let shown = text(&output);
+        assert_eq!(output.status.code(), Some(65), "{line}: {shown}");
+        assert!(shown.contains(key), "{line}: {shown}");
+        assert!(!shown.contains("Configuration valid"), "{line}: {shown}");
+    }
+
+    let valid = Cli::with_config("tls_version = \"1.3\"\npin_certs = true\n").dry_run(&[]);
+    assert!(valid.contains("TLS version: 1.3"), "{valid}");
+}
