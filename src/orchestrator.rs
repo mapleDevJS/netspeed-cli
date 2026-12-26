@@ -133,38 +133,54 @@ impl Orchestrator {
         args: crate::cli::Args,
         file_config: Option<crate::config::File>,
     ) -> Result<Self, Error> {
-        Self::new_with_mode(args, file_config, false)
+        Self::from_loaded_file(args, file_config.unwrap_or_default().into())
+    }
+
+    /// Create a new orchestrator from CLI arguments and the config file as it was read,
+    /// reporting the file's problems on stderr. Its errors fail in strict mode; an invalid
+    /// TLS setting always fails.
+    pub fn from_loaded_file(
+        args: crate::cli::Args,
+        loaded: crate::config::LoadedFile,
+    ) -> Result<Self, Error> {
+        Self::new_with_mode(args, loaded, false)
     }
 
     pub(crate) fn new_for_library(args: crate::cli::Args) -> Result<Self, Error> {
-        Self::new_with_mode(args, None, true)
+        Self::new_with_mode(args, crate::config::File::default().into(), true)
     }
 
     fn new_with_mode(
         args: crate::cli::Args,
-        file_config: Option<crate::config::File>,
+        loaded: crate::config::LoadedFile,
         library_api: bool,
     ) -> Result<Self, Error> {
         let source = ConfigSource::from_args(&args);
+        let crate::config::LoadedFile {
+            file,
+            report,
+            invalid_tls_setting,
+        } = loaded;
 
-        let (config, profile_validation) =
-            Config::from_args_with_file(&source, file_config.clone());
+        // `validate_and_report` repeats the profile warning returned here.
+        let (config, _) = Config::from_args_with_file(&source, Some(file.clone()));
+        let report = report.merge(config.validate_and_report(&source, Some(file)));
 
         if !library_api {
-            for warning in &profile_validation.warnings {
+            for warning in &report.warnings {
                 eprintln!("Warning: {warning}");
             }
-        }
-
-        let file_validation = config.validate_and_report(&source, file_config);
-        if !library_api {
-            for error in &file_validation.errors {
+            for error in &report.errors {
                 eprintln!("Error: {error}");
             }
         }
 
-        let combined_valid = profile_validation.valid && file_validation.valid;
-        if config.strict() && !combined_valid {
+        if invalid_tls_setting {
+            return Err(Error::context(
+                "Invalid TLS setting in the config file; refusing to continue without it",
+            ));
+        }
+        if config.strict() && !report.valid {
             return Err(Error::Context {
                 msg: "Configuration validation failed".to_string(),
                 source: None,

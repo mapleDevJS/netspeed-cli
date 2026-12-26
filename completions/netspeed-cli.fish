@@ -10,7 +10,7 @@ complete -c netspeed-cli -l simple -d 'Suppress verbose output, only show basic 
 false\t''"
 complete -c netspeed-cli -l csv -d 'Output in CSV format' -r -f -a "true\t''
 false\t''"
-complete -c netspeed-cli -l csv-delimiter -d 'Single character delimiter for CSV output (default: ",")' -r
+complete -c netspeed-cli -l csv-delimiter -d 'Single character delimiter for CSV output [default: ,]' -r
 complete -c netspeed-cli -l csv-header -d 'Print CSV headers' -r -f -a "true\t''
 false\t''"
 complete -c netspeed-cli -l json -d 'Output in JSON format' -r -f -a "true\t''
@@ -26,7 +26,7 @@ dashboard\t'Rich terminal dashboard with capability matrix'"
 complete -c netspeed-cli -l server -d 'Specify a server ID to test against (can be supplied multiple times)' -r
 complete -c netspeed-cli -l exclude -d 'Exclude a server from selection (can be supplied multiple times)' -r
 complete -c netspeed-cli -l source -d 'Source IP address to bind to (IPv4 or IPv6)' -r
-complete -c netspeed-cli -l timeout -d 'HTTP timeout in seconds (default: 10)' -r
+complete -c netspeed-cli -l timeout -d 'HTTP timeout in seconds [default: 10]' -r
 complete -c netspeed-cli -l generate-completion -d 'Generate shell completion script' -r -f -a "bash\t''
 zsh\t''
 fish\t''
@@ -36,10 +36,12 @@ complete -c netspeed-cli -l no-history -d 'Run without saving the result to hist
 false\t''"
 complete -c netspeed-cli -l quiet -d 'Suppress all progress output (JSON/CSV still go to stdout)' -r -f -a "true\t''
 false\t''"
+complete -c netspeed-cli -l no-emoji -d 'Disable emoji output (for environments where emojis don\'t render well)' -r -f -a "true\t''
+false\t''"
 complete -c netspeed-cli -l minimal -d 'Use ASCII/plain output; this is separate from --format minimal' -r -f -a "true\t''
 false\t''"
 complete -c netspeed-cli -l profile -d 'User profile for customized output (gamer, streamer, remote-worker, power-user, casual)' -r
-complete -c netspeed-cli -l theme -d 'Output color theme (dark, light, high-contrast, monochrome)' -r
+complete -c netspeed-cli -l theme -d 'Output color theme (dark, light, high-contrast, monochrome) [default: dark]' -r
 complete -c netspeed-cli -l strict-config -d 'Fail on invalid configuration (warnings remain nonfatal)' -r -f -a "true\t''
 false\t''"
 complete -c netspeed-cli -l ca-cert -d 'Path to a custom CA certificate file (PEM/DER format)' -r
@@ -65,7 +67,6 @@ complete -c netspeed-cli -l history -d 'Display test history'
 complete -c netspeed-cli -l show-history-path -d 'Print the history file path and exit'
 complete -c netspeed-cli -l no-live-ui -d 'Disable live progress rendering in interactive terminals'
 complete -c netspeed-cli -l dry-run -d 'Validate configuration and exit without running tests'
-complete -c netspeed-cli -l no-emoji -d 'Disable emoji output (for environments where emojis don\'t render well)'
 complete -c netspeed-cli -l show-config-path -d 'Show the configuration file path and exit'
 complete -c netspeed-cli -l methodology -d 'Print the measurement methodology version and document location, then exit'
 complete -c netspeed-cli -l share-anonymize -d 'Redact IP, ISP, location, server host and server distance from the shared result'

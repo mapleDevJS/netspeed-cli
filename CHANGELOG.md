@@ -14,8 +14,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   told apart as a connection reset, a refused connection or a timeout. Per-stream
   `Warning: … stream N failed` lines append the same causes (#274).
 
+### Changed
+
+- **Breaking for Rust code that uses unsupported modules:** several `cli::Args` and
+  `config::*Source` fields are now `Option`. `api` is unchanged. See
+  [the migration guide](docs/config-migration.md#v018x--v0190) (#299).
+- An invalid config value no longer discards the whole file: only that key is ignored. Strict mode
+  now fails on every invalid value. An invalid `tls_version` or `pin_certs` always stops the run,
+  so it never continues without protection you asked for. Unknown and deprecated keys print a warning (#299).
+
 ### Fixed
 
+- The config file keys `protocol`, `format`, `quiet` and `no_emoji` were documented but ignored;
+  they now apply. **Check your config file for values you had forgotten.** `--no-emoji=false`
+  overrides `no_emoji` (#299).
+- An explicit flag now always beats the config file. `--timeout 10`, `--theme dark` and
+  `--csv-delimiter ,` used to lose to the file because they equal the defaults (#299).
+- Failures use the JSON error format when the config file selects `json` or `jsonl` (#299).
+- `api::run_speed_test` no longer reads the user's config file or prints warnings about it (#299).
 - `--probe-url` runs now print Probe-specific tips (also in the `suggestion` field of JSON errors)
   when a transfer fails or the Probe cannot be reached, instead of advice about proxies,
   `--single`, `--no-upload` or `--server` that does not apply to a Probe (#270).

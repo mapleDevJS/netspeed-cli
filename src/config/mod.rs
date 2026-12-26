@@ -14,7 +14,13 @@ pub use share::ShareConfig;
 pub use source::{
     ConfigSource, NetworkSource, OutputSource, ServerSource, ShareSource, TestSource,
 };
-pub use validate::{ValidationResult, get_config_path_internal, load_config_file, validate_config};
+pub use validate::{
+    LoadedFile, ValidationResult, get_config_path_internal, load_config_file, parse_config_file,
+    read_config_file, validate_config,
+};
+
+/// Request timeout when neither `--timeout` nor the config file sets one.
+const DEFAULT_TIMEOUT_SECS: u64 = 10;
 
 // ============================================================================
 // Semantic config sub-structs (SRP: each struct has single responsibility)
@@ -79,18 +85,15 @@ impl TestSelection {
 /// use netspeed_cli::config::{NetworkConfig, NetworkSource, File};
 ///
 /// let source = NetworkSource {
-///     timeout: 30,
+///     timeout: Some(30),
 ///     tls_version: Some("1.3".to_string()),
 ///     pin_certs: Some(true),
 ///     ..Default::default()
 /// };
 /// let file_config = File::default();
 /// let merge_bool = |cli: Option<bool>, file: Option<bool>| cli.or(file).unwrap_or(false);
-/// let merge_u64 = |cli: u64, file: Option<u64>, default: u64| {
-///     if cli == default { file.unwrap_or(default) } else { cli }
-/// };
 ///
-/// let network = NetworkConfig::from_source(&source, &file_config, merge_bool, merge_u64);
+/// let network = NetworkConfig::from_source(&source, &file_config, merge_bool);
 /// assert_eq!(network.timeout, 30);
 /// assert_eq!(network.tls_version, Some("1.3".to_string()));
 /// assert!(network.pin_certs);
@@ -124,7 +127,7 @@ impl Default for NetworkConfig {
     fn default() -> Self {
         Self {
             source: None,
-            timeout: 10,
+            timeout: DEFAULT_TIMEOUT_SECS,
             ca_cert: None,
             tls_version: None,
             pin_certs: false,
@@ -144,19 +147,19 @@ impl NetworkConfig {
         source: &NetworkSource,
         file_config: &File,
         merge_bool: impl Fn(Option<bool>, Option<bool>) -> bool,
-        merge_u64: impl Fn(u64, Option<u64>, u64) -> u64,
     ) -> Self {
-        let protocol = source
-            .protocol
-            .unwrap_or(file_config.protocol.unwrap_or_default());
+        let protocol = source.protocol.or(file_config.protocol).unwrap_or_default();
         Self {
             source: source.source.clone(),
-            timeout: merge_u64(source.timeout, file_config.timeout, 10),
+            timeout: source
+                .timeout
+                .or(file_config.timeout)
+                .unwrap_or(DEFAULT_TIMEOUT_SECS),
             ca_cert: source.ca_cert.clone().or(file_config.ca_cert.clone()),
-            tls_version: source
+            tls_version: source.tls_version.clone().or(file_config
                 .tls_version
                 .clone()
-                .or(file_config.tls_version.clone()),
+                .filter(|v| validate::validate_tls_version_config(v).is_ok())),
             pin_certs: merge_bool(source.pin_certs, file_config.pin_certs),
             protocol,
             duration: source.duration.or(file_config.duration),
@@ -222,6 +225,13 @@ pub struct File {
     pub csv_delimiter: Option<char>,
     pub csv_header: Option<bool>,
     pub json: Option<bool>,
+    /// Output format, with the same names as `--format`.
+    #[serde(default, deserialize_with = "de_format")]
+    pub format: Option<Format>,
+    /// Suppress all progress output.
+    pub quiet: Option<bool>,
+    /// Disable emoji output.
+    pub no_emoji: Option<bool>,
     pub timeout: Option<u64>,
     pub profile: Option<String>,
     pub theme: Option<String>,
@@ -263,6 +273,32 @@ where
         .map(|s| {
             crate::cli::parse_duration_value(&s)
                 .map_err(|e| serde::de::Error::custom(format!("invalid duration '{s}': {e}")))
+        })
+        .transpose()
+}
+
+/// Deserialize a `--format` value from a config file string.
+fn de_format<'de, D>(deserializer: D) -> Result<Option<Format>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use clap::ValueEnum as _;
+    use serde::Deserialize as _;
+    let value = Option::<String>::deserialize(deserializer)?;
+    value
+        .map(|s| {
+            crate::cli::OutputFormatType::from_str(&s, true)
+                .map(Format::from_cli_type)
+                .map_err(|_| {
+                    let names: Vec<String> = crate::cli::OutputFormatType::value_variants()
+                        .iter()
+                        .filter_map(|v| Some(v.to_possible_value()?.get_name().to_string()))
+                        .collect();
+                    serde::de::Error::custom(format!(
+                        "invalid format '{s}': expected one of {}",
+                        names.join(", ")
+                    ))
+                })
         })
         .transpose()
 }
@@ -468,7 +504,7 @@ impl Config {
     ///         ..Default::default()
     ///     },
     ///     network: NetworkSource {
-    ///         timeout: 30,
+    ///         timeout: Some(30),
     ///         ..Default::default()
     ///     },
     ///     ..Default::default()
@@ -499,18 +535,11 @@ impl Config {
         let strict = source.strict_config.unwrap_or(file.strict.unwrap_or(false));
 
         let merge_bool = |cli: Option<bool>, file: Option<bool>| cli.or(file).unwrap_or(false);
-        let merge_u64 = |cli: u64, file: Option<u64>, default: u64| {
-            if cli == default {
-                file.unwrap_or(default)
-            } else {
-                cli
-            }
-        };
 
         // Build sub-structs from sub-sources and file config
         let output = OutputConfig::from_source(&source.output, &file, merge_bool);
         let test = TestSelection::from_source(&source.test, &file, merge_bool);
-        let network = NetworkConfig::from_source(&source.network, &file, merge_bool, merge_u64);
+        let network = NetworkConfig::from_source(&source.network, &file, merge_bool);
         let servers = ServerSelection::from_source(&source.servers);
         let share = ShareConfig::from_source(&source.share, &file);
 
@@ -562,8 +591,8 @@ impl Config {
         source: &ConfigSource,
         file_config: Option<File>,
     ) -> ValidationResult {
-        // Use pre-loaded file config if provided, otherwise load it
-        let file = file_config.unwrap_or_else(|| load_config_file().unwrap_or_default());
+        // No file means no file settings; reading it is the caller's decision.
+        let file = file_config.unwrap_or_default();
 
         // Validate config file settings
         let mut validation = validate_config(&file);

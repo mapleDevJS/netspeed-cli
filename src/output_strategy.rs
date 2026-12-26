@@ -145,7 +145,11 @@ mod tests {
         let source = ConfigSource {
             output: OutputSource {
                 format,
-                theme: String::from(if cfg!(windows) { "monochrome" } else { "dark" }),
+                theme: Some(String::from(if cfg!(windows) {
+                    "monochrome"
+                } else {
+                    "dark"
+                })),
                 ..Default::default()
             },
             ..Default::default()
@@ -178,7 +182,7 @@ mod tests {
         let source = ConfigSource {
             output: OutputSource {
                 format: Some(Format::Csv),
-                csv_delimiter: ';',
+                csv_delimiter: Some(';'),
                 csv_header: Some(true),
                 ..Default::default()
             },
@@ -351,7 +355,7 @@ mod tests {
             output: OutputSource {
                 format: Some(Format::Detailed),
                 minimal: Some(true),
-                theme: String::from("light"),
+                theme: Some(String::from("light")),
                 ..Default::default()
             },
             ..Default::default()

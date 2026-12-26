@@ -1387,7 +1387,7 @@ zNy2CsJRW5MveqScOpZpiaD4B35sERh8z4z6bj6LOzuxVS6HSEcScJPJAg==
     fn test_create_client_custom_timeout() {
         let source = crate::config::ConfigSource {
             network: crate::config::NetworkSource {
-                timeout: 30,
+                timeout: Some(30),
                 ..Default::default()
             },
             ..Default::default()
@@ -1463,7 +1463,7 @@ zNy2CsJRW5MveqScOpZpiaD4B35sERh8z4z6bj6LOzuxVS6HSEcScJPJAg==
     fn test_settings_from_config_timeout() {
         let source = crate::config::ConfigSource {
             network: crate::config::NetworkSource {
-                timeout: 45,
+                timeout: Some(45),
                 ..Default::default()
             },
             ..Default::default()

@@ -265,7 +265,7 @@ stop instructions, and failure behavior. The default mode is unchanged.
 | `--timeout SEC` | HTTP timeout in seconds (default: 10, range: 1-300) |
 | `--theme THEME` | Color theme: `dark`, `light`, `high-contrast`, `monochrome` (default: `dark`) |
 | `--profile PROFILE` | User profile: `power-user`, `gamer`, `streamer`, `remote-worker`, `casual` (default: `power-user`) |
-| `--no-emoji` | Disable emoji indicators in output |
+| `--no-emoji` | Disable emoji indicators in output; `--no-emoji=false` overrides `no_emoji` in the config file |
 | `--ca-cert PATH` | Path to custom CA certificate file (PEM/DER) |
 | `--tls-version VERSION` | Minimum TLS version: `1.2` or `1.3` |
 | `--restrict-tls-domains` (`--pin-certs` alias) | Allow TLS connections only to speedtest.net and ookla.com domains, with normal certificate validation; does not restrict plain HTTP |
@@ -292,7 +292,14 @@ netspeed-cli can be configured via a TOML file. Use `--show-config-path` to find
 netspeed-cli --show-config-path
 ```
 
-Precedence: `CLI flags > config file > built-in defaults`.
+Precedence: `CLI flags > config file > built-in defaults`. A flag you type always wins, even when
+its value is the default.
+
+An invalid value is reported and only that key is ignored; with `strict = true` or
+`--strict-config` the run fails instead. An invalid `tls_version` or `pin_certs` always stops
+the run, so it never continues without protection you asked for. An unknown key is reported and ignored in both modes.
+When the file selects `json` or `jsonl`, failures are also reported as JSON, except for
+command-line usage errors, which happen before the file is read.
 
 ### Example `config.toml`
 

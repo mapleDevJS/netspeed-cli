@@ -97,6 +97,10 @@ _netspeed__cli() {
                     COMPREPLY=($(compgen -W "true false" -- "${cur}"))
                     return 0
                     ;;
+                --no-emoji)
+                    COMPREPLY=($(compgen -W "true false" -- "${cur}"))
+                    return 0
+                    ;;
                 --minimal)
                     COMPREPLY=($(compgen -W "true false" -- "${cur}"))
                     return 0

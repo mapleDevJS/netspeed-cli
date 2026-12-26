@@ -75,12 +75,18 @@ pub fn error_causes(e: &Error) -> Vec<String> {
     causes
 }
 
-/// Determine machine-readable error format from CLI args.
-pub fn machine_error_format(args: &crate::cli::Args) -> Option<OutputFormatType> {
-    match args.format {
-        Some(OutputFormatType::Json | OutputFormatType::Jsonl) => args.format,
-        #[allow(deprecated)]
-        _ if args.json.unwrap_or(false) => Some(OutputFormatType::Json),
+/// Determine the machine-readable error format from the format the run would use.
+pub fn machine_error_format(
+    args: &crate::cli::Args,
+    file: &crate::config::File,
+) -> Option<OutputFormatType> {
+    use crate::config::{Config, ConfigSource, Format};
+
+    let source = ConfigSource::from_args(args);
+    let (config, _) = Config::from_args_with_file(&source, Some(file.clone()));
+    match config.format() {
+        Some(Format::Json) => Some(OutputFormatType::Json),
+        Some(Format::Jsonl) => Some(OutputFormatType::Jsonl),
         _ => None,
     }
 }
@@ -302,7 +308,7 @@ mod tests {
     fn test_machine_error_format_json() {
         let args = crate::cli::Args::try_parse_from(["netspeed-cli", "--format", "json"]).unwrap();
         assert!(matches!(
-            machine_error_format(&args),
+            machine_error_format(&args, &crate::config::File::default()),
             Some(OutputFormatType::Json)
         ));
     }
@@ -311,7 +317,7 @@ mod tests {
     fn test_machine_error_format_jsonl() {
         let args = crate::cli::Args::try_parse_from(["netspeed-cli", "--format", "jsonl"]).unwrap();
         assert!(matches!(
-            machine_error_format(&args),
+            machine_error_format(&args, &crate::config::File::default()),
             Some(OutputFormatType::Jsonl)
         ));
     }
@@ -320,7 +326,7 @@ mod tests {
     fn test_machine_error_format_legacy_json_flag() {
         let args = crate::cli::Args::try_parse_from(["netspeed-cli", "--json"]).unwrap();
         assert!(matches!(
-            machine_error_format(&args),
+            machine_error_format(&args, &crate::config::File::default()),
             Some(OutputFormatType::Json)
         ));
     }
@@ -329,34 +335,34 @@ mod tests {
     fn test_machine_error_format_ignores_human_formats() {
         let args =
             crate::cli::Args::try_parse_from(["netspeed-cli", "--format", "compact"]).unwrap();
-        assert!(machine_error_format(&args).is_none());
+        assert!(machine_error_format(&args, &crate::config::File::default()).is_none());
     }
 
     #[test]
     fn test_machine_error_format_ignores_dashboard() {
         let args =
             crate::cli::Args::try_parse_from(["netspeed-cli", "--format", "dashboard"]).unwrap();
-        assert!(machine_error_format(&args).is_none());
+        assert!(machine_error_format(&args, &crate::config::File::default()).is_none());
     }
 
     #[test]
     fn test_machine_error_format_ignores_detailed() {
         let args =
             crate::cli::Args::try_parse_from(["netspeed-cli", "--format", "detailed"]).unwrap();
-        assert!(machine_error_format(&args).is_none());
+        assert!(machine_error_format(&args, &crate::config::File::default()).is_none());
     }
 
     #[test]
     fn test_machine_error_format_ignores_simple() {
         let args =
             crate::cli::Args::try_parse_from(["netspeed-cli", "--format", "simple"]).unwrap();
-        assert!(machine_error_format(&args).is_none());
+        assert!(machine_error_format(&args, &crate::config::File::default()).is_none());
     }
 
     #[test]
     fn test_machine_error_format_none_by_default() {
         let args = crate::cli::Args::try_parse_from(["netspeed-cli"]).unwrap();
-        assert!(machine_error_format(&args).is_none());
+        assert!(machine_error_format(&args, &crate::config::File::default()).is_none());
     }
 
     #[test]

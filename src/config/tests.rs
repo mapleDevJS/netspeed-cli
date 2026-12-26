@@ -73,7 +73,7 @@ fn test_config_source_from_args_csv_header_flag() {
 fn test_config_source_from_args_csv_delimiter() {
     let args = Args::parse_from(["netspeed-cli", "--csv-delimiter", ";"]);
     let source = ConfigSource::from_args(&args);
-    assert_eq!(source.output.csv_delimiter, ';');
+    assert_eq!(source.output.csv_delimiter, Some(';'));
 }
 
 // ==================== Config Creation Tests ====================
@@ -150,10 +150,10 @@ fn test_config_from_args_custom_user_agent() {
 // ==================== OutputConfig::from_source Tests ====================
 
 #[test]
-fn test_output_config_from_source_theme_dark_cli_default() {
-    // When CLI theme is "dark" (default), use file theme
+fn test_output_config_from_source_theme_not_given() {
+    // When no CLI theme is given, use file theme
     let source = OutputSource {
-        theme: "dark".to_string(),
+        theme: None,
         ..Default::default()
     };
     let file = File {
@@ -162,15 +162,15 @@ fn test_output_config_from_source_theme_dark_cli_default() {
     };
     let merge_bool = |cli: Option<bool>, file: Option<bool>| cli.or(file).unwrap_or(false);
     let output = OutputConfig::from_source(&source, &file, merge_bool);
-    // Source theme is "dark" -> use file theme
+    // No source theme -> use file theme
     assert_eq!(output.theme, Theme::Light);
 }
 
 #[test]
 fn test_output_config_from_source_theme_cli_override() {
-    // When CLI theme is not "dark", use CLI theme
+    // A given CLI theme wins
     let source = OutputSource {
-        theme: "light".to_string(),
+        theme: Some("light".to_string()),
         ..Default::default()
     };
     let file = File {
@@ -187,7 +187,7 @@ fn test_output_config_from_source_theme_cli_override() {
 fn test_output_config_from_source_theme_invalid_file_theme() {
     // When CLI theme is "dark" but file theme is invalid, use default
     let source = OutputSource {
-        theme: "dark".to_string(),
+        theme: None,
         ..Default::default()
     };
     let file = File {
@@ -217,7 +217,7 @@ fn test_output_config_from_source_csv_delimiter_default() {
 fn test_output_config_from_source_csv_delimiter_cli_override() {
     // When CLI delimiter is not default, use CLI
     let source = OutputSource {
-        csv_delimiter: '|',
+        csv_delimiter: Some('|'),
         ..Default::default()
     };
     let file = File {
@@ -322,7 +322,7 @@ fn test_test_selection_from_source_both_none() {
 fn test_network_config_from_source_all_fields() {
     let source = NetworkSource {
         source: Some("192.168.1.1".to_string()),
-        timeout: 60,
+        timeout: Some(60),
         ca_cert: Some("/path/to/cert".to_string()),
         tls_version: Some("1.3".to_string()),
         pin_certs: Some(true),
@@ -334,14 +334,7 @@ fn test_network_config_from_source_all_fields() {
     };
     let file = File::default();
     let merge_bool = |cli: Option<bool>, file: Option<bool>| cli.or(file).unwrap_or(false);
-    let merge_u64 = |cli: u64, file: Option<u64>, default: u64| {
-        if cli == default {
-            file.unwrap_or(default)
-        } else {
-            cli
-        }
-    };
-    let network = NetworkConfig::from_source(&source, &file, merge_bool, merge_u64);
+    let network = NetworkConfig::from_source(&source, &file, merge_bool);
     assert_eq!(network.source, Some("192.168.1.1".to_string()));
     assert_eq!(network.timeout, 60);
     assert_eq!(network.ca_cert, Some("/path/to/cert".to_string()));
@@ -358,14 +351,7 @@ fn test_network_config_from_source_timeout_file_fallback() {
         ..Default::default()
     };
     let merge_bool = |cli: Option<bool>, file: Option<bool>| cli.or(file).unwrap_or(false);
-    let merge_u64 = |cli: u64, file: Option<u64>, default: u64| {
-        if cli == default {
-            file.unwrap_or(default)
-        } else {
-            cli
-        }
-    };
-    let network = NetworkConfig::from_source(&source, &file, merge_bool, merge_u64);
+    let network = NetworkConfig::from_source(&source, &file, merge_bool);
     assert_eq!(network.timeout, 30);
 }
 
@@ -378,14 +364,7 @@ fn test_network_config_from_source_ca_cert_file_fallback() {
         ..Default::default()
     };
     let merge_bool = |cli: Option<bool>, file: Option<bool>| cli.or(file).unwrap_or(false);
-    let merge_u64 = |cli: u64, file: Option<u64>, default: u64| {
-        if cli == default {
-            file.unwrap_or(default)
-        } else {
-            cli
-        }
-    };
-    let network = NetworkConfig::from_source(&source, &file, merge_bool, merge_u64);
+    let network = NetworkConfig::from_source(&source, &file, merge_bool);
     assert_eq!(network.ca_cert, Some("/file/cert.pem".to_string()));
 }
 
@@ -398,14 +377,7 @@ fn test_network_config_from_source_pin_certs_file_fallback() {
         ..Default::default()
     };
     let merge_bool = |cli: Option<bool>, file: Option<bool>| cli.or(file).unwrap_or(false);
-    let merge_u64 = |cli: u64, file: Option<u64>, default: u64| {
-        if cli == default {
-            file.unwrap_or(default)
-        } else {
-            cli
-        }
-    };
-    let network = NetworkConfig::from_source(&source, &file, merge_bool, merge_u64);
+    let network = NetworkConfig::from_source(&source, &file, merge_bool);
     assert!(network.pin_certs);
 }
 
@@ -859,9 +831,9 @@ fn test_server_source_debug() {
 fn test_config_source_default() {
     let source = ConfigSource::default();
     // Verify sub-sources have correct defaults
-    assert_eq!(source.output.csv_delimiter, ',');
-    assert_eq!(source.output.theme, "dark");
-    assert_eq!(source.network.timeout, 10);
+    assert_eq!(source.output.csv_delimiter, None);
+    assert_eq!(source.output.theme, None);
+    assert_eq!(source.network.timeout, None);
     assert!(source.test.no_download.is_none());
     assert!(source.servers.server_ids.is_empty());
 }
@@ -1378,14 +1350,14 @@ fn test_config_source_from_args_defaults() {
     assert!(source.output.bytes.is_none());
     assert!(source.output.simple.is_none());
     assert!(source.output.csv.is_none());
-    assert_eq!(source.output.csv_delimiter, ',');
+    assert_eq!(source.output.csv_delimiter, None);
     assert!(source.output.csv_header.is_none());
     assert!(source.output.json.is_none());
     assert!(!source.output.list);
     assert!(source.output.quiet.is_none());
     assert!(source.output.minimal.is_none());
     assert!(source.output.profile.is_none());
-    assert_eq!(source.output.theme, "dark");
+    assert_eq!(source.output.theme, None);
     assert!(source.output.format.is_none());
 
     // Test selection defaults
@@ -1395,7 +1367,7 @@ fn test_config_source_from_args_defaults() {
 
     // Network defaults
     assert!(source.network.source.is_none());
-    assert_eq!(source.network.timeout, 10);
+    assert_eq!(source.network.timeout, None);
     assert!(source.network.ca_cert.is_none());
     assert!(source.network.tls_version.is_none());
     assert!(source.network.pin_certs.is_none());
@@ -1437,12 +1409,12 @@ fn test_config_source_from_args_all_set() {
     assert_eq!(source.test.no_download, Some(true));
     assert_eq!(source.test.no_upload, Some(true));
     assert_eq!(source.test.single, Some(true));
-    assert_eq!(source.network.timeout, 30);
+    assert_eq!(source.network.timeout, Some(30));
     assert_eq!(source.network.source, Some("0.0.0.0".to_string()));
     assert_eq!(source.servers.server_ids, vec!["1234".to_string()]);
     assert_eq!(source.servers.exclude_ids, vec!["5678".to_string()]);
     assert_eq!(source.output.profile, Some("gamer".to_string()));
-    assert_eq!(source.output.theme, "light");
+    assert_eq!(source.output.theme, Some("light".to_string()));
     assert_eq!(source.output.format, Some(Format::Json));
 }
 
@@ -1499,14 +1471,14 @@ fn test_output_source_default() {
     assert!(src.bytes.is_none());
     assert!(src.simple.is_none());
     assert!(src.csv.is_none());
-    assert_eq!(src.csv_delimiter, ',');
+    assert_eq!(src.csv_delimiter, None);
     assert!(src.csv_header.is_none());
     assert!(src.json.is_none());
     assert!(!src.list);
     assert!(src.quiet.is_none());
     assert!(src.minimal.is_none());
     assert!(src.profile.is_none());
-    assert_eq!(src.theme, "dark");
+    assert_eq!(src.theme, None);
     assert!(src.format.is_none());
 }
 
@@ -1514,18 +1486,18 @@ fn test_output_source_default() {
 fn test_output_source_custom() {
     let src = OutputSource {
         bytes: Some(true),
-        csv_delimiter: ';',
+        csv_delimiter: Some(';'),
         list: true,
         profile: Some("gamer".to_string()),
-        theme: "light".to_string(),
+        theme: Some("light".to_string()),
         format: Some(Format::Json),
         ..Default::default()
     };
     assert_eq!(src.bytes, Some(true));
-    assert_eq!(src.csv_delimiter, ';');
+    assert_eq!(src.csv_delimiter, Some(';'));
     assert!(src.list);
     assert_eq!(src.profile, Some("gamer".to_string()));
-    assert_eq!(src.theme, "light");
+    assert_eq!(src.theme, Some("light".to_string()));
     assert_eq!(src.format, Some(Format::Json));
     // Unset fields still default
     assert!(src.simple.is_none());
@@ -1583,7 +1555,7 @@ fn test_test_source_clone() {
 fn test_network_source_default() {
     let src = NetworkSource::default();
     assert!(src.source.is_none());
-    assert_eq!(src.timeout, 10);
+    assert_eq!(src.timeout, None);
     assert!(src.ca_cert.is_none());
     assert!(src.tls_version.is_none());
     assert!(src.pin_certs.is_none());
@@ -1593,7 +1565,7 @@ fn test_network_source_default() {
 fn test_network_source_custom() {
     let src = NetworkSource {
         source: Some("0.0.0.0".to_string()),
-        timeout: 60,
+        timeout: Some(60),
         ca_cert: Some("/path/to/ca.pem".to_string()),
         tls_version: Some("1.3".to_string()),
         pin_certs: Some(true),
@@ -1604,7 +1576,7 @@ fn test_network_source_custom() {
         probe_url: None,
     };
     assert_eq!(src.source, Some("0.0.0.0".to_string()));
-    assert_eq!(src.timeout, 60);
+    assert_eq!(src.timeout, Some(60));
     assert_eq!(src.ca_cert, Some("/path/to/ca.pem".to_string()));
     assert_eq!(src.tls_version, Some("1.3".to_string()));
     assert_eq!(src.pin_certs, Some(true));
@@ -2237,4 +2209,180 @@ fn test_termination_policy_precedence() {
         config.termination_policy(),
         crate::transport::TerminationPolicy::MaxBytes(crate::transport::DEFAULT_MEASUREMENT_BYTES)
     );
+}
+
+// ==================== Precedence: real flags + TOML ====================
+//
+// These go through `resolve` only, so they hold whatever the types in between look like.
+
+fn resolve(flags: &[&str], toml: &str) -> (Config, ValidationResult) {
+    let args = Args::parse_from([&["netspeed-cli"], flags].concat());
+    let loaded = parse_config_file(toml);
+    let source = ConfigSource::from_args(&args);
+    let (config, _) = Config::from_args_with_file(&source, Some(loaded.file.clone()));
+    let report = loaded
+        .report
+        .merge(config.validate_and_report(&source, Some(loaded.file)));
+    (config, report)
+}
+
+#[test]
+fn precedence_flag_equal_to_the_default_beats_the_file() {
+    let toml = r#"
+        timeout = 60
+        theme = "light"
+        csv_delimiter = ";"
+        protocol = "raw"
+        format = "json"
+        quiet = true
+    "#;
+
+    let (file_only, report) = resolve(&[], toml);
+    assert_eq!(file_only.timeout(), 60);
+    assert_eq!(file_only.theme(), Theme::Light);
+    assert_eq!(file_only.csv_delimiter(), ';');
+    assert_eq!(file_only.protocol(), crate::cli::TransportType::Raw);
+    assert_eq!(file_only.format(), Some(Format::Json));
+    assert!(file_only.quiet());
+    assert!(report.errors.is_empty() && report.warnings.is_empty());
+
+    let (flags, _) = resolve(
+        &[
+            "--timeout=10",
+            "--theme=dark",
+            "--csv-delimiter=,",
+            "--protocol=http",
+            "--format=detailed",
+            "--quiet=false",
+        ],
+        toml,
+    );
+    assert_eq!(flags.timeout(), 10);
+    assert_eq!(flags.theme(), Theme::Dark);
+    assert_eq!(flags.csv_delimiter(), ',');
+    assert_eq!(flags.protocol(), crate::cli::TransportType::Http);
+    assert_eq!(flags.format(), Some(Format::Detailed));
+    assert!(!flags.quiet());
+}
+
+#[test]
+fn precedence_defaults_apply_when_nothing_is_set() {
+    let (config, report) = resolve(&[], "");
+    assert_eq!(config.timeout(), 10);
+    assert_eq!(config.theme(), Theme::Dark);
+    assert_eq!(config.csv_delimiter(), ',');
+    assert_eq!(config.protocol(), crate::cli::TransportType::Http);
+    assert_eq!(config.format(), None);
+    assert!(!config.quiet());
+    assert!(report.valid && report.warnings.is_empty());
+}
+
+#[test]
+fn precedence_legacy_file_keys_give_way_to_any_chosen_format() {
+    assert_eq!(
+        resolve(&[], "simple = true").0.format(),
+        Some(Format::Simple)
+    );
+    // History is skipped for JSON, so a stale `json = true` must not leak through.
+    for (flags, toml) in [
+        (&["--format=detailed"][..], "json = true"),
+        (&[][..], "json = true\nformat = \"detailed\""),
+    ] {
+        let (config, _) = resolve(flags, toml);
+        assert_eq!(config.format(), Some(Format::Detailed));
+        assert!(config.should_save_history());
+    }
+}
+
+#[test]
+fn invalid_file_values_fall_back_one_by_one() {
+    let (config, report) = resolve(
+        &[],
+        r#"
+            timeout = 0
+            theme = "neon"
+            csv_delimiter = "X"
+            tls_version = "1.9"
+            protocol = "bogus"
+            format = "xml"
+            quiet = "yes"
+            bytes = true
+        "#,
+    );
+    assert_eq!(config.timeout(), 10);
+    assert_eq!(config.theme(), Theme::Dark);
+    assert_eq!(config.csv_delimiter(), ',');
+    assert_eq!(config.tls_version(), None);
+    assert_eq!(config.protocol(), crate::cli::TransportType::Http);
+    assert_eq!(config.format(), None);
+    assert!(!config.quiet());
+    assert!(config.bytes(), "a valid key next to invalid ones is kept");
+    assert_eq!(report.errors.len(), 7, "{:?}", report.errors);
+}
+
+#[test]
+fn every_format_flag_value_is_accepted_in_the_file() {
+    use clap::ValueEnum as _;
+    for value in crate::cli::OutputFormatType::value_variants() {
+        let name = value.to_possible_value().unwrap().get_name().to_string();
+        let (config, report) = resolve(&[], &format!("format = \"{name}\""));
+        assert_eq!(config.format(), Some(Format::from_cli_type(*value)));
+        assert!(report.valid);
+    }
+}
+
+#[test]
+fn no_emoji_is_read_from_the_file_and_the_flag_can_turn_it_off() {
+    assert_eq!(
+        parse_config_file("no_emoji = true").file.no_emoji,
+        Some(true)
+    );
+    let flag = |arg| Args::parse_from(["netspeed-cli", arg]).no_emoji;
+    assert_eq!(flag("--no-emoji"), Some(true));
+    assert_eq!(flag("--no-emoji=false"), Some(false));
+}
+
+#[test]
+fn known_keys_are_never_reported_as_unknown() {
+    // Every key `File` has, with a value of the right type.
+    let toml = r#"
+        no_history = true
+        no_download = true
+        no_upload = true
+        single = true
+        bytes = true
+        simple = false
+        csv = false
+        csv_delimiter = ";"
+        csv_header = true
+        json = false
+        format = "simple"
+        quiet = true
+        no_emoji = true
+        timeout = 20
+        profile = "gamer"
+        theme = "light"
+        custom_user_agent = "ua"
+        strict = true
+        ca_cert = "/ca.pem"
+        tls_version = "1.3"
+        pin_certs = true
+        protocol = "auto"
+        duration = "30s"
+        unlimited_bytes = true
+        share_endpoint = "https://share.example"
+        share_sign_key = "/key.pem"
+        share_anonymize = true
+    "#;
+    let loaded = parse_config_file(toml);
+    assert!(loaded.report.valid, "{:?}", loaded.report.errors);
+    assert!(
+        loaded.report.warnings.is_empty(),
+        "{:?}",
+        loaded.report.warnings
+    );
+
+    let typo = parse_config_file("fromat = \"json\"");
+    assert!(typo.report.valid);
+    assert!(typo.report.warnings[0].contains("'fromat'"));
 }

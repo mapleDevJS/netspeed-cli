@@ -102,8 +102,8 @@ true
 false
 .RE
 .TP
-\fB\-\-csv\-delimiter\fR \fI<CSV_DELIMITER>\fR [default: ,]
-Single character delimiter for CSV output (default: ",")
+\fB\-\-csv\-delimiter\fR \fI<CSV_DELIMITER>\fR
+Single character delimiter for CSV output [default: ,]
 .TP
 \fB\-\-csv\-header\fR [\fI<CSV_HEADER>\fR]
 Print CSV headers
@@ -171,8 +171,8 @@ Exclude a server from selection (can be supplied multiple times)
 Source IP address to bind to (IPv4 or IPv6).
 Useful on multi\-homed systems to select a specific interface.
 .TP
-\fB\-\-timeout\fR \fI<TIMEOUT>\fR [default: 10]
-HTTP timeout in seconds (default: 10)
+\fB\-\-timeout\fR \fI<TIMEOUT>\fR
+HTTP timeout in seconds [default: 10]
 .TP
 \fB\-\-generate\-completion\fR \fI<GENERATE_COMPLETION>\fR
 Generate shell completion script
@@ -234,8 +234,19 @@ Disable live progress rendering in interactive terminals
 Validate configuration and exit without running tests.
 Prints the server that would be selected and confirms connectivity.
 .TP
-\fB\-\-no\-emoji\fR
-Disable emoji output (for environments where emojis don\*(Aqt render well)
+\fB\-\-no\-emoji\fR [\fI<NO_EMOJI>\fR]
+Disable emoji output (for environments where emojis don\*(Aqt render well).
+Use \-\-no\-emoji=false to override no_emoji in the config file.
+.br
+
+.br
+\fIPossible values:\fR
+.RS 14
+.IP \(bu 2
+true
+.IP \(bu 2
+false
+.RE
 .TP
 \fB\-\-minimal\fR [\fI<MINIMAL>\fR]
 Use ASCII/plain output without Unicode box\-drawing characters. This is separate from \-\-format minimal, which selects a terse grade\-and\-speeds format. Use \-\-minimal=false to disable this setting.
@@ -259,8 +270,8 @@ Profiles control displayed sections and grading thresholds:
   power\-user:     All metrics with full detail
   casual:         Simple pass/fail view
 .TP
-\fB\-\-theme\fR \fI<THEME>\fR [default: dark]
-Output color theme (dark, light, high\-contrast, monochrome)
+\fB\-\-theme\fR \fI<THEME>\fR
+Output color theme (dark, light, high\-contrast, monochrome) [default: dark]
 .TP
 \fB\-\-show\-config\-path\fR
 Show the configuration file path and exit
@@ -310,10 +321,12 @@ true
 false
 .RE
 .TP
-\fB\-\-protocol\fR \fI<PROTOCOL>\fR [default: http]
+\fB\-\-protocol\fR \fI<PROTOCOL>\fR
 Transport protocol for data transfer
 
 http: Standard HTTP/HTTPS (default, compatible with all servers) raw:  Raw TCP socket protocol on port 8080 (for gigabit+ testing) auto: Try raw first, fall back to HTTP with warning
+
+[default: http]
 .br
 
 .br

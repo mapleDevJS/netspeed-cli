@@ -2,17 +2,54 @@
 
 This document helps users migrate their `config.toml` when netspeed-cli introduces breaking changes.
 
+## v0.18.x → v0.19.0
+
+### Settings that now take effect
+
+Some keys were documented but ignored. Check your `config.toml` for values you had forgotten:
+
+| Key | Before | Now |
+|-----|--------|-----|
+| `protocol` | Ignored | Applied. With `raw` or `auto`, `--source` and `--probe-url` need an explicit `--protocol http` |
+| `format`, `quiet`, `no_emoji` | Ignored | Applied. Override with `--format detailed`, `--quiet=false` or `--no-emoji=false` |
+
+An explicit flag now always beats the file. Before, `--timeout 10`, `--theme dark` and
+`--csv-delimiter ,` lost to the file because they equal the defaults.
+
+### Problems in the file
+
+- An invalid value no longer discards the whole file. Only that key is ignored, with a message.
+- An invalid `tls_version` or `pin_certs` now always stops the run, in strict mode or not.
+- `strict = true` and `--strict-config` now also fail on an invalid `protocol`, `format`,
+  `duration`, `timeout` or `tls_version`, and on any value of the wrong type. `--strict-config`
+  also fails when the file cannot be read or parsed.
+- Unknown keys and the deprecated `json`, `csv` and `simple` keys now print a warning. The
+  deprecated keys still work, but `format` wins over them. Use `format = "json"` instead.
+
+### Rust code
+
+[`api`](https://docs.rs/netspeed-cli/latest/netspeed_cli/api/) is unchanged and no longer reads the
+user's config file. If you use the unsupported modules directly:
+
+| Item | Change |
+|------|--------|
+| `cli::Args` fields `timeout`, `theme`, `csv_delimiter`, `protocol`, `no_emoji` | Now `Option`; wrap the value in `Some`, or use `None` for "not given" |
+| `config::OutputSource` fields `theme`, `csv_delimiter`; `config::NetworkSource` field `timeout` | Now `Option`, as above |
+| `config::File` | New fields `format`, `quiet`, `no_emoji` |
+| `bin_errors::machine_error_format` | Takes the config `File` as a second argument |
+| `config::Config::validate_and_report` | `None` now means "no file"; it no longer reads the file itself |
+
 ## v0.8.0 → v0.9.0
 
-### Removed Options
+### Deprecated Options
 
-The following options were deprecated in v0.8.x and have been **removed** in v0.9.0:
+The following options are deprecated. They still work, but use the replacement:
 
 | Old Option | Replacement |
 |------------|-------------|
-| `simple = true` | Use `--format simple` or `--format compact` |
-| `csv = true` | Use `--format csv` |
-| `json = true` | Use `--format json` |
+| `simple = true` | `format = "simple"` or `format = "compact"` |
+| `csv = true` | `format = "csv"` |
+| `json = true` | `format = "json"` |
 
 ### New Options
 

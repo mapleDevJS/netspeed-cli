@@ -36,7 +36,10 @@ fn main() {
         return;
     }
 
-    if args.no_emoji {
+    let loaded = netspeed_cli::config::read_config_file();
+    let machine_fmt = machine_error_format(&args, &loaded.file);
+
+    if args.no_emoji.or(loaded.file.no_emoji) == Some(true) {
         // SAFETY: called before any threads are spawned; set_var is UB only under data races.
         #[allow(unsafe_code)]
         unsafe {
@@ -44,10 +47,7 @@ fn main() {
         }
     }
 
-    let machine_fmt = machine_error_format(&args);
-
-    let file_config = netspeed_cli::config::load_config_file();
-    let orchestrator = match Orchestrator::new(args, file_config) {
+    let orchestrator = match Orchestrator::from_loaded_file(args, loaded) {
         Ok(o) => o,
         Err(e) => {
             print_error(&e, exit_codes::CONFIG_ERROR, machine_fmt, false);
