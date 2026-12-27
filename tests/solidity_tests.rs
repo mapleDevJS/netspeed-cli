@@ -2,7 +2,7 @@
 // Copyright (c) 2026 netspeed-cli contributors
 //! Unit tests for the newly introduced SOLID abstractions.
 
-use netspeed_cli::config::Config;
+use netspeed_cli::config::{Config, ConfigFile, resolve};
 use netspeed_cli::orchestrator::Orchestrator;
 use netspeed_cli::{
     http_client::ReqwestClient, output_strategy, phase_runner::DefaultPhaseRunner,
@@ -26,7 +26,8 @@ async fn test_phase_runner_stops_after_an_early_exit() {
         dry_run: true,
         ..Default::default()
     };
-    let orch = Orchestrator::new(args, None).expect("orchestrator");
+    let resolved = resolve(&args, &ConfigFile::Ignored).expect("configuration");
+    let orch = Orchestrator::from_resolved(&args, resolved.config).expect("orchestrator");
     let runner = DefaultPhaseRunner::new();
     runner.run_all(&orch).await.expect("a dry run succeeds");
 }

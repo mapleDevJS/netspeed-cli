@@ -2,15 +2,16 @@
 // Copyright (c) 2026 netspeed-cli contributors
 //! Output format and display configuration types.
 
+use crate::cli::Args;
 use crate::theme::Theme;
 
-use super::{File, OutputSource};
+use super::{File, enabled};
 
 /// Output format selection — config-internal domain type.
 ///
 /// Decoupled from [`crate::cli::OutputFormatType`] (which carries clap's `ValueEnum`
-/// derive). The CLI enum is converted into this type at the config boundary via
-/// `Format::from_cli_type`, so the config layer never depends on the CLI crate.
+/// derive). `Format::from_cli_type` converts the CLI enum into this type while the
+/// configuration is resolved.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Format {
     /// Machine-readable JSON output
@@ -34,8 +35,7 @@ pub enum Format {
 impl Format {
     /// Convert from the CLI-specific [`crate::cli::OutputFormatType`] enum.
     ///
-    /// This is the only place the config layer touches the CLI type —
-    /// all downstream consumers use [`Format`] instead.
+    /// Consumers of the resolved configuration use [`Format`] instead.
     ///
     /// # Example
     ///
@@ -157,24 +157,6 @@ impl std::fmt::Display for Format {
 
 /// Output and display configuration.
 /// Controls how test results are formatted and presented to the user.
-///
-/// # Example
-///
-/// ```ignore
-/// use netspeed_cli::config::{Format, OutputConfig, OutputSource, File};
-///
-/// let source = OutputSource {
-///     format: Some(Format::Json),
-///     quiet: Some(true),
-///     ..Default::default()
-/// };
-/// let file_config = File::default();
-/// let merge_bool = |cli: Option<bool>, file: Option<bool>| cli.or(file).unwrap_or(false);
-///
-/// let output = OutputConfig::from_source(&source, &file_config, merge_bool);
-/// assert!(output.quiet);
-/// assert_eq!(output.csv_delimiter, ','); // business-logic default preserved
-/// ```
 #[derive(Debug, Clone)]
 pub struct OutputConfig {
     /// Display values in bytes instead of bits
@@ -231,43 +213,50 @@ impl Default for OutputConfig {
 }
 
 impl OutputConfig {
-    /// Convert to merged output config from CLI source and file config.
-    #[must_use]
-    #[allow(deprecated)]
-    pub(crate) fn from_source(
-        source: &OutputSource,
-        file_config: &File,
-        merge_bool: impl Fn(Option<bool>, Option<bool>) -> bool,
-    ) -> Self {
-        let theme = source
+    /// Merge flags with the config file.
+    #[allow(deprecated)] // the deprecated --simple/--csv/--json flags still work
+    pub(super) fn merge(args: &Args, file: &File) -> Self {
+        let theme = args
             .theme
             .as_deref()
-            .or(file_config.theme.as_deref())
+            .or(file.theme.as_deref())
             .and_then(Theme::from_name)
             .unwrap_or_default();
-        let format = source.format.or(file_config.format);
+        let format = args
+            .format
+            .map(Format::from_cli_type)
+            .or(if args.json == Some(true) {
+                Some(Format::Json)
+            } else if args.csv == Some(true) {
+                Some(Format::Csv)
+            } else if args.simple == Some(true) {
+                Some(Format::Simple)
+            } else {
+                None
+            })
+            .or(file.format);
         // The deprecated file keys only choose a format when nothing else does.
         let legacy = |key: Option<bool>| key.filter(|_| format.is_none());
 
         Self {
-            bytes: merge_bool(source.bytes, file_config.bytes),
-            simple: merge_bool(source.simple, legacy(file_config.simple)),
-            csv: merge_bool(source.csv, legacy(file_config.csv)),
-            csv_delimiter: source
+            bytes: enabled(args.bytes, file.bytes),
+            simple: enabled(args.simple, legacy(file.simple)),
+            csv: enabled(args.csv, legacy(file.csv)),
+            csv_delimiter: args
                 .csv_delimiter
-                .or(file_config
+                .or(file
                     .csv_delimiter
                     .filter(|d| super::validate::validate_csv_delimiter_config(*d).is_ok()))
                 .unwrap_or(','),
-            csv_header: merge_bool(source.csv_header, file_config.csv_header),
-            json: merge_bool(source.json, legacy(file_config.json)),
-            list: source.list,
-            quiet: merge_bool(source.quiet, file_config.quiet),
-            no_emoji: merge_bool(source.no_emoji, file_config.no_emoji),
-            no_history: merge_bool(source.no_history, file_config.no_history),
-            profile: source.profile.clone().or(file_config.profile.clone()),
+            csv_header: enabled(args.csv_header, file.csv_header),
+            json: enabled(args.json, legacy(file.json)),
+            list: args.list,
+            quiet: enabled(args.quiet, file.quiet),
+            no_emoji: enabled(args.no_emoji, file.no_emoji),
+            no_history: enabled(args.no_history, file.no_history),
+            profile: args.profile.clone().or_else(|| file.profile.clone()),
             theme,
-            minimal: merge_bool(source.minimal, None),
+            minimal: args.minimal.unwrap_or(false),
             format,
         }
     }

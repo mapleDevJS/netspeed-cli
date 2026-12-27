@@ -3,29 +3,28 @@
 // Callers decide what to show, so this code returns warnings and errors instead of printing.
 #![deny(clippy::print_stdout, clippy::print_stderr)]
 
+use crate::cli::Args;
 use crate::theme::Theme;
 use serde::Deserialize;
 use std::path::PathBuf;
 
 pub mod output;
-pub(crate) mod resolve;
+mod resolve;
 pub mod share;
-pub mod source;
 pub mod validate;
 
 pub use output::{Format, OutputConfig};
 pub use resolve::{ConfigFile, Rejected, Resolved, resolve};
 pub use share::ShareConfig;
-pub use source::{
-    ConfigSource, NetworkSource, OutputSource, ServerSource, ShareSource, TestSource,
-};
-pub use validate::{
-    LoadedFile, ValidationResult, get_config_path_internal, load_config_file, parse_config_file,
-    read_config_file, validate_config,
-};
+pub use validate::{ValidationResult, get_config_path_internal};
 
 /// Request timeout when neither `--timeout` nor the config file sets one.
 const DEFAULT_TIMEOUT_SECS: u64 = 10;
+
+/// Whether an on/off setting is on: the flag wins, then the file, and off is the default.
+fn enabled(flag: Option<bool>, file: Option<bool>) -> bool {
+    flag.or(file).unwrap_or(false)
+}
 
 // ============================================================================
 // Semantic config sub-structs (SRP: each struct has single responsibility)
@@ -36,25 +35,6 @@ const DEFAULT_TIMEOUT_SECS: u64 = 10;
 ///
 /// Named `TestSelection` to avoid collision with [`crate::test_config::TestConfig`]
 /// which controls bandwidth measurement parameters (rounds, streams, payloads).
-///
-/// # Example
-///
-/// ```ignore
-/// use netspeed_cli::config::{TestSelection, TestSource, File};
-///
-/// let source = TestSource {
-///     no_download: Some(true),
-///     single: Some(true),
-///     ..Default::default()
-/// };
-/// let file_config = File::default();
-/// let merge_bool = |cli: Option<bool>, file: Option<bool>| cli.or(file).unwrap_or(false);
-///
-/// let test = TestSelection::from_source(&source, &file_config, merge_bool);
-/// assert!(test.no_download);
-/// assert!(test.single);
-/// assert!(!test.no_upload); // unset → false default
-/// ```
 #[derive(Debug, Clone, Default)]
 pub struct TestSelection {
     /// Do not perform download test
@@ -66,44 +46,18 @@ pub struct TestSelection {
 }
 
 impl TestSelection {
-    /// Convert to merged test selection from CLI source and file config.
-    #[must_use]
-    pub(crate) fn from_source(
-        source: &TestSource,
-        file_config: &File,
-        merge_bool: impl Fn(Option<bool>, Option<bool>) -> bool,
-    ) -> Self {
+    /// Merge flags with the config file.
+    fn merge(args: &Args, file: &File) -> Self {
         Self {
-            no_download: merge_bool(source.no_download, file_config.no_download),
-            no_upload: merge_bool(source.no_upload, file_config.no_upload),
-            single: merge_bool(source.single, file_config.single),
+            no_download: enabled(args.no_download, file.no_download),
+            no_upload: enabled(args.no_upload, file.no_upload),
+            single: enabled(args.single, file.single),
         }
     }
 }
 
 /// Network and transport configuration.
 /// Controls connection behavior, timeouts, and TLS settings.
-///
-/// # Example
-///
-/// ```ignore
-/// use netspeed_cli::config::{NetworkConfig, NetworkSource, File};
-///
-/// let source = NetworkSource {
-///     timeout: Some(30),
-///     tls_version: Some("1.3".to_string()),
-///     pin_certs: Some(true),
-///     ..Default::default()
-/// };
-/// let file_config = File::default();
-/// let merge_bool = |cli: Option<bool>, file: Option<bool>| cli.or(file).unwrap_or(false);
-///
-/// let network = NetworkConfig::from_source(&source, &file_config, merge_bool);
-/// assert_eq!(network.timeout, 30);
-/// assert_eq!(network.tls_version, Some("1.3".to_string()));
-/// assert!(network.pin_certs);
-/// assert!(network.source.is_none()); // unset → None default
-/// ```
 #[derive(Debug, Clone)]
 pub struct NetworkConfig {
     /// Source IP address to bind to
@@ -146,72 +100,38 @@ impl Default for NetworkConfig {
 }
 
 impl NetworkConfig {
-    /// Convert from CLI source and file config to merged network config.
-    #[must_use]
-    pub(crate) fn from_source(
-        source: &NetworkSource,
-        file_config: &File,
-        merge_bool: impl Fn(Option<bool>, Option<bool>) -> bool,
-    ) -> Self {
-        let protocol = source.protocol.or(file_config.protocol).unwrap_or_default();
+    /// Merge flags with the config file.
+    fn merge(args: &Args, file: &File) -> Self {
         Self {
-            source: source.source.clone(),
-            timeout: source
+            source: args.source.clone(),
+            timeout: args
                 .timeout
-                .or(file_config.timeout)
+                .or(file.timeout)
                 .unwrap_or(DEFAULT_TIMEOUT_SECS),
-            ca_cert: source.ca_cert.clone().or(file_config.ca_cert.clone()),
-            tls_version: source.tls_version.clone().or(file_config
-                .tls_version
-                .clone()
-                .filter(|v| validate::validate_tls_version_config(v).is_ok())),
-            pin_certs: merge_bool(source.pin_certs, file_config.pin_certs),
-            protocol,
-            duration: source.duration.or(file_config.duration),
-            unlimited_bytes: source
-                .unlimited_bytes
-                .or(file_config.unlimited_bytes)
-                .unwrap_or(false),
-            server_url: source.server_url.clone(),
-            probe_url: source.probe_url.clone(),
+            ca_cert: args.ca_cert.clone().or_else(|| file.ca_cert.clone()),
+            tls_version: args.tls_version.clone().or_else(|| {
+                file.tls_version
+                    .clone()
+                    .filter(|v| validate::validate_tls_version_config(v).is_ok())
+            }),
+            pin_certs: enabled(args.pin_certs, file.pin_certs),
+            protocol: args.protocol.or(file.protocol).unwrap_or_default(),
+            duration: args.duration.or(file.duration),
+            unlimited_bytes: enabled(args.unlimited_bytes, file.unlimited_bytes),
+            server_url: args.server_url.clone(),
+            probe_url: args.probe_url.clone(),
         }
     }
 }
 
 /// Server selection configuration.
 /// Controls which speedtest.net servers are used.
-///
-/// # Example
-///
-/// ```ignore
-/// use netspeed_cli::config::{ServerSelection, ServerSource};
-///
-/// let source = ServerSource {
-///     server_ids: vec!["1234".to_string(), "5678".to_string()],
-///     exclude_ids: vec!["9999".to_string()],
-/// };
-///
-/// let servers = ServerSelection::from_source(&source);
-/// assert_eq!(servers.server_ids, vec!["1234", "5678"]);
-/// assert_eq!(servers.exclude_ids, vec!["9999"]);
-/// ```
 #[derive(Debug, Clone, Default)]
 pub struct ServerSelection {
     /// Specific server IDs to use (empty = auto-select)
     pub server_ids: Vec<String>,
     /// Server IDs to exclude from selection
     pub exclude_ids: Vec<String>,
-}
-
-impl ServerSelection {
-    /// Create from CLI source.
-    #[must_use]
-    pub(crate) fn from_source(source: &ServerSource) -> Self {
-        Self {
-            server_ids: source.server_ids.clone(),
-            exclude_ids: source.exclude_ids.clone(),
-        }
-    }
 }
 
 // ============================================================================
@@ -367,253 +287,20 @@ impl ConfigProvider for Config {
 }
 
 impl Config {
-    /// Build configuration from parsed CLI arguments and the config file.
-    ///
-    /// Converts `Args` into [`ConfigSource`] first (the sole CLI→config bridge),
-    /// then builds sub-structs from the source abstraction.
-    ///
-    /// **Note:** This method does NOT call [`validate_and_report()`](Self::validate_and_report).
-    /// For validation with warnings/errors, use
-    /// [`from_args_with_file()`](Self::from_args_with_file) instead, which also
-    /// avoids loading the config file twice.
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// use clap::Parser;
-    /// use netspeed_cli::cli::Args;
-    /// use netspeed_cli::config::{Config, Format};
-    ///
-    /// // Parse CLI arguments (same as the main entry point)
-    /// let args = Args::parse_from(["netspeed-cli", "--format", "json", "--timeout", "30"]);
-    ///
-    /// let config = Config::from_args(&args);
-    /// assert_eq!(config.timeout(), 30);
-    /// assert_eq!(config.format(), Some(Format::Json));
-    /// assert!(!config.no_download()); // unset flags default to false
-    /// ```
-    #[allow(deprecated)]
-    #[must_use]
-    pub fn from_args(args: &crate::cli::Args) -> Self {
-        let source = ConfigSource::from_args(args);
-        Self::from_source(&source)
-    }
-
-    /// Build configuration from parsed CLI arguments with a pre-loaded config file.
-    ///
-    /// This is the preferred constructor in production code because it:
-    /// 1. Eliminates double file loading (file config passed directly)
-    /// 2. Returns a `ValidationResult` for reporting warnings/errors
-    /// 3. Does NOT print or exit — callers control error handling
-    ///
-    /// For test code that doesn't need validation, use
-    /// [`from_source()`](Self::from_source) with a hand-built [`ConfigSource`].
-    ///
-    /// # Example
-    ///
-    /// ```ignore
-    /// use clap::Parser;
-    /// use netspeed_cli::cli::Args;
-    /// use netspeed_cli::config::{Config, ConfigSource, ValidationResult};
-    ///
-    /// // Parse CLI arguments and convert to ConfigSource
-    /// let args = Args::parse_from(["netspeed-cli", "--format", "json"]);
-    /// let source = ConfigSource::from_args(&args);
-    ///
-    /// // Load config file (or pass None for defaults)
-    /// let file_config = netspeed_cli::config::load_config_file();
-    ///
-    /// // Build config with validation results
-    /// let (config, validation) = Config::from_args_with_file(&source, file_config);
-    ///
-    /// // Handle validation results
-    /// for warning in &validation.warnings {
-    ///     eprintln!("Warning: {warning}");
-    /// }
-    ///
-    /// // Continue with config...
-    /// assert_eq!(config.format(), Some(netspeed_cli::config::Format::Json));
-    /// ```
-    #[allow(deprecated)]
-    #[must_use]
-    pub fn from_args_with_file(
-        source: &ConfigSource,
-        file_config: Option<File>,
-    ) -> (Self, ValidationResult) {
-        let config = Self::from_source_with_file(source, file_config);
-
-        // Check profile validation (produces warning, not error)
-        let mut validation = ValidationResult::ok();
-        if let Some(ref profile_name) = source.output.profile {
-            if crate::profiles::UserProfile::validate(profile_name).is_err() {
-                validation = validation.with_warning(format!(
-                    "Unknown profile '{}'. Valid options: {}. Using 'power-user'.",
-                    profile_name,
-                    crate::profiles::UserProfile::VALID_NAMES.join(", ")
-                ));
-            }
-        }
-
-        (config, validation)
-    }
-
-    /// Build configuration from a [`ConfigSource`] and the config file.
-    ///
-    /// This constructor operates entirely within the config layer — no
-    /// dependency on [`crate::cli::Args`]. Exposed as `pub` so that
-    /// external test crates can construct a [`Config`] from a hand-built
-    /// [`ConfigSource`] without going through CLI parsing.
-    ///
-    /// **Side-effect free**: This method does NOT print to stderr or exit.
-    /// Call [`Config::validate_and_report()`](Self::validate_and_report) separately
-    /// to emit validation warnings/errors, or use
-    /// [`Config::from_args_with_file()`](Self::from_args_with_file) which handles
-    /// validation automatically.
-    ///
-    /// # Merge Strategy
-    ///
-    /// Values are resolved with **CLI > file > hardcoded defaults** priority:
-    ///
-    /// - **`Option<bool>` fields** (e.g., `bytes`, `no_download`):
-    ///   `cli.or(file).unwrap_or(false)` — CLI wins when `Some`, file is
-    ///   the fallback, `false` when both are `None`.
-    ///
-    /// - **`Option<String>` fields** (e.g., `ca_cert`, `tls_version`):
-    ///   `cli.or(file)` — CLI wins, file is the fallback, `None` when both
-    ///   are absent.
-    ///
-    /// - **`u64` fields** (e.g., `timeout`):
-    ///   If the CLI value equals the hardcoded default, the file value is
-    ///   tried first; otherwise the CLI value wins. This lets `--timeout 10`
-    ///   (the default) fall through to the file config while an explicit
-    ///   `--timeout 30` always takes effect.
-    ///
-    /// - **`char` fields** (e.g., `csv_delimiter`):
-    ///   If the CLI value equals the hardcoded default (`,`), the file value
-    ///   is used; otherwise the CLI value wins.
-    ///
-    /// # Example
-    ///
-    /// External crates can build a [`Config`] without CLI parsing by
-    /// constructing a [`ConfigSource`] from its sub-source structs:
-    ///
-    /// ```no_run
-    /// use netspeed_cli::config::{
-    ///     Config, ConfigSource, Format, NetworkSource, OutputSource,
-    /// };
-    ///
-    /// let source = ConfigSource {
-    ///     output: OutputSource {
-    ///         format: Some(Format::Json),
-    ///         quiet: Some(true),
-    ///         ..Default::default()
-    ///     },
-    ///     network: NetworkSource {
-    ///         timeout: Some(30),
-    ///         ..Default::default()
-    ///     },
-    ///     ..Default::default()
-    /// };
-    ///
-    /// let config = Config::from_source(&source);
-    /// assert_eq!(config.timeout(), 30);
-    /// assert_eq!(config.format(), Some(Format::Json));
-    /// ```
-    #[must_use]
-    pub fn from_source(source: &ConfigSource) -> Self {
-        let file_config = load_config_file().unwrap_or_default();
-        Self::from_source_with_file(source, Some(file_config))
-    }
-
-    /// Build configuration from a [`ConfigSource`] with a pre-loaded config file.
-    ///
-    /// This internal constructor accepts a pre-loaded file config to avoid
-    /// redundant file loading. Use this when you already have the file config
-    /// loaded (e.g., in `from_args_with_file()`).
-    ///
-    /// For test code without a pre-loaded config, use
-    /// [`from_source()`](Self::from_source) which loads the file internally.
-    #[must_use]
-    pub(crate) fn from_source_with_file(source: &ConfigSource, file_config: Option<File>) -> Self {
-        let file = file_config.unwrap_or_default();
-
-        let strict = source.strict_config.unwrap_or(file.strict.unwrap_or(false));
-
-        let merge_bool = |cli: Option<bool>, file: Option<bool>| cli.or(file).unwrap_or(false);
-
-        // Build sub-structs from sub-sources and file config
-        let output = OutputConfig::from_source(&source.output, &file, merge_bool);
-        let test = TestSelection::from_source(&source.test, &file, merge_bool);
-        let network = NetworkConfig::from_source(&source.network, &file, merge_bool);
-        let servers = ServerSelection::from_source(&source.servers);
-        let share = ShareConfig::from_source(&source.share, &file);
-
+    /// Merge flags with the config file: flags win, then the file, then the defaults.
+    fn merge(args: &Args, file: &File) -> Self {
         Self {
-            output,
-            test,
-            network,
-            servers,
-            share,
+            output: OutputConfig::merge(args, file),
+            test: TestSelection::merge(args, file),
+            network: NetworkConfig::merge(args, file),
+            servers: ServerSelection {
+                server_ids: args.server.clone(),
+                exclude_ids: args.exclude.clone(),
+            },
+            share: ShareConfig::merge(args, file),
             custom_user_agent: file.custom_user_agent.clone(),
-            strict,
+            strict: enabled(args.strict_config, file.strict),
         }
-    }
-
-    /// Validate configuration and emit warnings/errors.
-    ///
-    /// This method handles the side effects that were removed from
-    /// [`from_source()`](Self::from_source): printing validation errors/warnings
-    /// and exiting in strict mode. Call this after building config from CLI args.
-    ///
-    /// Returns the [`ValidationResult`] so callers can decide how to handle
-    /// failures (e.g., exit in strict mode, log in normal mode).
-    ///
-    /// # Example
-    ///
-    /// ```no_run
-    /// use netspeed_cli::config::{Config, ConfigSource};
-    ///
-    /// let source = ConfigSource::default();
-    /// let config = Config::from_source(&source);
-    ///
-    /// // Emit validation warnings/errors
-    /// let result = config.validate_and_report(&source, None);
-    /// for error in &result.errors {
-    ///     eprintln!("Error: {error}");
-    /// }
-    /// for warning in &result.warnings {
-    ///     eprintln!("Warning: {warning}");
-    /// }
-    ///
-    /// // Exit if strict mode and validation failed
-    /// if config.strict() && !result.valid {
-    ///     std::process::exit(1);
-    /// }
-    /// ```
-    #[must_use]
-    pub fn validate_and_report(
-        &self,
-        source: &ConfigSource,
-        file_config: Option<File>,
-    ) -> ValidationResult {
-        // No file means no file settings; reading it is the caller's decision.
-        let file = file_config.unwrap_or_default();
-
-        // Validate config file settings
-        let mut validation = validate_config(&file);
-
-        // Check profile validation (may differ from file config)
-        if let Some(ref profile_name) = source.output.profile {
-            if crate::profiles::UserProfile::validate(profile_name).is_err() {
-                validation = validation.with_warning(format!(
-                    "Unknown profile '{}'. Valid options: {}. Using 'power-user'.",
-                    profile_name,
-                    crate::profiles::UserProfile::VALID_NAMES.join(", ")
-                ));
-            }
-        }
-
-        validation
     }
 
     /// Whether test results should be saved to history.

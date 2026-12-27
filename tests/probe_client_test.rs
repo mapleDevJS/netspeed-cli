@@ -95,8 +95,10 @@ fn probe_mode_disables_redirects_and_proxies_only_when_selected() {
     let plain = Args::parse_from(["netspeed-cli"]);
     let probe = Args::parse_from(["netspeed-cli", "--probe-url", "http://127.0.0.1:8787"]);
     let settings = |args: &Args| {
-        let config = netspeed_cli::config::Config::from_args(args);
-        netspeed_cli::http::Settings::from(&config)
+        let resolved =
+            netspeed_cli::config::resolve(args, &netspeed_cli::config::ConfigFile::Ignored)
+                .unwrap();
+        netspeed_cli::http::Settings::from(&resolved.config)
     };
     assert!(!settings(&plain).probe_mode, "default mode is unchanged");
     assert!(settings(&probe).probe_mode);

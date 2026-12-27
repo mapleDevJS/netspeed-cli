@@ -16,9 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Breaking for Rust code that uses unsupported modules:** several `cli::Args` and
-  `config::*Source` fields are now `Option`. `api` is unchanged. See
-  [the migration guide](docs/config-migration.md#v018x--v0190) (#299).
+- **Breaking for Rust code that uses unsupported modules:** several `cli::Args` fields
+  are now `Option` (#299), and `config::resolve` is the only function that builds a configuration
+  from flags and a file. `config::ConfigSource` and its sub-types, the older `config` functions that
+  loaded, merged or validated settings, and `Orchestrator::new` are removed (#307). `api` is
+  unchanged. See [the migration guide](docs/config-migration.md#v018x--v0190).
 - An invalid config value no longer discards the whole file: only that key is ignored. Strict mode
   now fails on every invalid value. An invalid `tls_version` or `pin_certs` always stops the run,
   so it never continues without protection you asked for. Unknown and deprecated keys print a warning (#299).

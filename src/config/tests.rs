@@ -1,27 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 netspeed-cli contributors
+use super::validate::{parse_config_file, validate_config};
 use super::*;
 use crate::cli::Args;
 use clap::Parser;
 
-// ==================== Resolved from real flags/TOML (replaces ConfigSource tests) ====================
-//
-// Deleted from this file: the "ConfigSource Tests" section (`test_config_source_from_args_list_flag`,
-// `_quiet_flag`, `_minimal_flag`, `_bytes_flag`, `_json_flag`, `_csv_flag`, `_simple_flag`,
-// `_csv_header_flag`, `_csv_delimiter`, `test_config_source_strict_config`) — each asserted only that
-// `ConfigSource` copied a CLI flag onto itself, never that the flag reached the final `Config`.
-//
-// Also deleted from the "Config Creation Tests" section:
-// - `test_config_from_source_with_none_file` duplicated `precedence_defaults_apply_when_nothing_is_set`.
-// - `test_config_from_source_strict_mode` duplicated the `--strict-config` behavior already covered by
-//   `resolve_rejects_invalid_values_only_in_strict_mode`.
-// - `test_config_from_args_timeout_from_file` / `_timeout_cli_overrides_file` duplicated
-//   `precedence_flag_equal_to_the_default_beats_the_file`.
-// - `test_config_from_source_with_file_profile`, `test_config_from_args_strict_from_file` and
-//   `test_config_from_args_custom_user_agent` each checked one of profile/strict/custom_user_agent
-//   read from the file in isolation; consolidated below into
-//   `resolve_reads_profile_strict_and_user_agent_from_the_file`, which checks all three through
-//   `resolve` in one pass.
+// ==================== Resolved from real flags/TOML ====================
 
 #[test]
 fn resolve_sets_output_flags_from_cli() {
@@ -81,21 +65,6 @@ fn resolve_profile_from_cli_overrides_the_file() {
 }
 
 // ==================== Merge behavior, resolved from real flags/TOML ====================
-//
-// Deleted: the "OutputConfig::from_source Tests" (`test_output_config_from_source_theme_not_given`,
-// `_theme_cli_override`, `_theme_invalid_file_theme`, `_csv_delimiter_default`, `_csv_delimiter_cli_override`,
-// `_profile_merge`, `_profile_from_file`, `_format`), "TestSelection::from_source Tests"
-// (`test_test_selection_from_source_all_fields`, `_file_fallback`, `_both_none`), and
-// "NetworkConfig::from_source Tests" (`test_network_config_from_source_all_fields`,
-// `_timeout_file_fallback`, `_pin_certs_file_fallback`) sections. Each called the `OutputConfig` /
-// `TestSelection` / `NetworkConfig` `from_source` constructor directly with a hand-built
-// `OutputSource`/`TestSource`/`NetworkSource` and a bespoke `merge_bool` closure — testing the
-// `ConfigSource` bridge's own plumbing rather than observable `resolve()` behavior. The same
-// CLI > file > default precedence is proven generically by `merge_bool_test` (`test_tls_config_bool_merge`)
-// and `test_tls_config_string_merge_cli_takes_precedence`, and per-field by the theme/csv_delimiter/
-// timeout cases in `precedence_flag_equal_to_the_default_beats_the_file` and
-// `invalid_file_values_fall_back_one_by_one`. `test_network_config_from_source_ca_cert_file_fallback`
-// is kept below, rewritten against `resolve`, since ca_cert file-fallback wasn't covered elsewhere.
 
 #[test]
 fn resolve_ca_cert_falls_back_to_the_file_and_the_cli_overrides_it() {
@@ -243,83 +212,7 @@ fn test_validate_config_invalid_timeout_too_large() {
         ..Default::default()
     };
     let result = validate_config(&file_config);
-    assert!(result.valid); // Timeout validation happens in load_config_file
-}
-
-// ==================== load_config_file Tests ====================
-
-#[test]
-fn test_load_config_file_invalid_toml() {
-    // Test with invalid TOML content - temporarily create a test config
-    // This tests the error handling path
-    let temp_dir = tempfile::TempDir::new().unwrap();
-    let config_path = temp_dir.path().join("config.toml");
-    std::fs::write(&config_path, "invalid toml { =").unwrap();
-
-    // Monkey-patch get_config_path_internal for this test
-    let content = std::fs::read_to_string(&config_path).unwrap();
-    let result: Result<File, _> = toml::from_str(&content);
-    assert!(result.is_err());
-}
-
-#[test]
-fn test_load_config_file_timeout_zero() {
-    // Timeout 0 is invalid - should be set to None
-    let temp_dir = tempfile::TempDir::new().unwrap();
-    let config_path = temp_dir.path().join("config.toml");
-    std::fs::write(&config_path, "timeout = 0").unwrap();
-
-    let content = std::fs::read_to_string(&config_path).unwrap();
-    let mut config: File = toml::from_str(&content).unwrap();
-    assert_eq!(config.timeout, Some(0));
-
-    // Validate timeout
-    if let Some(timeout) = config.timeout {
-        if timeout == 0 || timeout > 300 {
-            config.timeout = None;
-        }
-    }
-    assert_eq!(config.timeout, None);
-}
-
-#[test]
-fn test_load_config_file_timeout_too_large() {
-    // Timeout > 300 is invalid
-    let temp_dir = tempfile::TempDir::new().unwrap();
-    let config_path = temp_dir.path().join("config.toml");
-    std::fs::write(&config_path, "timeout = 500").unwrap();
-
-    let content = std::fs::read_to_string(&config_path).unwrap();
-    let mut config: File = toml::from_str(&content).unwrap();
-    assert_eq!(config.timeout, Some(500));
-
-    // Validate timeout
-    if let Some(timeout) = config.timeout {
-        if timeout == 0 || timeout > 300 {
-            config.timeout = None;
-        }
-    }
-    assert_eq!(config.timeout, None);
-}
-
-#[test]
-fn test_load_config_file_valid_timeout() {
-    // Valid timeout should be preserved
-    let temp_dir = tempfile::TempDir::new().unwrap();
-    let config_path = temp_dir.path().join("config.toml");
-    std::fs::write(&config_path, "timeout = 60").unwrap();
-
-    let content = std::fs::read_to_string(&config_path).unwrap();
-    let mut config: File = toml::from_str(&content).unwrap();
-    assert_eq!(config.timeout, Some(60));
-
-    // Validate timeout - should stay as 60
-    if let Some(timeout) = config.timeout {
-        if timeout == 0 || timeout > 300 {
-            config.timeout = None;
-        }
-    }
-    assert_eq!(config.timeout, Some(60));
+    assert!(result.valid); // Timeout validation happens in parse_config_file
 }
 
 // ==================== get_config_path_internal Tests ====================
@@ -333,16 +226,6 @@ fn test_get_config_path_internal_returns_path() {
     }
     // On some systems, ProjectDirs might not be available
 }
-
-// Deleted: "Config::from_args_with_file Tests" section
-// (`test_config_from_args_with_file_valid_profile`, `_invalid_profile_warning`,
-// `_preserves_config`, `_all_formats`) — all called `Config::from_args_with_file(&source, ...)`
-// directly with a hand-built `ConfigSource`. The valid-profile case is now
-// `resolve_accepts_a_valid_profile_without_warning` above; the invalid-profile case is already
-// covered by `resolve_reports_an_unknown_profile_flag_once`; `_preserves_config` duplicated the
-// timeout precedence already in `precedence_flag_equal_to_the_default_beats_the_file`; and
-// `_all_formats` duplicated `every_format_flag_value_is_accepted_in_the_file` plus the `Format`
-// enum's own tests below.
 
 // ==================== Format Display Tests ====================
 
@@ -476,10 +359,6 @@ fn test_ca_cert_path_none() {
     assert!(path.is_none());
 }
 
-// Deleted: "Default Constructors Tests"' `test_output_source_debug`, `test_test_source_debug`,
-// `test_network_source_debug`, `test_server_source_debug`, `test_config_source_default` — pure
-// `Debug`/`Default` checks on the `ConfigSource` bridge types, with no observable `Config` behavior.
-
 #[test]
 fn test_config_default() {
     let config = Config::default();
@@ -498,7 +377,7 @@ fn test_config_default() {
 fn test_deprecated_simple_flag() {
     let args = Args::parse_from(["netspeed-cli", "--simple"]);
     assert_eq!(args.simple, Some(true));
-    let config = Config::from_args(&args);
+    let (config, _) = resolve(&["--simple"], "");
     assert!(config.simple());
 }
 
@@ -507,7 +386,7 @@ fn test_deprecated_simple_flag() {
 fn test_deprecated_json_flag() {
     let args = Args::parse_from(["netspeed-cli", "--json"]);
     assert_eq!(args.json, Some(true));
-    let config = Config::from_args(&args);
+    let (config, _) = resolve(&["--json"], "");
     assert!(config.json());
 }
 
@@ -516,7 +395,7 @@ fn test_deprecated_json_flag() {
 fn test_deprecated_csv_flag() {
     let args = Args::parse_from(["netspeed-cli", "--csv"]);
     assert_eq!(args.csv, Some(true));
-    let config = Config::from_args(&args);
+    let (config, _) = resolve(&["--csv"], "");
     assert!(config.csv());
 }
 
@@ -535,24 +414,21 @@ fn test_server_selection_clone_preserves_data() {
 
 #[test]
 fn test_config_server_ids_empty() {
-    let args = Args::parse_from(["netspeed-cli"]);
-    let config = Config::from_args(&args);
+    let (config, _) = resolve(&[], "");
     assert!(config.server_ids().is_empty());
 }
 
 #[test]
 fn test_config_exclude_ids_empty() {
-    let args = Args::parse_from(["netspeed-cli"]);
-    let config = Config::from_args(&args);
+    let (config, _) = resolve(&[], "");
     assert!(config.exclude_ids().is_empty());
 }
 
 // ==================== Original tests (keeping for compatibility) ====================
 
 #[test]
-fn test_config_from_args_defaults() {
-    let args = Args::parse_from(["netspeed-cli"]);
-    let config = Config::from_args(&args);
+fn resolve_uses_defaults_without_flags_or_file_values() {
+    let (config, _) = resolve(&[], "");
 
     assert!(!config.test.no_download);
     assert!(!config.test.no_upload);
@@ -571,9 +447,8 @@ fn test_config_from_args_defaults() {
 }
 
 #[test]
-fn test_config_from_args_no_download() {
-    let args = Args::parse_from(["netspeed-cli", "--no-download"]);
-    let config = Config::from_args(&args);
+fn resolve_sets_only_the_phase_that_was_skipped() {
+    let (config, _) = resolve(&["--no-download"], "");
     assert!(config.test.no_download);
     assert!(!config.test.no_upload);
 }
@@ -622,30 +497,47 @@ fn test_config_file_partial() {
 }
 
 #[test]
-fn test_config_from_args_overrides_file() {
-    // Test that CLI flags override file config when explicitly set
-    let args = Args::parse_from(["netspeed-cli", "--no-download"]);
-    let config = Config::from_args(&args);
-    assert!(config.test.no_download);
+fn resolve_merges_every_on_off_setting() {
+    type Setting = (&'static str, &'static str, fn(&Config) -> bool);
+    let settings: [Setting; 11] = [
+        ("no_download", "--no-download", |c| c.no_download()),
+        ("no_upload", "--no-upload", |c| c.no_upload()),
+        ("single", "--single", |c| c.single()),
+        ("bytes", "--bytes", |c| c.bytes()),
+        ("csv_header", "--csv-header", |c| c.csv_header()),
+        ("quiet", "--quiet", |c| c.quiet()),
+        ("no_emoji", "--no-emoji", |c| c.output.no_emoji),
+        ("no_history", "--no-history", |c| c.output.no_history),
+        ("pin_certs", "--pin-certs", |c| c.pin_certs()),
+        ("unlimited_bytes", "--unlimited-bytes", |c| {
+            c.unlimited_bytes()
+        }),
+        ("strict", "--strict-config", |c| c.strict()),
+    ];
+    for (key, flag, is_on) in settings {
+        let (on, off) = (format!("{key} = true"), format!("{key} = false"));
+        let flag_off = format!("{flag}=false");
+        let resolved = |flags: &[&str], toml: &str| is_on(&resolve(flags, toml).0);
+
+        assert!(!resolved(&[], ""), "{key} is off by default");
+        assert!(resolved(&[], &on), "{key} applies from the file");
+        assert!(resolved(&[flag], &off), "{flag} beats the file");
+        assert!(!resolved(&[&flag_off], &on), "{flag_off} beats the file");
+    }
 }
 
 #[test]
-fn test_config_merge_bool_file_true_cli_false() {
-    // When CLI omits the flag, the config file value should be used.
-    let toml_content = r"
-            no_download = true
-        ";
-    let file_config: File = toml::from_str(toml_content).unwrap();
+fn resolve_merges_duration_and_tls_version() {
+    let toml = "duration = \"30s\"\ntls_version = \"1.2\"";
+    let seconds = |config: &Config| config.duration().map(|d| d.as_secs());
 
-    // CLI args omit the flag, so clap yields None for Option<bool>.
-    let args = Args::parse_from(["netspeed-cli"]);
-    let file_config_loaded = Some(file_config);
+    let (config, _) = resolve(&[], toml);
+    assert_eq!(seconds(&config), Some(30));
+    assert_eq!(config.tls_version(), Some("1.2"));
 
-    // Manual merge check
-    let cli_val = args.no_download; // None
-    let file_val = file_config_loaded.and_then(|c| c.no_download); // Some(true)
-    let merged = cli_val.or(file_val).unwrap_or(false);
-    assert!(merged);
+    let (config, _) = resolve(&["--duration=10s", "--tls-version=1.3"], toml);
+    assert_eq!(seconds(&config), Some(10));
+    assert_eq!(config.tls_version(), Some("1.3"));
 }
 
 #[test]
@@ -739,8 +631,7 @@ fn test_validate_config_multiple_issues() {
 #[test]
 fn test_tls_config_defaults() {
     // When no CLI flags or config file, TLS options should be None/false
-    let args = Args::parse_from(["netspeed-cli"]);
-    let config = Config::from_args(&args);
+    let (config, _) = resolve(&[], "");
     assert!(config.network.ca_cert.is_none());
     assert!(config.network.tls_version.is_none());
     assert!(!config.network.pin_certs);
@@ -843,61 +734,6 @@ fn test_tls_config_all_cli_options() {
     // tempfile auto-cleans on drop
 }
 
-#[test]
-fn test_tls_config_string_merge_cli_takes_precedence() {
-    // For string options (ca_cert, tls_version), CLI should take precedence
-    // This is tested by verifying the merge logic:
-    // ca_cert: args.ca_cert.clone().or(file_config.ca_cert.clone())
-
-    // When CLI provides ca_cert, it should be used
-    let cli_val = Some("/cli/ca.pem".to_string());
-    let file_val = Some("/file/ca.pem".to_string());
-    let merged = cli_val.or(file_val.clone());
-    assert_eq!(merged, Some("/cli/ca.pem".to_string()));
-
-    // When CLI is None, file value should be used
-    let cli_val_none: Option<String> = None;
-    let merged = cli_val_none.or(file_val.clone());
-    assert_eq!(merged, Some("/file/ca.pem".to_string()));
-
-    // When both are None, result should be None
-    let merged = Option::<String>::None.or(None);
-    assert!(merged.is_none());
-}
-
-#[test]
-fn test_tls_config_bool_merge() {
-    // Test boolean merge logic for pin_certs
-    // merge_bool: cli.or(file).unwrap_or(false)
-    // CLI takes precedence when explicitly set, file used only when CLI is None
-
-    // CLI true, file false -> true (CLI takes precedence)
-    assert!(merge_bool_test(Some(true), Some(false)));
-
-    // CLI false, file true -> false (CLI takes precedence even when false)
-    assert!(!merge_bool_test(Some(false), Some(true)));
-
-    // CLI true, file None -> true
-    assert!(merge_bool_test(Some(true), None));
-
-    // CLI false, file None -> false
-    assert!(!merge_bool_test(Some(false), None));
-
-    // CLI None, file true -> true (fall back to file)
-    assert!(merge_bool_test(None, Some(true)));
-
-    // CLI None, file false -> false (fall back to file)
-    assert!(!merge_bool_test(None, Some(false)));
-
-    // CLI None, file None -> false (default)
-    assert!(!merge_bool_test(None::<bool>, None));
-}
-
-// Helper function to test merge_bool logic
-fn merge_bool_test(cli: Option<bool>, file: Option<bool>) -> bool {
-    cli.or(file).unwrap_or(false)
-}
-
 // ==================== Format Tests ====================
 
 #[test]
@@ -980,18 +816,6 @@ fn test_format_equality() {
     assert_eq!(Format::Json, Format::Json);
     assert_ne!(Format::Json, Format::Csv);
 }
-
-// Deleted: the second "ConfigSource Tests" section (`test_config_source_from_args_defaults`,
-// `_all_set`, `test_config_source_format_conversion`, `test_config_source_preserves_option_bools`,
-// `test_config_source_default_composes_sub_sources`) and the "OutputSource Tests", "TestSource
-// Tests", "NetworkSource Tests", "ServerSource Tests" sections — all constructed or read a
-// `ConfigSource`/sub-type directly. Each only proved that a CLI flag was copied onto the bridge
-// struct, or that the struct's own defaults/clone/custom-construction worked, not that `resolve()`
-// produces the right `Config`. The real CLI-flag -> `Config` behavior they exercised (bytes,
-// no-download/no-upload/single, timeout, source, profile, theme, format, bool round-tripping via
-// `--flag=false`) is already covered through `resolve()` by `resolve_sets_output_flags_from_cli`,
-// the "Precedence: real flags + TOML" suite, and the TLS/termination-policy tests below; the
-// server/exclude id case is rewritten below in the ServerSelection section.
 
 // ==================== OutputConfig Tests ====================
 
@@ -1203,11 +1027,6 @@ fn test_server_selection_both() {
     assert_eq!(selection.exclude_ids.len(), 1);
 }
 
-// Deleted: `test_server_selection_from_source_empty`, `_with_servers`, `_with_excludes` — all
-// called `ServerSelection::from_source(&source.servers)` directly on a hand-built `ConfigSource`.
-// Rewritten below against `resolve()`, exercising the repeated `--server`/`--exclude` flags
-// through the real CLI parser and the public `server_ids()`/`exclude_ids()` getters.
-
 #[test]
 fn resolve_collects_repeated_server_and_exclude_flags() {
     let (config, _) = resolve(&[], "");
@@ -1402,14 +1221,6 @@ fn test_should_save_history_verbose_detailed() {
     config.output.format = Some(Format::Detailed);
     assert!(config.should_save_history());
 }
-
-// Deleted: "validate_and_report Tests" (`test_validate_and_report_with_file_config`,
-// `_invalid_profile`, `_invalid_file_config`) — each built a `ConfigSource` directly and called
-// `Config::from_source`/`validate_and_report` on it. `resolve()` calls `validate_and_report`
-// internally, so its behavior is already exercised by every `resolve()`-based test in this file;
-// these three cases specifically duplicate `precedence_defaults_apply_when_nothing_is_set` (valid,
-// no warnings), `resolve_reports_an_unknown_profile_flag_once` (invalid CLI profile -> one
-// warning, still valid), and `test_validate_config_invalid_profile` (invalid file profile -> error).
 
 // ==================== Config Defaults Tests ====================
 
@@ -1854,4 +1665,42 @@ fn known_keys_are_never_reported_as_unknown() {
     let typo = parse_config_file("fromat = \"json\"");
     assert!(typo.report.valid);
     assert!(typo.report.warnings[0].contains("'fromat'"));
+}
+
+// ==================== Sharing, resolved from real flags/TOML ====================
+
+#[test]
+fn cli_share_endpoint_wins_over_the_file() {
+    let (config, _) = resolve(
+        &["--share", "--share-endpoint=https://cli.example"],
+        "share_endpoint = \"https://file.example\"",
+    );
+    assert_eq!(config.share().mode, Some(crate::cli::ShareMode::Auto));
+    assert_eq!(
+        config.share().endpoint.as_deref(),
+        Some("https://cli.example")
+    );
+}
+
+#[test]
+fn file_supplies_share_defaults_but_never_enables_sharing() {
+    let (config, _) = resolve(
+        &[],
+        r#"
+            share_endpoint = " https://file.example "
+            share_anonymize = true
+            share_sign_key = "keys/signing"
+        "#,
+    );
+    let share = config.share();
+    assert_eq!(share.mode, None);
+    assert_eq!(share.endpoint.as_deref(), Some("https://file.example"));
+    assert!(share.anonymize);
+    assert_eq!(share.sign_key, Some(PathBuf::from("keys/signing")));
+}
+
+#[test]
+fn blank_share_endpoint_is_treated_as_unset() {
+    let (config, _) = resolve(&[], "share_endpoint = \"   \"");
+    assert_eq!(config.share().endpoint, None);
 }
