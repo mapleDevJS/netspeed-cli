@@ -926,10 +926,9 @@ mod tests {
             "--no-download",
             "--minimal",
         ]);
-        let config = crate::config::Config::from_source_with_file(
-            &crate::config::ConfigSource::from_args(&args),
-            None,
-        );
+        let config = crate::config::resolve(&args, &crate::config::ConfigFile::Ignored)
+            .unwrap()
+            .config;
         let orch = Orchestrator::from_config_with_storage(
             config,
             crate::orchestrator::EarlyExitFlags::from_args(&args),
@@ -994,14 +993,14 @@ mod tests {
             lon: 0.0,
             distance: 0.0,
         };
-        let config = crate::config::Config::from_source(&crate::config::ConfigSource {
-            output: crate::config::OutputSource {
-                quiet: Some(true),
+        let config = crate::config::Config {
+            output: crate::config::OutputConfig {
+                quiet: true,
                 format: Some(crate::config::Format::Compact),
                 ..Default::default()
             },
             ..Default::default()
-        });
+        };
         let storage = Arc::new(crate::storage::MockStorage::new());
         let orch = Orchestrator::from_config_with_storage(
             config,

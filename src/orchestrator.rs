@@ -468,7 +468,7 @@ impl Orchestrator {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::{ConfigSource, OutputSource};
+    use crate::config::OutputConfig;
 
     struct ResultPhaseRunner;
 
@@ -547,8 +547,7 @@ mod tests {
         assert_eq!(report.server.name, "test server");
     }
 
-    fn orch_from_source(source: &ConfigSource, early_exit: EarlyExitFlags) -> Orchestrator {
-        let config = Config::from_source(source);
+    fn orch_from_config(config: Config, early_exit: EarlyExitFlags) -> Orchestrator {
         Orchestrator::from_config(config, early_exit).unwrap()
     }
 
@@ -564,89 +563,83 @@ mod tests {
 
     #[test]
     fn test_orchestrator_creation() {
-        let source = ConfigSource::default();
-        let config = Config::from_source(&source);
-        let orch = Orchestrator::from_config(config, default_early_exit());
+        let orch = Orchestrator::from_config(Config::default(), default_early_exit());
         assert!(orch.is_ok());
     }
 
     #[test]
     fn test_is_verbose_default() {
-        let source = ConfigSource::default();
-        let orch = orch_from_source(&source, default_early_exit());
+        let orch = orch_from_config(Config::default(), default_early_exit());
         assert!(orch.is_verbose());
     }
 
     #[test]
     fn test_is_verbose_quiet() {
-        let source = ConfigSource {
-            output: OutputSource {
-                quiet: Some(true),
+        let config = Config {
+            output: OutputConfig {
+                quiet: true,
                 ..Default::default()
             },
             ..Default::default()
         };
-        let orch = orch_from_source(&source, default_early_exit());
+        let orch = orch_from_config(config, default_early_exit());
         assert!(!orch.is_verbose());
     }
 
     #[test]
     fn live_progress_respects_explicit_disable_and_machine_formats() {
-        let config = Config::from_source(&ConfigSource::default());
         let mut flags = default_early_exit();
         flags.no_live_ui = true;
-        let orch = Orchestrator::from_config(config, flags).unwrap();
+        let orch = Orchestrator::from_config(Config::default(), flags).unwrap();
         assert!(!orch.is_progress_enabled());
 
-        let source = ConfigSource {
-            output: OutputSource {
+        let config = Config {
+            output: OutputConfig {
                 format: Some(crate::config::Format::Json),
                 ..Default::default()
             },
             ..Default::default()
         };
-        let orch = orch_from_source(&source, default_early_exit());
+        let orch = orch_from_config(config, default_early_exit());
         assert!(!orch.is_progress_enabled());
 
-        let source = ConfigSource {
-            output: OutputSource {
-                minimal: Some(true),
+        let config = Config {
+            output: OutputConfig {
+                minimal: true,
                 ..Default::default()
             },
             ..Default::default()
         };
-        let orch = orch_from_source(&source, default_early_exit());
+        let orch = orch_from_config(config, default_early_exit());
         assert!(!orch.is_progress_enabled());
     }
 
     #[test]
     fn test_is_simple_mode_default() {
-        let source = ConfigSource::default();
-        let orch = orch_from_source(&source, default_early_exit());
+        let orch = orch_from_config(Config::default(), default_early_exit());
         assert!(!orch.is_simple_mode());
     }
 
     #[test]
     fn test_is_simple_mode_simple() {
-        let source = ConfigSource {
-            output: OutputSource {
-                simple: Some(true),
+        let config = Config {
+            output: OutputConfig {
+                simple: true,
                 ..Default::default()
             },
             ..Default::default()
         };
-        let orch = orch_from_source(&source, default_early_exit());
+        let orch = orch_from_config(config, default_early_exit());
         assert!(orch.is_simple_mode());
     }
 
     #[test]
     fn test_dry_run_succeeds() {
-        let source = ConfigSource::default();
         let early_exit = EarlyExitFlags {
             dry_run: true,
             ..default_early_exit()
         };
-        let orch = orch_from_source(&source, early_exit);
+        let orch = orch_from_config(Config::default(), early_exit);
         orch.run_dry_run();
     }
 
@@ -741,18 +734,18 @@ mod tests {
     // run_dry_run branch coverage — one test per conditional field.
     // We don't capture stderr; the goal is to exercise each branch without panic.
     fn dry_run_orch(
-        output: OutputSource,
-        test: crate::config::TestSource,
-        network: crate::config::NetworkSource,
+        output: OutputConfig,
+        test: crate::config::TestSelection,
+        network: crate::config::NetworkConfig,
     ) -> Orchestrator {
-        let source = ConfigSource {
+        let config = Config {
             output,
             test,
             network,
             ..Default::default()
         };
-        orch_from_source(
-            &source,
+        orch_from_config(
+            config,
             EarlyExitFlags {
                 dry_run: true,
                 ..default_early_exit()
@@ -770,8 +763,8 @@ mod tests {
     #[test]
     fn test_dry_run_quiet_branch() {
         let orch = dry_run_orch(
-            OutputSource {
-                quiet: Some(true),
+            OutputConfig {
+                quiet: true,
                 ..Default::default()
             },
             Default::default(),
@@ -784,8 +777,8 @@ mod tests {
     fn test_dry_run_no_download_branch() {
         let orch = dry_run_orch(
             Default::default(),
-            crate::config::TestSource {
-                no_download: Some(true),
+            crate::config::TestSelection {
+                no_download: true,
                 ..Default::default()
             },
             Default::default(),
@@ -797,8 +790,8 @@ mod tests {
     fn test_dry_run_no_upload_branch() {
         let orch = dry_run_orch(
             Default::default(),
-            crate::config::TestSource {
-                no_upload: Some(true),
+            crate::config::TestSelection {
+                no_upload: true,
                 ..Default::default()
             },
             Default::default(),
@@ -810,8 +803,8 @@ mod tests {
     fn test_dry_run_single_stream_branch() {
         let orch = dry_run_orch(
             Default::default(),
-            crate::config::TestSource {
-                single: Some(true),
+            crate::config::TestSelection {
+                single: true,
                 ..Default::default()
             },
             Default::default(),
@@ -825,7 +818,7 @@ mod tests {
         let orch = dry_run_orch(
             Default::default(),
             Default::default(),
-            crate::config::NetworkSource {
+            crate::config::NetworkConfig {
                 source: Some("127.0.0.1:0".to_string()),
                 ..Default::default()
             },
@@ -839,7 +832,7 @@ mod tests {
         let orch = dry_run_orch(
             Default::default(),
             Default::default(),
-            crate::config::NetworkSource {
+            crate::config::NetworkConfig {
                 tls_version: Some("1.3".to_string()),
                 ..Default::default()
             },
@@ -853,8 +846,8 @@ mod tests {
         let orch = dry_run_orch(
             Default::default(),
             Default::default(),
-            crate::config::NetworkSource {
-                pin_certs: Some(true),
+            crate::config::NetworkConfig {
+                pin_certs: true,
                 ..Default::default()
             },
         );
