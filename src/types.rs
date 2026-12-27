@@ -930,6 +930,9 @@ mod tests {
         assert!(result.ping_samples.is_some());
         assert!(result.download_cv.is_some());
         assert!(result.download_ci_95.is_some());
+        // Mean 11, standard error 1, t(df=1) = 12.706.
+        let (lower, upper) = result.ping_ci_95.unwrap();
+        assert!((lower - -1.706).abs() < 1e-9 && (upper - 23.706).abs() < 1e-9);
         assert!(result.test_id.is_some());
     }
 
