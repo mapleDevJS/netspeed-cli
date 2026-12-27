@@ -150,8 +150,10 @@ async fn pty_fixture_child() {
             "30",
         ])
     };
-    let orchestrator = Orchestrator::new(args, None)
-        .expect("fixture configuration should be valid")
+    let resolved = netspeed_cli::config::resolve(&args, &netspeed_cli::config::ConfigFile::Ignored)
+        .expect("fixture configuration should be valid");
+    let orchestrator = Orchestrator::from_resolved(&args, resolved.config)
+        .expect("fixture orchestrator should build")
         .with_services(FixtureServices {
             server: FixtureServerService {
                 client: reqwest::Client::new(),

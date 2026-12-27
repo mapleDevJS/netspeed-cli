@@ -4,8 +4,8 @@
 
 use std::path::PathBuf;
 
-use super::{File, ShareSource};
-use crate::cli::ShareMode;
+use super::File;
+use crate::cli::{Args, ShareMode};
 
 /// Result-sharing configuration (CLI over config file).
 ///
@@ -27,21 +27,20 @@ pub struct ShareConfig {
 }
 
 impl ShareConfig {
-    /// Merge CLI input with the config file.
-    #[must_use]
-    pub(crate) fn from_source(source: &ShareSource, file: &File) -> Self {
+    /// Merge flags with the config file.
+    pub(super) fn merge(args: &Args, file: &File) -> Self {
         Self {
-            mode: source.mode,
-            endpoint: source
-                .endpoint
+            mode: args.share,
+            endpoint: args
+                .share_endpoint
                 .clone()
                 .or_else(|| file.share_endpoint.clone())
                 .map(|e| e.trim().to_string())
                 .filter(|e| !e.is_empty()),
-            out: source.out.clone(),
-            anonymize: source.anonymize || file.share_anonymize.unwrap_or(false),
-            sign_key: source
-                .sign_key
+            out: args.share_out.clone(),
+            anonymize: args.share_anonymize || file.share_anonymize.unwrap_or(false),
+            sign_key: args
+                .share_sign_key
                 .clone()
                 .or_else(|| file.share_sign_key.as_ref().map(PathBuf::from)),
         }
@@ -144,49 +143,5 @@ mod tests {
         assert!(!ok("not a url"));
         assert!(!ok("https://user:pass@share.example"));
         assert!(!ok("http://localhost.evil.example"));
-    }
-
-    #[test]
-    fn cli_endpoint_wins_over_file() {
-        let source = ShareSource {
-            mode: Some(ShareMode::Auto),
-            endpoint: Some("https://cli.example".into()),
-            ..Default::default()
-        };
-        let file = File {
-            share_endpoint: Some("https://file.example".into()),
-            ..Default::default()
-        };
-        assert_eq!(
-            ShareConfig::from_source(&source, &file).endpoint.as_deref(),
-            Some("https://cli.example")
-        );
-    }
-
-    #[test]
-    fn file_supplies_defaults_but_never_enables_sharing() {
-        let file = File {
-            share_endpoint: Some(" https://file.example ".into()),
-            share_anonymize: Some(true),
-            share_sign_key: Some("keys/signing".into()),
-            ..Default::default()
-        };
-        let merged = ShareConfig::from_source(&ShareSource::default(), &file);
-        assert_eq!(merged.mode, None);
-        assert_eq!(merged.endpoint.as_deref(), Some("https://file.example"));
-        assert!(merged.anonymize);
-        assert_eq!(merged.sign_key, Some(PathBuf::from("keys/signing")));
-    }
-
-    #[test]
-    fn blank_endpoint_is_treated_as_unset() {
-        let file = File {
-            share_endpoint: Some("   ".into()),
-            ..Default::default()
-        };
-        assert_eq!(
-            ShareConfig::from_source(&ShareSource::default(), &file).endpoint,
-            None
-        );
     }
 }

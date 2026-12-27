@@ -73,12 +73,13 @@ CLI flags > config file > built-in defaults
 Mergeable boolean CLI flags use tri-state parsing to distinguish omitted
 options from explicitly enabled or disabled values.
 
-`config::resolve` is the entry point: it takes the parsed flags and where to find
-the config file, and returns a usable configuration with its messages, or the
-reason to stop. It also checks the rules between options: `--source` and
-`--probe-url` require `--protocol http`, and the server and Probe URLs must be
-valid. The orchestrator relies on this; it checks only the share settings itself.
-It prints nothing; the CLI prints the messages. Library runs use no config file.
+`config::resolve` is the only way to build a configuration from flags and a file:
+it takes the parsed flags and where to find the config file, and returns a usable
+configuration with its messages, or the reason to stop. It also checks the rules
+between options: `--source` and `--probe-url` require `--protocol http`, and the
+server and Probe URLs must be valid. The orchestrator relies on this; it checks
+only the share settings itself. `config::resolve` prints nothing; the CLI prints
+the messages. Library runs use no config file.
 
 The formatter modules
 render structured results into human-readable and machine-readable formats;
@@ -114,7 +115,7 @@ deterministic bytes that are hashed, `sign.rs` adds an optional Ed25519 signatur
 `report.rs` renders the self-contained HTML report, and `upload.rs` posts to a
 user-configured result service (`docs/SHARE_SERVER.md`). Server host and ISP are
 carried in a `ShareContext` rather than `TestResult`, so default output is
-unchanged. Share settings are validated in `Orchestrator::new`, so a bad
+unchanged. Share settings are validated while the orchestrator is built, so a bad
 `--share=url` fails before a test starts.
 
 `--server-url` (hidden) replaces speedtest.net discovery with one explicit server

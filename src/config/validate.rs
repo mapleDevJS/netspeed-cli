@@ -166,7 +166,7 @@ pub(super) fn validate_tls_version_config(version: &str) -> Result<(), String> {
 }
 
 /// Validate the entire file config structure.
-pub fn validate_config(file_config: &File) -> ValidationResult {
+pub(super) fn validate_config(file_config: &File) -> ValidationResult {
     let mut result = ValidationResult::ok();
 
     if let Some(ref profile) = file_config.profile {
@@ -212,7 +212,7 @@ pub fn validate_config(file_config: &File) -> ValidationResult {
 
 /// Get the configuration file path (also used by orchestrator for --show-config-path).
 ///
-/// A config directory that cannot be created is reported by [`read_config_file`].
+/// A config directory that cannot be created is reported by [`resolve`](super::resolve()).
 #[must_use]
 pub fn get_config_path_internal() -> Option<PathBuf> {
     standard_config_path().map(|(path, _)| path)
@@ -230,7 +230,7 @@ fn standard_config_path() -> Option<(PathBuf, Option<String>)> {
 
 /// A config file's usable settings, and what was wrong with the rest.
 #[derive(Debug, Clone)]
-pub struct LoadedFile {
+pub(super) struct LoadedFile {
     /// Settings that parsed. Invalid values are left unset.
     pub file: File,
     /// One error per invalid value and one warning per unknown key.
@@ -265,8 +265,7 @@ impl LoadedFile {
 /// Parse config file text, dropping only the keys whose values are invalid.
 ///
 /// An invalid TLS setting also sets [`LoadedFile::invalid_tls_setting`].
-#[must_use]
-pub fn parse_config_file(content: &str) -> LoadedFile {
+pub(super) fn parse_config_file(content: &str) -> LoadedFile {
     use serde::Deserialize as _;
 
     let table = match content.parse::<toml::Table>() {
@@ -321,8 +320,7 @@ pub fn parse_config_file(content: &str) -> LoadedFile {
 }
 
 /// Read the config file from the standard path. A missing file is not a problem.
-#[must_use]
-pub fn read_config_file() -> LoadedFile {
+pub(super) fn read_config_file() -> LoadedFile {
     let empty = LoadedFile::from(File::default());
     let Some((path, problem)) = standard_config_path() else {
         return empty;
@@ -347,15 +345,4 @@ pub(super) fn read_config_file_at(path: &Path) -> LoadedFile {
             path.display()
         )),
     }
-}
-
-/// Load the configuration file from the standard path, ignoring invalid values.
-///
-/// Returns `None` if there is no config file. Use [`read_config_file`] to also receive
-/// what was wrong with it.
-pub fn load_config_file() -> Option<File> {
-    if !standard_config_path()?.0.exists() {
-        return None;
-    }
-    Some(read_config_file().file)
 }

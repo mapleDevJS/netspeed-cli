@@ -576,6 +576,12 @@ fn valid_source_addresses_succeed_without_network() {
     }
 }
 
+/// What the flags alone resolve to, without a config file.
+fn resolved(args: &netspeed_cli::cli::Args) -> netspeed_cli::config::Config {
+    use netspeed_cli::config::{ConfigFile, resolve};
+    resolve(args, &ConfigFile::Ignored).unwrap().config
+}
+
 #[test]
 fn repeated_server_filters_reach_runtime_configuration() {
     use clap::Parser;
@@ -589,7 +595,7 @@ fn repeated_server_filters_reach_runtime_configuration() {
         "9999",
     ])
     .unwrap();
-    let config = netspeed_cli::config::Config::from_args(&args);
+    let config = resolved(&args);
     assert_eq!(config.server_ids(), &["1234", "5678"]);
     assert_eq!(config.exclude_ids(), &["9999"]);
 }
@@ -597,18 +603,18 @@ fn repeated_server_filters_reach_runtime_configuration() {
 #[test]
 fn legacy_format_aliases_and_explicit_precedence_are_preserved() {
     use clap::Parser;
-    use netspeed_cli::config::{Config, Format};
+    use netspeed_cli::config::Format;
     for (flag, expected) in [
         ("--json", Format::Json),
         ("--csv", Format::Csv),
         ("--simple", Format::Simple),
     ] {
         let args = netspeed_cli::cli::Args::try_parse_from(["netspeed-cli", flag]).unwrap();
-        assert_eq!(Config::from_args(&args).format(), Some(expected));
+        assert_eq!(resolved(&args).format(), Some(expected));
         let args =
             netspeed_cli::cli::Args::try_parse_from(["netspeed-cli", flag, "--format", "compact"])
                 .unwrap();
-        assert_eq!(Config::from_args(&args).format(), Some(Format::Compact));
+        assert_eq!(resolved(&args).format(), Some(Format::Compact));
     }
 }
 

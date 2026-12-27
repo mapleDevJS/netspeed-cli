@@ -8,11 +8,12 @@
 use std::path::PathBuf;
 
 use super::validate::{
-    LoadedFile, read_config_file, read_config_file_at, validate_tls_version_config,
+    LoadedFile, read_config_file, read_config_file_at, validate_config, validate_tls_version_config,
 };
-use super::{Config, ConfigSource, File, ValidationResult};
-use crate::cli::TransportType;
+use super::{Config, File, ValidationResult};
+use crate::cli::{Args, TransportType};
 use crate::error::Error;
+use crate::profiles::UserProfile;
 
 /// Where [`resolve`] looks for the config file.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,28 +65,18 @@ pub struct Rejected {
 /// assert_eq!(resolved.config.timeout(), 30);
 /// assert!(resolved.report.valid);
 /// ```
-pub fn resolve(args: &crate::cli::Args, file: &ConfigFile) -> Result<Resolved, Box<Rejected>> {
-    let loaded = match file {
-        ConfigFile::Standard => read_config_file(),
-        ConfigFile::At(path) => read_config_file_at(path),
-        ConfigFile::Ignored => File::default().into(),
-    };
-    resolve_loaded(args, loaded)
-}
-
-/// [`resolve`] for a file that was already read.
-pub(crate) fn resolve_loaded(
-    args: &crate::cli::Args,
-    loaded: LoadedFile,
-) -> Result<Resolved, Box<Rejected>> {
+pub fn resolve(args: &Args, file: &ConfigFile) -> Result<Resolved, Box<Rejected>> {
     let LoadedFile {
         file,
         report,
         invalid_tls_setting,
-    } = loaded;
-    let source = ConfigSource::from_args(args);
-    let config = Config::from_source_with_file(&source, Some(file.clone()));
-    let report = report.merge(config.validate_and_report(&source, Some(file)));
+    } = match file {
+        ConfigFile::Standard => read_config_file(),
+        ConfigFile::At(path) => read_config_file_at(path),
+        ConfigFile::Ignored => File::default().into(),
+    };
+    let config = Config::merge(args, &file);
+    let report = with_profile_flag_warning(report.merge(validate_config(&file)), args);
 
     let checked = if invalid_tls_setting {
         Err(Error::context(
@@ -106,6 +97,17 @@ pub(crate) fn resolve_loaded(
             report,
             config,
         })),
+    }
+}
+
+/// Add a warning if `--profile` names no known profile.
+fn with_profile_flag_warning(report: ValidationResult, args: &Args) -> ValidationResult {
+    match &args.profile {
+        Some(name) if UserProfile::validate(name).is_err() => report.with_warning(format!(
+            "Unknown profile '{name}'. Valid options: {}. Using 'power-user'.",
+            UserProfile::VALID_NAMES.join(", ")
+        )),
+        _ => report,
     }
 }
 

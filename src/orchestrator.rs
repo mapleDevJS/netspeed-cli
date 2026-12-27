@@ -128,24 +128,6 @@ impl Orchestrator {
         self.config.config()
     }
 
-    /// Create a new orchestrator from CLI arguments and an already parsed config file,
-    /// printing configuration messages to stderr.
-    pub fn new(
-        args: crate::cli::Args,
-        file_config: Option<crate::config::File>,
-    ) -> Result<Self, Error> {
-        let loaded = file_config.unwrap_or_default().into();
-        let (config, report, error) = match crate::config::resolve::resolve_loaded(&args, loaded) {
-            Ok(resolved) => (resolved.config, resolved.report, None),
-            Err(rejected) => (rejected.config, rejected.report, Some(rejected.error)),
-        };
-        crate::bin_errors::print_config_messages(&report);
-        match error {
-            Some(error) => Err(error),
-            None => Self::from_resolved(&args, config),
-        }
-    }
-
     /// Create a new orchestrator from a configuration that [`crate::config::resolve()`]
     /// accepted for `args`.
     pub fn from_resolved(args: &crate::cli::Args, config: Config) -> Result<Self, Error> {
@@ -687,12 +669,17 @@ mod tests {
         assert_eq!(loaded.len(), 1);
     }
 
+    /// Set up a run the way the CLI does, without a config file.
+    fn from_flags(flags: &[&str]) -> Result<Orchestrator, Error> {
+        use clap::Parser as _;
+        let args = crate::cli::Args::parse_from([&["netspeed-cli"], flags].concat());
+        let resolved = crate::config::resolve(&args, &crate::config::ConfigFile::Ignored).unwrap();
+        Orchestrator::from_resolved(&args, resolved.config)
+    }
+
     #[test]
     fn share_url_without_endpoint_fails_before_any_test_runs() {
-        use clap::Parser as _;
-        let args = crate::cli::Args::parse_from(["netspeed-cli", "--share=url"]);
-        // Isolate from any config file on the machine running the tests.
-        let error = Orchestrator::new(args, Some(crate::config::File::default()))
+        let error = from_flags(&["--share=url"])
             .err()
             .expect("--share=url without an endpoint must be rejected up front");
         assert!(
@@ -706,28 +693,18 @@ mod tests {
 
     #[test]
     fn share_with_insecure_endpoint_is_rejected_up_front() {
-        use clap::Parser as _;
-        let args = crate::cli::Args::parse_from([
-            "netspeed-cli",
-            "--share",
-            "--share-endpoint",
-            "http://share.example",
-        ]);
-        assert!(Orchestrator::new(args, Some(crate::config::File::default())).is_err());
+        assert!(from_flags(&["--share", "--share-endpoint", "http://share.example"]).is_err());
     }
 
     #[test]
     fn plain_run_never_requests_sharing() {
-        use clap::Parser as _;
-        let args = crate::cli::Args::parse_from(["netspeed-cli"]);
-        let orch = Orchestrator::new(args, Some(crate::config::File::default())).unwrap();
+        let orch = from_flags(&[]).unwrap();
         assert_eq!(orch.config().share().mode, None);
     }
 
     #[test]
     fn test_orchestrator_exposes_services() {
-        let args = crate::cli::Args::default();
-        let orch = Orchestrator::new(args, None).unwrap();
+        let orch = from_flags(&[]).unwrap();
         let _services = orch.services();
     }
 

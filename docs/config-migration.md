@@ -29,18 +29,31 @@ An explicit flag now always beats the file. Before, `--timeout 10`, `--theme dar
 ### Rust code
 
 [`api`](https://docs.rs/netspeed-cli/latest/netspeed_cli/api/) is unchanged and no longer reads the
-user's config file. If you use the unsupported modules directly:
+user's config file. If you use the unsupported modules directly, `config::resolve` is now the only
+function that builds a configuration from flags and a file:
+
+```rust
+// Before
+let config = Config::from_args(&args);
+// Now. `ConfigFile::At(path)` reads another file and `ConfigFile::Ignored` reads none.
+let resolved = resolve(&args, &ConfigFile::Standard).map_err(|rejected| rejected.error)?;
+let config = resolved.config; // `resolved.report` holds the messages to show
+```
+
+On failure, `resolve` returns a `Rejected`, which holds the `error` and the messages.
 
 | Item | Change |
 |------|--------|
 | `cli::Args` fields `timeout`, `theme`, `csv_delimiter`, `protocol`, `no_emoji` | Now `Option`; wrap the value in `Some`, or use `None` for "not given" |
-| `config::OutputSource` fields `theme`, `csv_delimiter`; `config::NetworkSource` field `timeout` | Now `Option`, as above |
+| `config::ConfigSource`, `OutputSource`, `TestSource`, `NetworkSource`, `ServerSource`, `ShareSource`, and the module `config::source` | Removed. Set the fields of `cli::Args` and call `config::resolve`. A `config::Config` filled in by hand still works for `http::Settings` and output, but skips validation |
+| `config::Config::from_args`, `from_args_with_file`, `from_source`, `validate_and_report` | Removed. Use `config::resolve`, which also validates |
+| `config::load_config_file`, `config::validate_config` | Removed. `config::resolve` reads and validates the file |
+| `orchestrator::Orchestrator::new` | Removed. Pass the `Config` from `config::resolve` to `Orchestrator::from_resolved` and print the messages yourself |
 | `config::File` | New fields `format`, `quiet`, `no_emoji` |
-| `config::OutputSource`, `config::OutputConfig` | New field `no_emoji` |
+| `config::OutputConfig` | New field `no_emoji` |
 | `bin_errors::machine_error_format` | Takes the resolved `Config` instead of `Args`. Get one from the new `config::resolve` |
-| `config::Config::validate_and_report` | `None` now means "no file"; it no longer reads the file itself |
-| `config::load_config_file`, `config::Config::from_args`, `config::Config::from_source`, `config::get_config_path_internal`, `http::create_client` | No longer print warnings. Get the messages from `config::resolve` |
-| `orchestrator::Orchestrator::from_resolved` | Expects a `Config` that `config::resolve` accepted; it does not repeat the option rules |
+| `config::get_config_path_internal`, `http::create_client` | No longer print warnings. Get the messages from `config::resolve` |
+| `orchestrator::Orchestrator::from_resolved` | New. Expects a `Config` that `config::resolve` accepted; it does not repeat the option rules |
 
 ## v0.8.0 → v0.9.0
 
