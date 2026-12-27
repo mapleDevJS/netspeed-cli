@@ -8,7 +8,7 @@ while IFS= read -r git_variable; do
 done < <(git rev-parse --local-env-vars)
 # The outermost invocation owns the timing file and prints the table when it exits.
 if [[ -z "${NETSPEED_TIMINGS_FILE:-}" ]]; then
-  NETSPEED_TIMINGS_FILE="$(mktemp)"
+  NETSPEED_TIMINGS_FILE="$(mktemp "${TMPDIR:-/tmp}/netspeed-timings.XXXXXX")"
   export NETSPEED_TIMINGS_FILE
   trap 'bash scripts/stage-timer.sh report; rm -f "$NETSPEED_TIMINGS_FILE"' EXIT
 fi

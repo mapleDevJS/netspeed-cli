@@ -50,7 +50,7 @@ if [[ -z "${SHA256}" ]]; then
     exit 1
 fi
 
-TMP_FILE="$(mktemp)"
+TMP_FILE="$(mktemp "${TMPDIR:-/tmp}/render-homebrew-formula.XXXXXX")"
 trap 'rm -f "${TMP_FILE}"' EXIT
 sed \
     -e '/^[[:space:]]*version "/d' \

@@ -13,7 +13,7 @@ elif [[ "$rc" -ne 0 ]]; then
   exit "$rc"
 fi
 reference_sha="$(git rev-parse --verify "${1:-main}^{commit}")"
-reference_dir="$(mktemp -d)"
+reference_dir="$(mktemp -d "${TMPDIR:-/tmp}/bench-compare.XXXXXX")"
 trap 'rm -rf "$reference_dir"' EXIT
 git archive "$reference_sha" | tar -x -C "$reference_dir"
 target_root="$PWD/target/local-ci-bench"

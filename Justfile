@@ -59,7 +59,7 @@ qa-full:
 ci-local:
 	#!/usr/bin/env bash
 	set -euo pipefail
-	export NETSPEED_TIMINGS_FILE="$(mktemp)"
+	export NETSPEED_TIMINGS_FILE="$(mktemp "${TMPDIR:-/tmp}/netspeed-timings.XXXXXX")"
 	trap 'bash scripts/stage-timer.sh report; rm -f "$NETSPEED_TIMINGS_FILE"' EXIT
 	bash scripts/check-local-ci-tools.sh
 	just qa-full
