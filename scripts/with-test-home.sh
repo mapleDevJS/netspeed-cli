@@ -10,7 +10,7 @@ case "$(uname -s)" in
 esac
 # Cargo and rustup find their own folders through HOME unless told otherwise.
 export CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}" RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}"
-test_home="$(mktemp -d)"
+test_home="$(mktemp -d "${TMPDIR:-/tmp}/netspeed-test-home.XXXXXX")"
 trap 'rm -rf "$test_home"' EXIT
 export HOME="$test_home"
 unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME
