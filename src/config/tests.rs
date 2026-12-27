@@ -4,381 +4,119 @@ use super::*;
 use crate::cli::Args;
 use clap::Parser;
 
-// ==================== ConfigSource Tests ====================
+// ==================== Resolved from real flags/TOML (replaces ConfigSource tests) ====================
+//
+// Deleted from this file: the "ConfigSource Tests" section (`test_config_source_from_args_list_flag`,
+// `_quiet_flag`, `_minimal_flag`, `_bytes_flag`, `_json_flag`, `_csv_flag`, `_simple_flag`,
+// `_csv_header_flag`, `_csv_delimiter`, `test_config_source_strict_config`) — each asserted only that
+// `ConfigSource` copied a CLI flag onto itself, never that the flag reached the final `Config`.
+//
+// Also deleted from the "Config Creation Tests" section:
+// - `test_config_from_source_with_none_file` duplicated `precedence_defaults_apply_when_nothing_is_set`.
+// - `test_config_from_source_strict_mode` duplicated the `--strict-config` behavior already covered by
+//   `resolve_rejects_invalid_values_only_in_strict_mode`.
+// - `test_config_from_args_timeout_from_file` / `_timeout_cli_overrides_file` duplicated
+//   `precedence_flag_equal_to_the_default_beats_the_file`.
+// - `test_config_from_source_with_file_profile`, `test_config_from_args_strict_from_file` and
+//   `test_config_from_args_custom_user_agent` each checked one of profile/strict/custom_user_agent
+//   read from the file in isolation; consolidated below into
+//   `resolve_reads_profile_strict_and_user_agent_from_the_file`, which checks all three through
+//   `resolve` in one pass.
 
 #[test]
-fn test_config_source_from_args_list_flag() {
-    let args = Args::parse_from(["netspeed-cli", "--list"]);
-    let source = ConfigSource::from_args(&args);
-    assert!(source.output.list);
+fn resolve_sets_output_flags_from_cli() {
+    let (config, _) = resolve(
+        &[
+            "--list",
+            "--quiet",
+            "--minimal",
+            "--bytes",
+            "--csv-header",
+            "--csv-delimiter",
+            ";",
+            "--single",
+            "--source",
+            "0.0.0.0",
+        ],
+        "",
+    );
+    assert!(config.list());
+    assert!(config.quiet());
+    assert!(config.minimal());
+    assert!(config.bytes());
+    assert!(config.csv_header());
+    assert_eq!(config.csv_delimiter(), ';');
+    assert!(config.single());
+    assert_eq!(config.source(), Some("0.0.0.0"));
 }
 
 #[test]
-fn test_config_source_from_args_quiet_flag() {
-    let args = Args::parse_from(["netspeed-cli", "--quiet"]);
-    let source = ConfigSource::from_args(&args);
-    assert_eq!(source.output.quiet, Some(true));
-}
-
-#[test]
-fn test_config_source_from_args_minimal_flag() {
-    let args = Args::parse_from(["netspeed-cli", "--minimal"]);
-    let source = ConfigSource::from_args(&args);
-    assert_eq!(source.output.minimal, Some(true));
-}
-
-#[test]
-fn test_config_source_strict_config() {
-    let args = Args::parse_from(["netspeed-cli", "--strict-config"]);
-    let source = ConfigSource::from_args(&args);
-    assert_eq!(source.strict_config, Some(true));
-}
-
-#[test]
-fn test_config_source_from_args_bytes_flag() {
-    let args = Args::parse_from(["netspeed-cli", "--bytes"]);
-    let source = ConfigSource::from_args(&args);
-    assert_eq!(source.output.bytes, Some(true));
-}
-
-#[test]
-fn test_config_source_from_args_json_flag() {
-    let args = Args::parse_from(["netspeed-cli", "--json"]);
-    let source = ConfigSource::from_args(&args);
-    assert_eq!(source.output.json, Some(true));
-}
-
-#[test]
-fn test_config_source_from_args_csv_flag() {
-    let args = Args::parse_from(["netspeed-cli", "--csv"]);
-    let source = ConfigSource::from_args(&args);
-    assert_eq!(source.output.csv, Some(true));
-}
-
-#[test]
-fn test_config_source_from_args_simple_flag() {
-    let args = Args::parse_from(["netspeed-cli", "--simple"]);
-    let source = ConfigSource::from_args(&args);
-    assert_eq!(source.output.simple, Some(true));
-}
-
-#[test]
-fn test_config_source_from_args_csv_header_flag() {
-    let args = Args::parse_from(["netspeed-cli", "--csv-header"]);
-    let source = ConfigSource::from_args(&args);
-    assert_eq!(source.output.csv_header, Some(true));
-}
-
-#[test]
-fn test_config_source_from_args_csv_delimiter() {
-    let args = Args::parse_from(["netspeed-cli", "--csv-delimiter", ";"]);
-    let source = ConfigSource::from_args(&args);
-    assert_eq!(source.output.csv_delimiter, Some(';'));
-}
-
-// ==================== Config Creation Tests ====================
-
-#[test]
-fn test_config_from_source_with_none_file() {
-    let source = ConfigSource::default();
-    let config = Config::from_source_with_file(&source, None);
-    // Should use defaults when no file config
-    assert!(!config.output.bytes);
-    assert_eq!(config.network.timeout, 10);
-}
-
-#[test]
-fn test_config_from_source_with_file_profile() {
-    let mut source = ConfigSource::default();
-    source.output.profile = Some("streamer".to_string());
-    let file_config = File::default();
-    let config = Config::from_source_with_file(&source, Some(file_config));
+fn resolve_reads_profile_strict_and_user_agent_from_the_file() {
+    let (config, validation) = resolve(
+        &[],
+        r#"
+            profile = "streamer"
+            strict = true
+            custom_user_agent = "MyAgent/1.0"
+        "#,
+    );
     assert_eq!(config.profile(), Some("streamer"));
-}
-
-#[test]
-fn test_config_from_source_strict_mode() {
-    let source = ConfigSource {
-        strict_config: Some(true),
-        ..Default::default()
-    };
-    let file_config = File::default();
-    let config = Config::from_source_with_file(&source, Some(file_config));
     assert!(config.strict());
-}
-
-#[test]
-fn test_config_from_args_strict_from_file() {
-    // Test strict mode from file config
-    let toml_content = "strict = true";
-    let file_config: File = toml::from_str(toml_content).unwrap();
-    let source = ConfigSource::default();
-    let config = Config::from_source_with_file(&source, Some(file_config));
-    assert!(config.strict());
-}
-
-#[test]
-fn test_config_from_args_timeout_from_file() {
-    // Test timeout from file config when CLI is default
-    let toml_content = "timeout = 60";
-    let file_config: File = toml::from_str(toml_content).unwrap();
-    let source = ConfigSource::default(); // timeout=10 (default)
-    let config = Config::from_source_with_file(&source, Some(file_config));
-    assert_eq!(config.timeout(), 60); // File should override default
-}
-
-#[test]
-fn test_config_from_args_timeout_cli_overrides_file() {
-    // Test CLI timeout overrides file config
-    let toml_content = "timeout = 60";
-    let file_config: File = toml::from_str(toml_content).unwrap();
-    let args = Args::parse_from(["netspeed-cli", "--timeout", "120"]);
-    let source = ConfigSource::from_args(&args);
-    let config = Config::from_source_with_file(&source, Some(file_config));
-    assert_eq!(config.timeout(), 120); // CLI should override file
-}
-
-#[test]
-fn test_config_from_args_custom_user_agent() {
-    let toml_content = "custom_user_agent = \"MyAgent/1.0\"";
-    let file_config: File = toml::from_str(toml_content).unwrap();
-    let source = ConfigSource::default();
-    let config = Config::from_source_with_file(&source, Some(file_config));
     assert_eq!(config.custom_user_agent(), Some("MyAgent/1.0"));
-}
-
-// ==================== OutputConfig::from_source Tests ====================
-
-#[test]
-fn test_output_config_from_source_theme_not_given() {
-    // When no CLI theme is given, use file theme
-    let source = OutputSource {
-        theme: None,
-        ..Default::default()
-    };
-    let file = File {
-        theme: Some("light".to_string()),
-        ..Default::default()
-    };
-    let merge_bool = |cli: Option<bool>, file: Option<bool>| cli.or(file).unwrap_or(false);
-    let output = OutputConfig::from_source(&source, &file, merge_bool);
-    // No source theme -> use file theme
-    assert_eq!(output.theme, Theme::Light);
+    assert!(validation.valid && validation.warnings.is_empty());
 }
 
 #[test]
-fn test_output_config_from_source_theme_cli_override() {
-    // A given CLI theme wins
-    let source = OutputSource {
-        theme: Some("light".to_string()),
-        ..Default::default()
-    };
-    let file = File {
-        theme: Some("high-contrast".to_string()),
-        ..Default::default()
-    };
-    let merge_bool = |cli: Option<bool>, file: Option<bool>| cli.or(file).unwrap_or(false);
-    let output = OutputConfig::from_source(&source, &file, merge_bool);
-    // Source theme is "light" -> use CLI theme, ignore file
-    assert_eq!(output.theme, Theme::Light);
+fn resolve_accepts_a_valid_profile_without_warning() {
+    let (config, validation) = resolve(&["--profile", "gamer"], "");
+    assert!(config.profile().is_some());
+    assert!(validation.valid);
+    assert!(validation.warnings.is_empty());
 }
 
 #[test]
-fn test_output_config_from_source_theme_invalid_file_theme() {
-    // When CLI theme is "dark" but file theme is invalid, use default
-    let source = OutputSource {
-        theme: None,
-        ..Default::default()
-    };
-    let file = File {
-        theme: Some("invalid_theme".to_string()),
-        ..Default::default()
-    };
-    let merge_bool = |cli: Option<bool>, file: Option<bool>| cli.or(file).unwrap_or(false);
-    let output = OutputConfig::from_source(&source, &file, merge_bool);
-    // Invalid file theme -> default
-    assert_eq!(output.theme, Theme::Dark);
+fn resolve_profile_from_cli_overrides_the_file() {
+    let (config, _) = resolve(&["--profile", "gamer"], "profile = \"streamer\"");
+    assert_eq!(config.profile(), Some("gamer"));
 }
 
-#[test]
-fn test_output_config_from_source_csv_delimiter_default() {
-    // When CLI delimiter is default ',', use file delimiter
-    let source = OutputSource::default(); // csv_delimiter = ','
-    let file = File {
-        csv_delimiter: Some(';'),
-        ..Default::default()
-    };
-    let merge_bool = |cli: Option<bool>, file: Option<bool>| cli.or(file).unwrap_or(false);
-    let output = OutputConfig::from_source(&source, &file, merge_bool);
-    assert_eq!(output.csv_delimiter, ';');
-}
+// ==================== Merge behavior, resolved from real flags/TOML ====================
+//
+// Deleted: the "OutputConfig::from_source Tests" (`test_output_config_from_source_theme_not_given`,
+// `_theme_cli_override`, `_theme_invalid_file_theme`, `_csv_delimiter_default`, `_csv_delimiter_cli_override`,
+// `_profile_merge`, `_profile_from_file`, `_format`), "TestSelection::from_source Tests"
+// (`test_test_selection_from_source_all_fields`, `_file_fallback`, `_both_none`), and
+// "NetworkConfig::from_source Tests" (`test_network_config_from_source_all_fields`,
+// `_timeout_file_fallback`, `_pin_certs_file_fallback`) sections. Each called the `OutputConfig` /
+// `TestSelection` / `NetworkConfig` `from_source` constructor directly with a hand-built
+// `OutputSource`/`TestSource`/`NetworkSource` and a bespoke `merge_bool` closure — testing the
+// `ConfigSource` bridge's own plumbing rather than observable `resolve()` behavior. The same
+// CLI > file > default precedence is proven generically by `merge_bool_test` (`test_tls_config_bool_merge`)
+// and `test_tls_config_string_merge_cli_takes_precedence`, and per-field by the theme/csv_delimiter/
+// timeout cases in `precedence_flag_equal_to_the_default_beats_the_file` and
+// `invalid_file_values_fall_back_one_by_one`. `test_network_config_from_source_ca_cert_file_fallback`
+// is kept below, rewritten against `resolve`, since ca_cert file-fallback wasn't covered elsewhere.
 
 #[test]
-fn test_output_config_from_source_csv_delimiter_cli_override() {
-    // When CLI delimiter is not default, use CLI
-    let source = OutputSource {
-        csv_delimiter: Some('|'),
-        ..Default::default()
-    };
-    let file = File {
-        csv_delimiter: Some(';'),
-        ..Default::default()
-    };
-    let merge_bool = |cli: Option<bool>, file: Option<bool>| cli.or(file).unwrap_or(false);
-    let output = OutputConfig::from_source(&source, &file, merge_bool);
-    assert_eq!(output.csv_delimiter, '|');
-}
+fn resolve_ca_cert_falls_back_to_the_file_and_the_cli_overrides_it() {
+    // `--ca-cert` validates that the file exists, so the file-based value (which isn't
+    // validated the same way) and the CLI override both need real paths on disk.
+    let dir = tempfile::tempdir().unwrap();
+    let file_cert = dir.path().join("file-cert.pem");
+    let cli_cert = dir.path().join("cli-cert.pem");
+    std::fs::write(&file_cert, "").unwrap();
+    std::fs::write(&cli_cert, "").unwrap();
+    let file_cert = file_cert.to_str().unwrap();
+    let cli_cert = cli_cert.to_str().unwrap();
 
-#[test]
-fn test_output_config_from_source_profile_merge() {
-    // Profile: CLI takes precedence over file
-    let source = OutputSource {
-        profile: Some("cli-profile".to_string()),
-        ..Default::default()
-    };
-    let file = File {
-        profile: Some("file-profile".to_string()),
-        ..Default::default()
-    };
-    let merge_bool = |cli: Option<bool>, file: Option<bool>| cli.or(file).unwrap_or(false);
-    let output = OutputConfig::from_source(&source, &file, merge_bool);
-    assert_eq!(output.profile, Some("cli-profile".to_string()));
-}
+    let (config, _) = resolve(&[], &format!("ca_cert = \"{file_cert}\""));
+    assert_eq!(config.ca_cert(), Some(file_cert));
 
-#[test]
-fn test_output_config_from_source_profile_from_file() {
-    // Profile: when CLI is None, use file
-    let source = OutputSource::default();
-    let file = File {
-        profile: Some("file-profile".to_string()),
-        ..Default::default()
-    };
-    let merge_bool = |cli: Option<bool>, file: Option<bool>| cli.or(file).unwrap_or(false);
-    let output = OutputConfig::from_source(&source, &file, merge_bool);
-    assert_eq!(output.profile, Some("file-profile".to_string()));
-}
-
-#[test]
-fn test_output_config_from_source_format() {
-    let source = OutputSource {
-        format: Some(Format::Dashboard),
-        ..Default::default()
-    };
-    let file = File::default();
-    let merge_bool = |cli: Option<bool>, file: Option<bool>| cli.or(file).unwrap_or(false);
-    let output = OutputConfig::from_source(&source, &file, merge_bool);
-    assert_eq!(output.format, Some(Format::Dashboard));
-}
-
-// ==================== TestSelection::from_source Tests ====================
-
-#[test]
-fn test_test_selection_from_source_all_fields() {
-    let source = TestSource {
-        no_download: Some(true),
-        no_upload: Some(false),
-        single: Some(true),
-    };
-    let file = File::default();
-    let merge_bool = |cli: Option<bool>, file: Option<bool>| cli.or(file).unwrap_or(false);
-    let selection = TestSelection::from_source(&source, &file, merge_bool);
-    assert!(selection.no_download);
-    assert!(!selection.no_upload);
-    assert!(selection.single);
-}
-
-#[test]
-fn test_test_selection_from_source_file_fallback() {
-    // When CLI is None, use file config
-    let source = TestSource::default();
-    let file = File {
-        no_download: Some(true),
-        no_upload: Some(true),
-        single: Some(false),
-        ..Default::default()
-    };
-    let merge_bool = |cli: Option<bool>, file: Option<bool>| cli.or(file).unwrap_or(false);
-    let selection = TestSelection::from_source(&source, &file, merge_bool);
-    assert!(selection.no_download);
-    assert!(selection.no_upload);
-    assert!(!selection.single);
-}
-
-#[test]
-fn test_test_selection_from_source_both_none() {
-    // When both CLI and file are None, use default (false)
-    let source = TestSource::default();
-    let file = File::default();
-    let merge_bool = |cli: Option<bool>, file: Option<bool>| cli.or(file).unwrap_or(false);
-    let selection = TestSelection::from_source(&source, &file, merge_bool);
-    assert!(!selection.no_download);
-    assert!(!selection.no_upload);
-    assert!(!selection.single);
-}
-
-// ==================== NetworkConfig::from_source Tests ====================
-
-#[test]
-fn test_network_config_from_source_all_fields() {
-    let source = NetworkSource {
-        source: Some("192.168.1.1".to_string()),
-        timeout: Some(60),
-        ca_cert: Some("/path/to/cert".to_string()),
-        tls_version: Some("1.3".to_string()),
-        pin_certs: Some(true),
-        protocol: None,
-        duration: None,
-        unlimited_bytes: None,
-        server_url: None,
-        probe_url: None,
-    };
-    let file = File::default();
-    let merge_bool = |cli: Option<bool>, file: Option<bool>| cli.or(file).unwrap_or(false);
-    let network = NetworkConfig::from_source(&source, &file, merge_bool);
-    assert_eq!(network.source, Some("192.168.1.1".to_string()));
-    assert_eq!(network.timeout, 60);
-    assert_eq!(network.ca_cert, Some("/path/to/cert".to_string()));
-    assert_eq!(network.tls_version, Some("1.3".to_string()));
-    assert!(network.pin_certs);
-}
-
-#[test]
-fn test_network_config_from_source_timeout_file_fallback() {
-    // When CLI timeout is default, use file
-    let source = NetworkSource::default(); // timeout = 10
-    let file = File {
-        timeout: Some(30),
-        ..Default::default()
-    };
-    let merge_bool = |cli: Option<bool>, file: Option<bool>| cli.or(file).unwrap_or(false);
-    let network = NetworkConfig::from_source(&source, &file, merge_bool);
-    assert_eq!(network.timeout, 30);
-}
-
-#[test]
-fn test_network_config_from_source_ca_cert_file_fallback() {
-    // When CLI ca_cert is None, use file
-    let source = NetworkSource::default();
-    let file = File {
-        ca_cert: Some("/file/cert.pem".to_string()),
-        ..Default::default()
-    };
-    let merge_bool = |cli: Option<bool>, file: Option<bool>| cli.or(file).unwrap_or(false);
-    let network = NetworkConfig::from_source(&source, &file, merge_bool);
-    assert_eq!(network.ca_cert, Some("/file/cert.pem".to_string()));
-}
-
-#[test]
-fn test_network_config_from_source_pin_certs_file_fallback() {
-    // When CLI pin_certs is None, use file
-    let source = NetworkSource::default();
-    let file = File {
-        pin_certs: Some(true),
-        ..Default::default()
-    };
-    let merge_bool = |cli: Option<bool>, file: Option<bool>| cli.or(file).unwrap_or(false);
-    let network = NetworkConfig::from_source(&source, &file, merge_bool);
-    assert!(network.pin_certs);
+    let (config, _) = resolve(
+        &["--ca-cert", cli_cert],
+        &format!("ca_cert = \"{file_cert}\""),
+    );
+    assert_eq!(config.ca_cert(), Some(cli_cert));
 }
 
 // ==================== ValidationResult Tests ====================
@@ -596,59 +334,15 @@ fn test_get_config_path_internal_returns_path() {
     // On some systems, ProjectDirs might not be available
 }
 
-// ==================== Config::from_args_with_file Tests ====================
-
-#[test]
-fn test_config_from_args_with_file_valid_profile() {
-    let args = Args::parse_from(["netspeed-cli", "--profile", "gamer"]);
-    let source = ConfigSource::from_args(&args);
-    let (config, validation) = Config::from_args_with_file(&source, None);
-    assert!(validation.valid); // Valid profile
-    assert!(config.profile().is_some());
-}
-
-#[test]
-fn test_config_from_args_with_file_invalid_profile_warning() {
-    let args = Args::parse_from(["netspeed-cli", "--profile", "bad-profile"]);
-    let source = ConfigSource::from_args(&args);
-    let (_config, validation) = Config::from_args_with_file(&source, None);
-    // Invalid profile produces warning, not error
-    assert!(validation.valid);
-    assert!(!validation.warnings.is_empty());
-    assert!(validation.warnings[0].contains("bad-profile"));
-}
-
-#[test]
-fn test_config_from_args_with_file_preserves_config() {
-    let args = Args::parse_from(["netspeed-cli", "--timeout", "45"]);
-    let source = ConfigSource::from_args(&args);
-    let (config, validation) = Config::from_args_with_file(&source, None);
-    assert!(validation.valid);
-    assert_eq!(config.timeout(), 45);
-}
-
-#[test]
-fn test_config_from_args_with_file_all_formats() {
-    for format_str in &[
-        "json",
-        "jsonl",
-        "csv",
-        "minimal",
-        "simple",
-        "compact",
-        "detailed",
-        "dashboard",
-    ] {
-        let args = Args::parse_from(["netspeed-cli", "--format", format_str]);
-        let source = ConfigSource::from_args(&args);
-        let (config, _) = Config::from_args_with_file(&source, None);
-        assert!(
-            config.format().is_some(),
-            "Format {} should be set",
-            format_str
-        );
-    }
-}
+// Deleted: "Config::from_args_with_file Tests" section
+// (`test_config_from_args_with_file_valid_profile`, `_invalid_profile_warning`,
+// `_preserves_config`, `_all_formats`) — all called `Config::from_args_with_file(&source, ...)`
+// directly with a hand-built `ConfigSource`. The valid-profile case is now
+// `resolve_accepts_a_valid_profile_without_warning` above; the invalid-profile case is already
+// covered by `resolve_reports_an_unknown_profile_flag_once`; `_preserves_config` duplicated the
+// timeout precedence already in `precedence_flag_equal_to_the_default_beats_the_file`; and
+// `_all_formats` duplicated `every_format_flag_value_is_accepted_in_the_file` plus the `Format`
+// enum's own tests below.
 
 // ==================== Format Display Tests ====================
 
@@ -683,13 +377,6 @@ fn test_config_debug() {
 }
 
 #[test]
-fn test_config_source_debug() {
-    let source = ConfigSource::default();
-    let debug_str = format!("{source:?}");
-    assert!(debug_str.contains("ConfigSource"));
-}
-
-#[test]
 fn test_validation_result_debug() {
     let result = ValidationResult::ok();
     let debug_str = format!("{result:?}");
@@ -713,14 +400,6 @@ fn test_file_config_clone() {
     let cloned = file.clone();
     assert_eq!(file.timeout, cloned.timeout);
     assert_eq!(file.profile, cloned.profile);
-}
-
-#[test]
-fn test_config_source_clone() {
-    let mut source = ConfigSource::default();
-    source.output.profile = Some("clone-test".to_string());
-    let cloned = source.clone();
-    assert_eq!(source.output.profile, cloned.output.profile);
 }
 
 // ==================== File Config Deserialization Edge Cases ====================
@@ -797,46 +476,9 @@ fn test_ca_cert_path_none() {
     assert!(path.is_none());
 }
 
-// ==================== Default Constructors Tests ====================
-
-#[test]
-fn test_output_source_debug() {
-    let src = OutputSource::default();
-    let debug_str = format!("{src:?}");
-    assert!(debug_str.contains("OutputSource"));
-}
-
-#[test]
-fn test_test_source_debug() {
-    let src = TestSource::default();
-    let debug_str = format!("{src:?}");
-    assert!(debug_str.contains("TestSource"));
-}
-
-#[test]
-fn test_network_source_debug() {
-    let src = NetworkSource::default();
-    let debug_str = format!("{src:?}");
-    assert!(debug_str.contains("NetworkSource"));
-}
-
-#[test]
-fn test_server_source_debug() {
-    let src = ServerSource::default();
-    let debug_str = format!("{src:?}");
-    assert!(debug_str.contains("ServerSource"));
-}
-
-#[test]
-fn test_config_source_default() {
-    let source = ConfigSource::default();
-    // Verify sub-sources have correct defaults
-    assert_eq!(source.output.csv_delimiter, None);
-    assert_eq!(source.output.theme, None);
-    assert_eq!(source.network.timeout, None);
-    assert!(source.test.no_download.is_none());
-    assert!(source.servers.server_ids.is_empty());
-}
+// Deleted: "Default Constructors Tests"' `test_output_source_debug`, `test_test_source_debug`,
+// `test_network_source_debug`, `test_server_source_debug`, `test_config_source_default` — pure
+// `Debug`/`Default` checks on the `ConfigSource` bridge types, with no observable `Config` behavior.
 
 #[test]
 fn test_config_default() {
@@ -1339,289 +981,17 @@ fn test_format_equality() {
     assert_ne!(Format::Json, Format::Csv);
 }
 
-// ==================== ConfigSource Tests ====================
-
-#[test]
-fn test_config_source_from_args_defaults() {
-    let args = Args::parse_from(["netspeed-cli"]);
-    let source = ConfigSource::from_args(&args);
-
-    // Output defaults
-    assert!(source.output.bytes.is_none());
-    assert!(source.output.simple.is_none());
-    assert!(source.output.csv.is_none());
-    assert_eq!(source.output.csv_delimiter, None);
-    assert!(source.output.csv_header.is_none());
-    assert!(source.output.json.is_none());
-    assert!(!source.output.list);
-    assert!(source.output.quiet.is_none());
-    assert!(source.output.minimal.is_none());
-    assert!(source.output.profile.is_none());
-    assert_eq!(source.output.theme, None);
-    assert!(source.output.format.is_none());
-
-    // Test selection defaults
-    assert!(source.test.no_download.is_none());
-    assert!(source.test.no_upload.is_none());
-    assert!(source.test.single.is_none());
-
-    // Network defaults
-    assert!(source.network.source.is_none());
-    assert_eq!(source.network.timeout, None);
-    assert!(source.network.ca_cert.is_none());
-    assert!(source.network.tls_version.is_none());
-    assert!(source.network.pin_certs.is_none());
-
-    // Server defaults
-    assert!(source.servers.server_ids.is_empty());
-    assert!(source.servers.exclude_ids.is_empty());
-
-    // Top-level
-    assert!(source.strict_config.is_none());
-}
-
-#[test]
-fn test_config_source_from_args_all_set() {
-    let args = Args::parse_from([
-        "netspeed-cli",
-        "--bytes",
-        "--no-download",
-        "--no-upload",
-        "--single",
-        "--timeout",
-        "30",
-        "--source",
-        "0.0.0.0",
-        "--server",
-        "1234",
-        "--exclude",
-        "5678",
-        "--profile",
-        "gamer",
-        "--theme",
-        "light",
-        "--format",
-        "json",
-    ]);
-    let source = ConfigSource::from_args(&args);
-
-    assert_eq!(source.output.bytes, Some(true));
-    assert_eq!(source.test.no_download, Some(true));
-    assert_eq!(source.test.no_upload, Some(true));
-    assert_eq!(source.test.single, Some(true));
-    assert_eq!(source.network.timeout, Some(30));
-    assert_eq!(source.network.source, Some("0.0.0.0".to_string()));
-    assert_eq!(source.servers.server_ids, vec!["1234".to_string()]);
-    assert_eq!(source.servers.exclude_ids, vec!["5678".to_string()]);
-    assert_eq!(source.output.profile, Some("gamer".to_string()));
-    assert_eq!(source.output.theme, Some("light".to_string()));
-    assert_eq!(source.output.format, Some(Format::Json));
-}
-
-#[test]
-fn test_config_source_format_conversion() {
-    // Verify that OutputFormatType is properly converted to Format
-    let args = Args::parse_from(["netspeed-cli", "--format", "csv"]);
-    let source = ConfigSource::from_args(&args);
-    assert_eq!(source.output.format, Some(Format::Csv));
-
-    let args = Args::parse_from(["netspeed-cli", "--format", "dashboard"]);
-    let source = ConfigSource::from_args(&args);
-    assert_eq!(source.output.format, Some(Format::Dashboard));
-}
-
-#[test]
-fn test_config_source_preserves_option_bools() {
-    // --no-download=false should yield Some(false), not None
-    let args = Args::parse_from(["netspeed-cli", "--no-download=false"]);
-    let source = ConfigSource::from_args(&args);
-    assert_eq!(source.test.no_download, Some(false));
-
-    // No flag should yield None
-    let args = Args::parse_from(["netspeed-cli"]);
-    let source = ConfigSource::from_args(&args);
-    assert!(source.test.no_download.is_none());
-}
-
-#[test]
-fn test_config_source_default_composes_sub_sources() {
-    let source = ConfigSource::default();
-
-    // Verify each sub-source matches its own Default
-    assert_eq!(
-        source.output.csv_delimiter,
-        OutputSource::default().csv_delimiter
-    );
-    assert_eq!(source.output.theme, OutputSource::default().theme);
-    assert_eq!(source.network.timeout, NetworkSource::default().timeout);
-    assert!(source.test.no_download.is_none()); // matches TestSource::default()
-    assert!(source.servers.server_ids.is_empty()); // matches ServerSource::default()
-
-    // Verify sub-source fields are accessible through composition
-    assert!(source.output.bytes.is_none());
-    assert!(source.network.source.is_none());
-    assert!(source.strict_config.is_none());
-}
-
-// ==================== OutputSource Tests ====================
-
-#[test]
-fn test_output_source_default() {
-    let src = OutputSource::default();
-    assert!(src.bytes.is_none());
-    assert!(src.simple.is_none());
-    assert!(src.csv.is_none());
-    assert_eq!(src.csv_delimiter, None);
-    assert!(src.csv_header.is_none());
-    assert!(src.json.is_none());
-    assert!(!src.list);
-    assert!(src.quiet.is_none());
-    assert!(src.minimal.is_none());
-    assert!(src.profile.is_none());
-    assert_eq!(src.theme, None);
-    assert!(src.format.is_none());
-}
-
-#[test]
-fn test_output_source_custom() {
-    let src = OutputSource {
-        bytes: Some(true),
-        csv_delimiter: Some(';'),
-        list: true,
-        profile: Some("gamer".to_string()),
-        theme: Some("light".to_string()),
-        format: Some(Format::Json),
-        ..Default::default()
-    };
-    assert_eq!(src.bytes, Some(true));
-    assert_eq!(src.csv_delimiter, Some(';'));
-    assert!(src.list);
-    assert_eq!(src.profile, Some("gamer".to_string()));
-    assert_eq!(src.theme, Some("light".to_string()));
-    assert_eq!(src.format, Some(Format::Json));
-    // Unset fields still default
-    assert!(src.simple.is_none());
-    assert!(src.csv.is_none());
-    assert!(src.json.is_none());
-}
-
-#[test]
-fn test_output_source_clone() {
-    let src = OutputSource {
-        profile: Some("streamer".to_string()),
-        ..Default::default()
-    };
-    let cloned = src.clone();
-    assert_eq!(src.profile, cloned.profile);
-    assert_eq!(src.csv_delimiter, cloned.csv_delimiter);
-    assert_eq!(src.theme, cloned.theme);
-}
-
-// ==================== TestSource Tests ====================
-
-#[test]
-fn test_test_source_default() {
-    let src = TestSource::default();
-    assert!(src.no_download.is_none());
-    assert!(src.no_upload.is_none());
-    assert!(src.single.is_none());
-}
-
-#[test]
-fn test_test_source_custom() {
-    let src = TestSource {
-        no_download: Some(true),
-        no_upload: Some(false),
-        single: Some(true),
-    };
-    assert_eq!(src.no_download, Some(true));
-    assert_eq!(src.no_upload, Some(false));
-    assert_eq!(src.single, Some(true));
-}
-
-#[test]
-fn test_test_source_clone() {
-    let src = TestSource {
-        no_download: Some(true),
-        ..Default::default()
-    };
-    let cloned = src.clone();
-    assert_eq!(src.no_download, cloned.no_download);
-}
-
-// ==================== NetworkSource Tests ====================
-
-#[test]
-fn test_network_source_default() {
-    let src = NetworkSource::default();
-    assert!(src.source.is_none());
-    assert_eq!(src.timeout, None);
-    assert!(src.ca_cert.is_none());
-    assert!(src.tls_version.is_none());
-    assert!(src.pin_certs.is_none());
-}
-
-#[test]
-fn test_network_source_custom() {
-    let src = NetworkSource {
-        source: Some("0.0.0.0".to_string()),
-        timeout: Some(60),
-        ca_cert: Some("/path/to/ca.pem".to_string()),
-        tls_version: Some("1.3".to_string()),
-        pin_certs: Some(true),
-        protocol: None,
-        duration: None,
-        unlimited_bytes: None,
-        server_url: None,
-        probe_url: None,
-    };
-    assert_eq!(src.source, Some("0.0.0.0".to_string()));
-    assert_eq!(src.timeout, Some(60));
-    assert_eq!(src.ca_cert, Some("/path/to/ca.pem".to_string()));
-    assert_eq!(src.tls_version, Some("1.3".to_string()));
-    assert_eq!(src.pin_certs, Some(true));
-}
-
-#[test]
-fn test_network_source_clone() {
-    let src = NetworkSource {
-        source: Some("192.168.1.1".to_string()),
-        ..Default::default()
-    };
-    let cloned = src.clone();
-    assert_eq!(src.source, cloned.source);
-    assert_eq!(src.timeout, cloned.timeout);
-}
-
-// ==================== ServerSource Tests ====================
-
-#[test]
-fn test_server_source_default() {
-    let src = ServerSource::default();
-    assert!(src.server_ids.is_empty());
-    assert!(src.exclude_ids.is_empty());
-}
-
-#[test]
-fn test_server_source_custom() {
-    let src = ServerSource {
-        server_ids: vec!["1234".to_string()],
-        exclude_ids: vec!["5678".to_string()],
-    };
-    assert_eq!(src.server_ids, vec!["1234".to_string()]);
-    assert_eq!(src.exclude_ids, vec!["5678".to_string()]);
-}
-
-#[test]
-fn test_server_source_clone() {
-    let src = ServerSource {
-        server_ids: vec!["1234".to_string(), "5678".to_string()],
-        ..Default::default()
-    };
-    let cloned = src.clone();
-    assert_eq!(src.server_ids, cloned.server_ids);
-    assert_eq!(src.exclude_ids, cloned.exclude_ids);
-}
+// Deleted: the second "ConfigSource Tests" section (`test_config_source_from_args_defaults`,
+// `_all_set`, `test_config_source_format_conversion`, `test_config_source_preserves_option_bools`,
+// `test_config_source_default_composes_sub_sources`) and the "OutputSource Tests", "TestSource
+// Tests", "NetworkSource Tests", "ServerSource Tests" sections — all constructed or read a
+// `ConfigSource`/sub-type directly. Each only proved that a CLI flag was copied onto the bridge
+// struct, or that the struct's own defaults/clone/custom-construction worked, not that `resolve()`
+// produces the right `Config`. The real CLI-flag -> `Config` behavior they exercised (bytes,
+// no-download/no-upload/single, timeout, source, profile, theme, format, bool round-tripping via
+// `--flag=false`) is already covered through `resolve()` by `resolve_sets_output_flags_from_cli`,
+// the "Precedence: real flags + TOML" suite, and the TLS/termination-policy tests below; the
+// server/exclude id case is rewritten below in the ServerSelection section.
 
 // ==================== OutputConfig Tests ====================
 
@@ -1833,29 +1203,22 @@ fn test_server_selection_both() {
     assert_eq!(selection.exclude_ids.len(), 1);
 }
 
-#[test]
-fn test_server_selection_from_source_empty() {
-    let args = Args::parse_from(["netspeed-cli"]);
-    let source = ConfigSource::from_args(&args);
-    let selection = ServerSelection::from_source(&source.servers);
-    assert!(selection.server_ids.is_empty());
-    assert!(selection.exclude_ids.is_empty());
-}
+// Deleted: `test_server_selection_from_source_empty`, `_with_servers`, `_with_excludes` — all
+// called `ServerSelection::from_source(&source.servers)` directly on a hand-built `ConfigSource`.
+// Rewritten below against `resolve()`, exercising the repeated `--server`/`--exclude` flags
+// through the real CLI parser and the public `server_ids()`/`exclude_ids()` getters.
 
 #[test]
-fn test_server_selection_from_source_with_servers() {
-    let args = Args::parse_from(["netspeed-cli", "--server", "1234", "--server", "5678"]);
-    let source = ConfigSource::from_args(&args);
-    let selection = ServerSelection::from_source(&source.servers);
-    assert_eq!(selection.server_ids, vec!["1234", "5678"]);
-}
+fn resolve_collects_repeated_server_and_exclude_flags() {
+    let (config, _) = resolve(&[], "");
+    assert!(config.server_ids().is_empty());
+    assert!(config.exclude_ids().is_empty());
 
-#[test]
-fn test_server_selection_from_source_with_excludes() {
-    let args = Args::parse_from(["netspeed-cli", "--exclude", "9999", "--exclude", "8888"]);
-    let source = ConfigSource::from_args(&args);
-    let selection = ServerSelection::from_source(&source.servers);
-    assert_eq!(selection.exclude_ids, vec!["9999", "8888"]);
+    let (config, _) = resolve(&["--server", "1234", "--server", "5678"], "");
+    assert_eq!(config.server_ids(), ["1234", "5678"]);
+
+    let (config, _) = resolve(&["--exclude", "9999", "--exclude", "8888"], "");
+    assert_eq!(config.exclude_ids(), ["9999", "8888"]);
 }
 
 // ==================== Config Getters Tests ====================
@@ -2040,48 +1403,13 @@ fn test_should_save_history_verbose_detailed() {
     assert!(config.should_save_history());
 }
 
-// ==================== validate_and_report Tests ====================
-
-#[test]
-fn test_validate_and_report_with_file_config() {
-    let source = ConfigSource::default();
-    let config = Config::from_source(&source);
-    let file_config = File::default();
-
-    // Pass pre-loaded file config to avoid redundant loading
-    let result = config.validate_and_report(&source, Some(file_config));
-    assert!(result.valid);
-}
-
-#[test]
-fn test_validate_and_report_invalid_profile() {
-    let mut source = ConfigSource::default();
-    source.output.profile = Some("invalid_profile_xyz".to_string());
-    let config = Config::from_source(&source);
-    let file_config = File::default();
-
-    let result = config.validate_and_report(&source, Some(file_config));
-    // Invalid profile from source is a warning, not an error (graceful fallback)
-    assert!(result.valid); // valid=true because it's a warning, not an error
-    assert!(!result.warnings.is_empty());
-    assert!(result.warnings[0].contains("invalid_profile_xyz"));
-}
-
-#[test]
-fn test_validate_and_report_invalid_file_config() {
-    let source = ConfigSource::default();
-    let config = Config::from_source(&source);
-
-    // File config with invalid profile is an error
-    let file_config = File {
-        profile: Some("bad_profile".to_string()),
-        ..Default::default()
-    };
-
-    let result = config.validate_and_report(&source, Some(file_config));
-    assert!(!result.valid);
-    assert!(!result.errors.is_empty());
-}
+// Deleted: "validate_and_report Tests" (`test_validate_and_report_with_file_config`,
+// `_invalid_profile`, `_invalid_file_config`) — each built a `ConfigSource` directly and called
+// `Config::from_source`/`validate_and_report` on it. `resolve()` calls `validate_and_report`
+// internally, so its behavior is already exercised by every `resolve()`-based test in this file;
+// these three cases specifically duplicate `precedence_defaults_apply_when_nothing_is_set` (valid,
+// no warnings), `resolve_reports_an_unknown_profile_flag_once` (invalid CLI profile -> one
+// warning, still valid), and `test_validate_config_invalid_profile` (invalid file profile -> error).
 
 // ==================== Config Defaults Tests ====================
 
@@ -2175,36 +1503,21 @@ fn test_file_protocol_invalid_value_fails() {
 }
 
 #[test]
-fn test_termination_policy_precedence() {
+fn resolve_termination_policy_precedence() {
     // Duration wins over unlimited; default is the 256 MiB cap.
-    let source = ConfigSource {
-        network: NetworkSource {
-            duration: Some(std::time::Duration::from_secs(10)),
-            unlimited_bytes: Some(true),
-            ..Default::default()
-        },
-        ..Default::default()
-    };
-    let config = Config::from_source(&source);
+    let (config, _) = resolve(&["--duration", "10s", "--unlimited-bytes"], "");
     assert_eq!(
         config.termination_policy(),
         crate::transport::TerminationPolicy::Duration(std::time::Duration::from_secs(10))
     );
 
-    let source = ConfigSource {
-        network: NetworkSource {
-            unlimited_bytes: Some(true),
-            ..Default::default()
-        },
-        ..Default::default()
-    };
-    let config = Config::from_source(&source);
+    let (config, _) = resolve(&["--unlimited-bytes"], "");
     assert_eq!(
         config.termination_policy(),
         crate::transport::TerminationPolicy::Unlimited
     );
 
-    let config = Config::from_source(&ConfigSource::default());
+    let (config, _) = resolve(&[], "");
     assert_eq!(
         config.termination_policy(),
         crate::transport::TerminationPolicy::MaxBytes(crate::transport::DEFAULT_MEASUREMENT_BYTES)
