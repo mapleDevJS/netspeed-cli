@@ -310,7 +310,9 @@ mod tests {
         let hidden = LoopState::new(1000, Arc::new(Tracker::hidden("Download")));
         let live = LoopState::new(
             1000,
-            Arc::new(Tracker::for_live("Download", crate::live::Handle::new())),
+            Arc::new(Tracker::hidden("Download").with_output(
+                crate::progress::TransferOutput::Live(crate::live::Handle::new()),
+            )),
         );
         for (index, bytes) in [100, 200, 0, 0, 300].into_iter().enumerate() {
             for state in [&hidden, &live] {

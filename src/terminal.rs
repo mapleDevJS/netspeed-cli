@@ -91,6 +91,12 @@ pub fn sanitize_display_text(text: &str, max_width: usize) -> String {
     console::truncate_str(&safe, max_width, "…").into_owned()
 }
 
+/// Make a warning safe to print. The limit bounds text sent by a server, but leaves room for a
+/// long URL followed by the causes of the failure, which come last.
+pub(crate) fn sanitize_warning(text: &str) -> String {
+    sanitize_display_text(text, 1000)
+}
+
 fn strip_terminal_sequences(text: &str) -> String {
     let mut plain = String::with_capacity(text.len());
     let mut chars = text.chars().peekable();

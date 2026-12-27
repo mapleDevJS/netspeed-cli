@@ -252,7 +252,7 @@ stop instructions, and failure behavior. The default mode is unchanged.
 | `--minimal` | Use an ASCII/plain report without Unicode box-drawing characters; non-ASCII server text uses `?`. Distinct from `--format minimal` |
 | `--csv-delimiter CHAR` | CSV delimiter character: `,`, `;`, `\|`, or tab (default: `,`) |
 | `--csv-header` | Include CSV header row |
-| `--quiet` | Suppress all progress output (for cron jobs / CI) |
+| `--quiet` | Suppress all progress output (for cron jobs / CI). Warnings and errors still go to stderr |
 | `--no-live-ui` | Disable automatic interactive progress rendering |
 | `--list` | List available servers |
 | `--server ID` | Test against specific server (can be used multiple times) |

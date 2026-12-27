@@ -45,6 +45,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   when a transfer fails or the Probe cannot be reached, instead of advice about proxies,
   `--single`, `--no-upload` or `--server` that does not apply to a Probe (#270).
 - JSON and JSONL results contain `ping_ci_95` once instead of twice. The value is unchanged (#308).
+- Transfer warnings now appear in every kind of CLI run. A failed stream reports its cause on stderr
+  when there is no live display, such as in CI, with `--quiet` or with JSON output; it used to be lost.
+  The `--protocol auto` warning about falling back to HTTP no longer breaks into the live display, and
+  `api::run_speed_test` no longer prints it. Long transfer warnings keep their causes instead of being
+  cut at 240 characters (#309).
 
 ## [0.18.0] - 2026-12-18
 

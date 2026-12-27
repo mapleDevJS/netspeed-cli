@@ -10,6 +10,7 @@
 //! - [`PhaseExecutor`] — runs phases in sequence
 
 use crate::error::Error;
+use crate::progress::TransferOutput;
 use crate::services::Services;
 use crate::theme::Colors;
 use futures::future::BoxFuture;
@@ -595,6 +596,17 @@ pub(crate) fn run_ping<'a>(
     })
 }
 
+/// Where a transfer phase sends its warnings.
+fn transfer_output(orch: &Orchestrator, ctx: &PhaseContext) -> TransferOutput {
+    if let Some(live) = &ctx.live {
+        TransferOutput::Live(live.handle())
+    } else if orch.is_library_api() {
+        TransferOutput::Silent
+    } else {
+        TransferOutput::Stderr
+    }
+}
+
 pub(crate) fn run_download<'a>(
     orch: &'a Orchestrator,
     ctx: &'a mut PhaseContext,
@@ -645,7 +657,7 @@ pub(crate) fn run_download<'a>(
             show_progress,
             orch.config().theme(),
             orch.config().bytes(),
-            ctx.live.as_ref().map(|live| live.handle()),
+            transfer_output(orch, ctx),
             |progress| transport.download(&server, &transfer_config, progress, sample_interval_ms),
         )
         .await
@@ -715,7 +727,7 @@ pub(crate) fn run_upload<'a>(
             show_progress,
             orch.config().theme(),
             orch.config().bytes(),
-            ctx.live.as_ref().map(|live| live.handle()),
+            transfer_output(orch, ctx),
             |progress| transport.upload(&server, &transfer_config, progress, sample_interval_ms),
         )
         .await

@@ -199,3 +199,131 @@ fn test_bandwidth_calculation_e2e() {
     let bps = common::calculate_bandwidth(bytes, secs);
     assert!((bps - 8_000_000.0).abs() < f64::EPSILON); // 1MB in 1s = 8Mbps
 }
+
+/// Run the real binary against `url` with piped output, so there is no live display.
+fn netspeed(url: &str, args: &[&str]) -> std::process::Output {
+    let home = tempfile::tempdir().unwrap();
+    std::process::Command::new(env!("CARGO_BIN_EXE_netspeed-cli"))
+        .args(["--server-url", url, "--no-history"])
+        .args(args)
+        .env("HOME", home.path())
+        .env("XDG_CONFIG_HOME", home.path().join("config"))
+        .env("XDG_DATA_HOME", home.path().join("data"))
+        .env("NO_COLOR", "1")
+        .output()
+        .expect("run netspeed-cli")
+}
+
+/// Serve downloads, but drop one connection unanswered 1.3 s after the first download request.
+///
+/// A raw listener, because `wiremock` cannot close a connection without answering.
+/// Warm-up lasts at most 1 s, so with `--duration 2s` the drop always hits a measured stream.
+fn serve_with_one_dropped_download() -> String {
+    use std::io::{Read, Write};
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::time::{Duration, Instant};
+
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let first_download = Arc::new(Mutex::new(None::<Instant>));
+    let dropped = Arc::new(AtomicBool::new(false));
+    std::thread::spawn(move || {
+        for mut stream in listener.incoming().flatten() {
+            let first_download = Arc::clone(&first_download);
+            let dropped = Arc::clone(&dropped);
+            std::thread::spawn(move || {
+                let mut request = [0u8; 2048];
+                let count = stream.read(&mut request).unwrap_or(0);
+                let is_download = String::from_utf8_lossy(&request[..count]).contains("random");
+                let mut body = b"OK".to_vec();
+                if is_download {
+                    let elapsed = first_download
+                        .lock()
+                        .unwrap()
+                        .get_or_insert_with(Instant::now)
+                        .elapsed();
+                    if elapsed > Duration::from_millis(1300)
+                        && !dropped.swap(true, Ordering::SeqCst)
+                    {
+                        return;
+                    }
+                    std::thread::sleep(Duration::from_millis(20));
+                    body = vec![0; 256 * 1024];
+                }
+                let head = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    body.len()
+                );
+                let _ = stream.write_all(head.as_bytes());
+                let _ = stream.write_all(&body);
+            });
+        }
+    });
+    url
+}
+
+#[test]
+#[ignore = "requires local socket binding"]
+fn failed_stream_reports_its_cause_on_stderr_without_a_live_display() {
+    // The error names the whole URL; a long one must not push the cause out of the warning.
+    let url = format!(
+        "{}/{}",
+        serve_with_one_dropped_download(),
+        "speedtest/".repeat(12)
+    );
+    let output = netspeed(
+        &url,
+        &["--no-upload", "--duration", "2s", "--format", "json"],
+    );
+
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stderr}");
+    let warnings: Vec<_> = stderr
+        .lines()
+        .filter(|line| line.starts_with("Warning: download stream "))
+        .collect();
+    assert_eq!(warnings.len(), 1, "{stderr}");
+    assert!(
+        warnings[0].ends_with("; caused by: connection closed before message completed"),
+        "{stderr}"
+    );
+    serde_json::from_slice::<serde_json::Value>(&output.stdout).expect("stdout is only JSON");
+}
+
+#[tokio::test]
+#[ignore = "requires local socket binding"]
+async fn http_fallback_warns_on_stderr_and_keeps_csv_clean() {
+    let mock = create_mock_speedtest_server().await;
+    let output = netspeed(
+        &mock.uri(),
+        &[
+            "--protocol",
+            "auto",
+            "--no-upload",
+            "--duration",
+            "1s",
+            "--format",
+            "csv",
+        ],
+    );
+
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(output.status.success(), "{stderr}");
+    assert_eq!(
+        stderr
+            .matches("Warning: raw TCP transport unavailable")
+            .count(),
+        1,
+        "{stderr}"
+    );
+    assert!(!stdout.contains("Warning"), "{stdout}");
+    let mut rows = csv::ReaderBuilder::new()
+        .has_headers(false)
+        .from_reader(output.stdout.as_slice());
+    let rows: Vec<_> = rows.records().collect::<Result<_, _>>().expect(&stdout);
+    // The field names, then one result.
+    assert_eq!(rows.len(), 2, "{stdout}");
+    assert_eq!((&rows[0][0], &rows[1][0]), ("server_id", "explicit"));
+}

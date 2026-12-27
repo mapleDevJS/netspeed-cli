@@ -516,6 +516,58 @@ fn actual_binary_static_modes_emit_no_live_terminal_controls() {
     }
 }
 
+#[tokio::test]
+#[serial]
+async fn http_fallback_warning_waits_for_the_live_display_to_close() {
+    let mock = MockServer::start().await;
+    Mock::given(method("GET"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_bytes(vec![0; 256 * 1024])
+                .set_delay(Duration::from_millis(25)),
+        )
+        .mount(&mock)
+        .await;
+    let mut command = Command::new(env!("CARGO_BIN_EXE_netspeed-cli"));
+    command.args([
+        "--server-url",
+        &mock.uri(),
+        "--protocol",
+        "auto",
+        "--no-upload",
+        "--no-history",
+        "--duration",
+        "1s",
+        "--format",
+        "dashboard",
+    ]);
+    let (mut child, mut master) = spawn_pty_command(command, 120, 30, false);
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let mut output = Vec::new();
+    while Instant::now() < deadline && child.try_wait().unwrap().is_none() {
+        read_ready(&mut master, &mut output, Duration::from_millis(50));
+    }
+    if child.try_wait().unwrap().is_none() {
+        let _ = child.kill();
+        let _ = child.wait();
+        panic!("run did not finish: {}", String::from_utf8_lossy(&output));
+    }
+    for _ in 0..4 {
+        read_ready(&mut master, &mut output, Duration::from_millis(20));
+    }
+    let text = String::from_utf8_lossy(&output);
+    assert!(child.wait().unwrap().success(), "{text}");
+
+    let warning = "Warning: raw TCP transport unavailable";
+    assert_eq!(text.matches(warning).count(), 1, "{text}");
+    let (before, after) = text.split_once(warning).unwrap();
+    assert!(before.contains("\u{1b}[1A"), "no live frames: {text}");
+    assert!(
+        !after.contains("\u{1b}[1A"),
+        "the live display redrew over the warning: {text}"
+    );
+}
+
 #[test]
 #[serial]
 fn pty_completion_resizes_and_keeps_report_in_scrollback() {

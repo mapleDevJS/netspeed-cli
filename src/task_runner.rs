@@ -12,7 +12,7 @@
 //! 5. Aggregate results
 
 use crate::error::Error;
-use crate::progress::Tracker;
+use crate::progress::{Tracker, TransferOutput};
 use crate::types::Server;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -217,7 +217,7 @@ where
         show_progress,
         theme,
         bytes,
-        None,
+        TransferOutput::Silent,
         test_fn,
     )
     .await
@@ -231,16 +231,14 @@ pub(crate) async fn run_bandwidth_test_presented<F, Fut>(
     show_progress: bool,
     theme: crate::theme::Theme,
     bytes: bool,
-    live: Option<crate::live::Handle>,
+    output: TransferOutput,
     test_fn: F,
 ) -> Result<TestRunResult, Error>
 where
     F: FnOnce(Arc<Tracker>) -> Fut,
     Fut: std::future::Future<Output = Result<crate::bandwidth_loop::BandwidthResult, Error>>,
 {
-    let progress = Arc::new(if let Some(live) = live {
-        Tracker::for_live(test_label, live)
-    } else if show_progress {
+    let tracker = if show_progress {
         Tracker::with_display(
             test_label,
             indicatif::ProgressDrawTarget::stderr_with_hz(10),
@@ -249,7 +247,8 @@ where
         )
     } else {
         Tracker::hidden(test_label)
-    });
+    };
+    let progress = Arc::new(tracker.with_output(output));
     let display_worker = DisplayWorker::start(&progress, show_progress);
 
     // Set up latency-under-load monitoring
