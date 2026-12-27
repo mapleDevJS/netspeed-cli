@@ -736,27 +736,15 @@ pub fn format_json(result: &TestResult) -> Result<(), Error> {
     write_json(result, is_tty, std::io::stdout().lock())
 }
 
-#[derive(serde::Serialize)]
-struct JsonReport<'a> {
-    #[serde(flatten)]
-    result: &'a TestResult,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    ping_ci_95: Option<(f64, f64)>,
-}
-
 fn write_json(
     result: &TestResult,
     pretty: bool,
     mut writer: impl std::io::Write,
 ) -> Result<(), Error> {
-    let report = JsonReport {
-        result,
-        ping_ci_95: result.ping_ci_95(),
-    };
     let output = if pretty {
-        serde_json::to_string_pretty(&report)?
+        serde_json::to_string_pretty(result)?
     } else {
-        serde_json::to_string(&report)?
+        serde_json::to_string(result)?
     };
     writeln!(writer, "{output}")?;
     Ok(())
@@ -1056,7 +1044,7 @@ mod tests {
             "download":100000000.0, "download_peak":120000000.0,
             "upload":50000000.0, "upload_peak":60000000.0,
             "download_cv":0.05, "upload_cv":0.04,
-            "download_ci_95":[140.0,160.0], "upload_ci_95":[45.0,55.0], "ping_ci_95":result.ping_ci_95(),
+            "download_ci_95":[140.0,160.0], "upload_ci_95":[45.0,55.0], "ping_ci_95":[12.0,18.0],
             "latency_download":20.0, "latency_upload":18.0,
             "download_samples":[95000000.0,100000000.0,105000000.0],
             "upload_samples":[48000000.0,50000000.0,52000000.0],
@@ -1077,6 +1065,21 @@ mod tests {
             if !pretty {
                 assert_eq!(output.iter().filter(|byte| **byte == b'\n').count(), 1);
             }
+        }
+    }
+
+    #[test]
+    fn machine_json_and_jsonl_emit_each_key_once() {
+        let mut result = make_test_result();
+        result.ping_ci_95 = Some((12.0, 18.0));
+        // JSONL is always compact; JSON is pretty-printed on a terminal.
+        for pretty in [false, true] {
+            let mut output = Vec::new();
+            write_json(&result, pretty, &mut output).unwrap();
+            let text = String::from_utf8(output).unwrap();
+            assert_eq!(text.matches("\"ping_ci_95\"").count(), 1, "{text}");
+            // `Value` keeps the last duplicate silently; a derived struct rejects it.
+            serde_json::from_str::<TestResult>(&text).unwrap();
         }
     }
 
