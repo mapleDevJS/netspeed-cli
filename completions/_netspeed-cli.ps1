@@ -40,7 +40,7 @@ Register-ArgumentCompleter -Native -CommandName 'netspeed-cli' -ScriptBlock {
             [CompletionResult]::new('--quiet', '--quiet', [CompletionResultType]::ParameterName, 'Suppress all progress output (JSON/CSV still go to stdout)')
             [CompletionResult]::new('--no-emoji', '--no-emoji', [CompletionResultType]::ParameterName, 'Disable emoji output (for environments where emojis don''t render well)')
             [CompletionResult]::new('--minimal', '--minimal', [CompletionResultType]::ParameterName, 'Use ASCII/plain output; this is separate from --format minimal')
-            [CompletionResult]::new('--profile', '--profile', [CompletionResultType]::ParameterName, 'User profile for customized output (gamer, streamer, remote-worker, power-user, casual)')
+            [CompletionResult]::new('--profile', '--profile', [CompletionResultType]::ParameterName, 'User profile for grading results (gamer, streamer, remote-worker, power-user, casual)')
             [CompletionResult]::new('--theme', '--theme', [CompletionResultType]::ParameterName, 'Output color theme (dark, light, high-contrast, monochrome) [default: dark]')
             [CompletionResult]::new('--strict-config', '--strict-config', [CompletionResultType]::ParameterName, 'Fail on invalid configuration (warnings remain nonfatal)')
             [CompletionResult]::new('--ca-cert', '--ca-cert', [CompletionResultType]::ParameterName, 'Path to a custom CA certificate file (PEM/DER format)')

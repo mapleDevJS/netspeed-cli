@@ -21,6 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   from flags and a file. `config::ConfigSource` and its sub-types, the older `config` functions that
   loaded, merged or validated settings, and `Orchestrator::new` are removed (#307). `api` is
   unchanged. See [the migration guide](docs/config-migration.md#v018x--v0190).
+- **Breaking for Rust code that uses unsupported modules:** the report code that no command ever
+  showed is removed: latency percentiles, estimated download times, usage targets, the verbose
+  stability section, and the `UserProfile::show_*` methods. The output of every format is unchanged.
+  See [the migration guide](docs/config-migration.md#v018x--v0190) (#310).
 - An invalid config value no longer discards the whole file: only that key is ignored. Strict mode
   now fails on every invalid value. An invalid `tls_version` or `pin_certs` always stops the run,
   so it never continues without protection you asked for. Unknown and deprecated keys print a warning (#299).
@@ -50,6 +54,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The `--protocol auto` warning about falling back to HTTP no longer breaks into the live display, and
   `api::run_speed_test` no longer prints it. Long transfer warnings keep their causes instead of being
   cut at 240 characters (#309).
+
+### Documentation
+
+- The README, `--help` and the manual page no longer describe report features that do not exist:
+  P50/P95/P99 latency, estimated download times and a comparison with your historical average. They
+  now say that a profile changes grades and wording, not which sections are shown (#310).
 
 ## [0.18.0] - 2026-12-18
 

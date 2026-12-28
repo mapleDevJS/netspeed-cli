@@ -484,6 +484,8 @@ pub fn get_averages() -> Option<(f64, f64)> {
 
 /// Format historical comparison as a string for display.
 /// Returns None if insufficient history data.
+///
+/// No report shows this yet; the card report (#320) will.
 #[must_use]
 pub fn format_comparison(
     download_mbps: f64,
