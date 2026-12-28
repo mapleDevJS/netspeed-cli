@@ -12,20 +12,27 @@ readme = "README.md"
 keywords = ["speedtest", "bandwidth", "network", "internet", "latency"]
 categories = ["command-line-utilities", "network-programming"]
 rust-version = "1.86"
-exclude = [
-    "/.claude/",
-    "/.codex/",
-    "/.opencode/",
-    "/.qwen/",
-    "/.secrets.baseline",
-    "/AGENTS.md",
-    "/CLAUDE.md",
-    "/Cargo.toml.orig",
-    "/benchmarks/results/",
-    "/benchmarks/published/",
-    "/graphify-out/",
-    "/opencode.json",
-    "/tarpaulin-report.*",
+# An allowlist, not `exclude`: new repository tooling and data stay out of the published crate
+# unless they are added here. Cargo adds Cargo.toml and Cargo.lock itself. With `include` Cargo
+# ignores .gitignore, so keep patterns narrow enough to miss files such as .DS_Store.
+include = [
+    # Build. build.rs rewrites the completions and the man page in place, and `cargo package`
+    # fails when a build script changes the packaged files, so ship them up to date.
+    "/build.rs",
+    "/src/**/*.rs",
+    "/completions/*netspeed-cli*",
+    "/netspeed-cli.1",
+    # Test. src/http.rs and the tests embed the fixtures; share_cli_test.rs embeds METHODOLOGY.md.
+    "/tests/**/*.rs",
+    "/tests/fixtures/*.pem.txt",
+    "/tests/fixtures/README.md",
+    "/docs/METHODOLOGY.md",
+    # Cargo targets nobody needs to install, but Cargo warns on every package without them.
+    "/benches/**/*.rs",
+    "/examples/**/*.rs",
+    # crates.io page (config_file_cli_test.rs embeds it too) and license text.
+    "/README.md",
+    "/LICENSE",
 ]
 
 [workspace]
