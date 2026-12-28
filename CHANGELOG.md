@@ -38,6 +38,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - For contributors: the gate's benchmark comparison now measures a branch against its merge-base with
   `origin/develop` instead of `main`, and edits only to `package.include` or `package.exclude` skip it.
   `NETSPEED_BENCH_REF=<ref>` chooses another reference; release runs set it to `main` (#345).
+- For contributors: the gate's README check now fails when packaged Rust code embeds a file that the
+  published crate does not contain (#346).
 - The published crate no longer contains repository scripts, benchmark data, CI files or contributor
   docs, which cuts the download from 491 KB (0.18.0) to about 313 KB. The installed program is
   unchanged (#230).

@@ -10,7 +10,9 @@ to derive behaviour. Machine-checkable claims are checked here:
 * relative links and anchors resolve in the repository (the registry renders them
   against it);
 * the `.crate` built by Cargo contains a README identical to the source README, and its
-  manifest names it and carries the same description as the source Cargo.toml.
+  manifest names it and carries the same description as the source Cargo.toml;
+* every file that packaged Rust code embeds with a literal `include_str!` or
+  `include_bytes!` path is in that `.crate`.
 
 Explanatory prose (selection algorithm, output semantics, ...) cannot be checked by a
 script; it needs the manual review recorded in the PR (see CONTRIBUTING.md).
@@ -19,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import posixpath
 import re
 import subprocess
 import sys
@@ -30,6 +33,8 @@ ROOT = Path(__file__).resolve().parent.parent
 FLAG = re.compile(r"(?<![\w-])--[a-z][a-z0-9-]*")
 # Standard clap flags that the README need not list.
 IMPLICIT_FLAGS = {"--help", "--version"}
+# An embed whose path is a string literal; other paths (`concat!(...)`) are not checked.
+EMBED = re.compile(r'\binclude_(?:str|bytes)!\(\s*(?:r#*)?"([^"]+)"')
 
 
 # ── --help parsing ──────────────────────────────────────────────────────────────
@@ -176,8 +181,24 @@ def check_links(readme: str, root: Path) -> list[str]:
     return problems
 
 
+def embedded_paths(rust: str) -> list[str]:
+    """Literal paths that the source embeds, leaving out whole-line comments."""
+    return EMBED.findall(re.sub(r"^\s*//.*$", "", rust, flags=re.MULTILINE))
+
+
+def check_embeds(sources: dict[str, str], packaged: set[str]) -> list[str]:
+    """Verify that each file the packaged Rust sources embed is packaged too."""
+    problems: list[str] = []
+    for name, rust in sorted(sources.items()):
+        for path in embedded_paths(rust):
+            target = posixpath.normpath(posixpath.join(posixpath.dirname(name), path))
+            if target not in packaged:
+                problems.append(f"packaged {name} embeds {target}, which is not in the crate")
+    return problems
+
+
 def check_crate(crate: Path, root: Path) -> list[str]:
-    """Verify the README and description inside the built archive."""
+    """Verify the README, description and embedded files inside the built archive."""
     if not crate.is_file():
         return [f"packaged crate {crate} was not built"]
     problems: list[str] = []
@@ -208,6 +229,12 @@ def check_crate(crate: Path, root: Path) -> list[str]:
             problems.append("packaged manifest has no description")
         elif packaged["description"] != source.get("description"):
             problems.append("packaged description differs from the source Cargo.toml")
+
+        # `cargo package` compiles only the library and binary, so it does not notice when a
+        # packaged test embeds a file that is not in the crate.
+        files = {name.removeprefix(prefix) for name in names}
+        sources = {f: (member(f) or b"").decode() for f in files if f.endswith(".rs")}
+        problems += check_embeds(sources, files)
     return problems
 
 
