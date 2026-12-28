@@ -91,10 +91,11 @@ Local packaging includes uncommitted changes for review; CI packaging requires a
 clean checkout. Hooks are local and bypassable.
 
 `just qa-full` adds a publication **dry run**, coverage with CI's 83% line
-threshold, and a benchmark comparison against the local `main` commit. Install
+threshold, and a benchmark comparison against the commit your branch started from
+(see [the benchmark comparison](#the-benchmark-comparison)). Install
 `cargo-llvm-cov` and `llvm-tools-preview` first. `just bench-compare <ref>` measures
 an immutable reference and the candidate serially on the same machine; no GitHub
-API is needed. Keep local `main` current. Regressions fail the gate.
+API is needed. Regressions fail the gate.
 
 `just ci-local` runs `qa-full` followed by the Ubuntu test and quality jobs through
 Docker. The installed pre-push hook selects a gate by change scope, requires a clean
@@ -134,17 +135,31 @@ Files that define the gate itself (`ci.yml`, `tests.yml`, `ci-checks.sh`, `pre-p
 the built `--help`; the fast gate runs that check. The base is the remote tip of the branch, or the
 merge-base with `origin/develop` for a new branch. Set `NETSPEED_FULL_GATE=1` to force `just ci-local`.
 
-The benchmark comparison in the full gate (`scripts/bench-compare.sh`) runs only when
-`src/`, `benches/`, `Cargo.toml`, `Cargo.lock`, `build.rs`, `.cargo/`,
-or `rust-toolchain.toml` differ from the reference (`main`);
-otherwise it would compare a tree against itself and can fail on noise. Set
-`NETSPEED_FORCE_BENCH=1` to force it.
-
 Before any check runs, the hook prints its route and why, for example
 `pre-push: scope=fast (changed files outside the docs and tooling allowlists: src/lib.rs)`.
 The reason distinguishes a forced full gate (`NETSPEED_FULL_GATE=1`), a missing or failing classifier,
 gate-defining files (named), and the `empty`, `docs`, `tooling` and `fast` routes. A full route is
 never downgraded: anything the hook cannot classify runs `just ci-local`.
+
+### The benchmark comparison
+
+The full gate measures the candidate against one reference commit (`scripts/bench-compare.sh`) and
+prints which commit it chose and why. The first rule that applies wins:
+
+1. An explicit reference: `just bench-compare <ref>`, or `NETSPEED_BENCH_REF=<ref>`, which also works
+   for a full `just ci-local`.
+2. The merge-base of the candidate and `origin/develop`, so a PR is measured only on what it changes.
+3. Local `main`, when the candidate commit is already in `origin/develop`, or when `origin/develop`
+   is missing or shares no history with the candidate. Keep local `main` current.
+
+Several small slowdowns can each pass against their own merge-base, so release runs set
+`NETSPEED_BENCH_REF=main` (see [RELEASE.md](RELEASE.md)).
+
+The comparison runs only when `src/`, `benches/`, `Cargo.toml`, `Cargo.lock`, `build.rs`, `.cargo/`
+or `rust-toolchain.toml` differ from the reference; otherwise it would compare a tree against itself
+and can fail on noise. `Cargo.toml` is compared by parsed content, ignoring only `package.include` and
+`package.exclude`, so a packaging-only edit skips the benchmark. A manifest that is missing or cannot
+be parsed on either side runs it. Set `NETSPEED_FORCE_BENCH=1` to force it.
 
 ### Keeping the installed hook current
 
@@ -293,7 +308,7 @@ for the complete release workflow.
 2. Open PR `develop` → `main`
 3. Merge PR to `main`
 4. Run `gh workflow run release.yml --ref main -f version=<version>`
-5. Run `just ci-local`, then review and merge the version PR
+5. Run `NETSPEED_BENCH_REF=main just ci-local`, then review and merge the version PR
 6. Run the same workflow command again; it validates the exact `main` commit,
    tags it, and starts publication
 7. Review and merge the generated formula PRs

@@ -75,8 +75,8 @@ docs-check:
 	python3 -m unittest discover -s scripts -p 'test_*.py'
 	python3 scripts/check_doc_links.py docs/*.md CONTRIBUTING.md GLOSSARY.md SECURITY.md CHANGELOG.md
 
-# Compare main and the candidate on this machine without GitHub API calls.
-bench-compare reference="main":
+# Compare a reference (default: the merge-base with origin/develop, else main) and the candidate on this machine.
+bench-compare reference="":
 	bash scripts/bench-compare.sh {{quote(reference)}}
 
 # Validate Actions expressions and embedded shell (install ShellCheck too).

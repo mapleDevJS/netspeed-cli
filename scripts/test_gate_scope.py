@@ -1,4 +1,4 @@
-"""Tests for scripts/push-scope.sh and scripts/bench-relevant.sh.
+"""Tests for scripts/push-scope.sh, scripts/bench-relevant.sh and scripts/bench-compare.sh.
 
 Each test builds a throwaway git repository, so nothing touches this checkout.
 """
@@ -13,6 +13,18 @@ SCRIPTS = Path(__file__).resolve().parent
 PUSH_SCOPE = SCRIPTS / "push-scope.sh"
 BENCH_RELEVANT = SCRIPTS / "bench-relevant.sh"
 ZERO_SHA = "0" * 40
+MANIFEST = """\
+[package]
+name = "demo"
+version = "0.1.0"
+include = ["/src/**/*.rs"]
+
+[dependencies]
+serde = "1"
+
+[profile.release]
+debug = 1
+"""
 
 
 class TempRepo:
@@ -27,6 +39,7 @@ class TempRepo:
         self.git("config", "commit.gpgsign", "false")
         self.write("README.md", "base\n")
         self.write("src/main.rs", "fn main() {}\n")
+        self.write("Cargo.toml", MANIFEST)
         self.write("docs/guide.md", "guide\n")
         self.write("CHANGELOG.md", "# Changelog\n")
         self.commit("base")
@@ -301,14 +314,71 @@ class BenchRelevantTest(unittest.TestCase):
         self.repo.commit("code")
         self.assertEqual(self.relevant(), 0)
 
-    def test_manifest_and_lockfile_changes_run(self):
-        for name in ("Cargo.toml", "Cargo.lock", "build.rs"):
+    def test_lockfile_and_build_script_changes_run(self):
+        for name in ("Cargo.lock", "build.rs"):
             with self.subTest(name=name):
                 repo = TempRepo()
                 self.addCleanup(repo.close)
                 repo.write(name, "x\n")
                 repo.commit(name)
                 self.assertEqual(repo.run(BENCH_RELEVANT, "main").returncode, 0)
+
+    def test_packaging_only_manifest_changes_are_skipped(self):
+        include = 'include = ["/src/**/*.rs"]\n'
+        for name, text in {
+            "include edited": MANIFEST.replace(include, 'include = ["/src/**/*.rs", "/README.md"]\n'),
+            "include removed": MANIFEST.replace(include, ""),
+            "exclude added": MANIFEST.replace(include, include + 'exclude = ["/docs"]\n'),
+            "comment and layout": "# A note\n\n" + MANIFEST,
+        }.items():
+            with self.subTest(name=name):
+                self.repo.write("Cargo.toml", text)
+                self.assertEqual(self.relevant(), 1)
+
+    def test_other_manifest_changes_run(self):
+        for name, text in {
+            "dependency": MANIFEST.replace('serde = "1"', 'serde = "1.0.200"'),
+            "new dependency": MANIFEST.replace('serde = "1"', 'serde = "1"\nurl = "2"'),
+            "profile": MANIFEST + "lto = true\n",
+            # Python treats 1 and True as equal; Cargo does not.
+            "profile value type": MANIFEST.replace("debug = 1", "debug = true"),
+            "version": MANIFEST.replace("0.1.0", "0.2.0"),
+            "include outside [package]": MANIFEST + '[package.metadata.x]\ninclude = ["a"]\n',
+            "packaging and dependency": MANIFEST.replace("/src/**/*.rs", "/src/*.rs").replace(
+                'serde = "1"', 'serde = "2"'
+            ),
+        }.items():
+            with self.subTest(name=name):
+                self.repo.write("Cargo.toml", text)
+                self.assertEqual(self.relevant(), 0)
+
+    def test_manifest_that_cannot_be_compared_runs(self):
+        with self.subTest("candidate does not parse"):
+            self.repo.write("Cargo.toml", "not toml\n")
+            self.assertEqual(self.relevant(), 0)
+        with self.subTest("candidate is missing"):
+            (self.repo.path / "Cargo.toml").unlink()
+            self.assertEqual(self.relevant(), 0)
+        for name, text in {"does not parse": "not toml\n", "is missing": None}.items():
+            with self.subTest(f"reference {name}"):
+                repo = TempRepo()
+                self.addCleanup(repo.close)
+                if text is None:
+                    repo.git("rm", "-q", "Cargo.toml")
+                else:
+                    repo.write("Cargo.toml", text)
+                repo.commit("broken reference")
+                repo.git("branch", "-f", "main", "HEAD")
+                repo.write("Cargo.toml", MANIFEST)
+                repo.commit("candidate")
+                self.assertEqual(repo.run(BENCH_RELEVANT, "main").returncode, 0)
+
+    def test_failed_manifest_comparison_is_an_error_not_a_skip(self):
+        # A python3 without tomllib exits 1 here, which must not read as "skip".
+        self.repo.write("bin/python3", "#!/bin/sh\nexit 1\n")
+        (self.repo.path / "bin/python3").chmod(0o755)
+        path = f"{self.repo.path / 'bin'}{os.pathsep}{os.environ['PATH']}"
+        self.assertNotIn(self.relevant(PATH=path), (0, 1))
 
     def test_benchmark_script_changes_are_skipped(self):
         self.repo.write("scripts/bench-compare.sh", "echo changed\n")
@@ -336,6 +406,145 @@ class BenchRelevantTest(unittest.TestCase):
     def test_unknown_reference_is_an_error_not_a_skip(self):
         result = self.repo.run(BENCH_RELEVANT, "no-such-ref")
         self.assertNotIn(result.returncode, (0, 1))
+
+
+class BenchCompareReferenceTest(unittest.TestCase):
+    """Which commit bench-compare.sh compares with, and whether it then builds anything.
+
+    The real scripts run from inside the repository; cargo and check-benchmarks.py are stand-ins.
+    `main` is one source change behind `origin/develop`, as it is between releases.
+    """
+
+    def setUp(self):
+        self.repo = TempRepo()
+        self.addCleanup(self.repo.close)
+        for name in ("bench-compare.sh", "bench-relevant.sh"):
+            self.repo.write(f"scripts/{name}", (SCRIPTS / name).read_text(encoding="utf-8"))
+        self.repo.write("scripts/check-benchmarks.py", "")
+        self.repo.write(".gitignore", "/target\n/bin\n/cargo.log\n")
+        self.repo.write("bin/cargo", '#!/bin/sh\necho "$@" >>cargo.log\n')
+        (self.repo.path / "bin/cargo").chmod(0o755)
+        self.repo.write("src/main.rs", "fn main() { /* develop */ }\n")
+        self.repo.commit("develop is ahead of main")
+        self.main = self.repo.base
+        self.develop = self.repo.git("rev-parse", "HEAD")
+        self.repo.git("update-ref", "refs/remotes/origin/develop", self.develop)
+
+    def run_script(self, *args, **env):
+        """Return (completed process, whether the benchmarks ran)."""
+        log = self.repo.path / "cargo.log"
+        log.unlink(missing_ok=True)
+        env["PATH"] = f"{self.repo.path / 'bin'}{os.pathsep}{os.environ['PATH']}"
+        result = self.repo.run(self.repo.path / "scripts/bench-compare.sh", *args, **env)
+        return result, log.exists()
+
+    def compare(self, *args, **env):
+        """Return (output, whether the benchmarks ran) of a successful run."""
+        result, ran = self.run_script(*args, **env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout, ran
+
+    def docs_commit(self):
+        self.repo.write("docs/guide.md", "v2\n")
+        self.repo.commit("docs")
+
+    def test_branch_without_relevant_changes_skips_and_names_the_merge_base(self):
+        packaging = MANIFEST.replace('"/src/**/*.rs"', '"/src/**/*.rs", "/README.md"')
+        self.docs_commit()
+        self.repo.write("Cargo.toml", packaging)
+        self.repo.commit("packaging")
+        output, ran = self.compare()
+        self.assertFalse(ran)
+        self.assertIn("skipped", output)
+        self.assertIn(self.develop, output)
+        self.assertIn("merge-base with origin/develop", output)
+
+    def test_branch_with_a_relevant_change_runs_against_the_merge_base(self):
+        for name, text in {
+            "src/main.rs": "fn main() { 1; }\n",
+            "benches/core_benchmarks.rs": "fn main() {}\n",
+            "Cargo.lock": "version = 4\n",
+            "Cargo.toml": MANIFEST.replace('serde = "1"', 'serde = "2"'),
+        }.items():
+            with self.subTest(name=name):
+                self.repo.git("reset", "-q", "--hard", self.develop)
+                self.repo.write(name, text)
+                self.repo.commit(name)
+                output, ran = self.compare()
+                self.assertTrue(ran)
+                self.assertIn(self.develop, output)
+
+    def test_changes_made_on_develop_after_the_branch_point_are_ignored(self):
+        self.docs_commit()
+        branch = self.repo.git("rev-parse", "HEAD")
+        self.repo.git("reset", "-q", "--hard", self.develop)
+        self.repo.write("src/main.rs", "fn main() { /* later */ }\n")
+        self.repo.commit("develop moved on")
+        self.repo.git("update-ref", "refs/remotes/origin/develop", "HEAD")
+        self.repo.git("reset", "-q", "--hard", branch)
+        output, ran = self.compare()
+        self.assertFalse(ran)
+        self.assertIn(self.develop, output)
+
+    def test_develop_itself_compares_with_main(self):
+        output, ran = self.compare()
+        self.assertTrue(ran)
+        self.assertIn(self.main, output)
+        self.assertIn("already in origin/develop", output)
+
+    def test_missing_origin_develop_compares_with_main(self):
+        self.docs_commit()
+        self.repo.git("update-ref", "-d", "refs/remotes/origin/develop")
+        output, ran = self.compare()
+        self.assertTrue(ran)
+        self.assertIn(self.main, output)
+        self.assertIn("origin/develop is missing", output)
+
+    def test_unrelated_origin_develop_compares_with_main(self):
+        self.docs_commit()
+        tree = self.repo.git("rev-parse", "HEAD^{tree}")
+        unrelated = self.repo.git("commit-tree", tree, "-m", "unrelated root")
+        self.repo.git("update-ref", "refs/remotes/origin/develop", unrelated)
+        output, ran = self.compare()
+        self.assertTrue(ran)
+        self.assertIn(self.main, output)
+        self.assertIn("no merge-base with origin/develop", output)
+
+    def test_explicit_reference_overrides_the_merge_base(self):
+        self.docs_commit()
+        for name, args, env in (
+            ("argument", ["main"], {}),
+            ("NETSPEED_BENCH_REF", [], {"NETSPEED_BENCH_REF": "main"}),
+            # `just bench-compare` without a reference passes an empty argument.
+            ("NETSPEED_BENCH_REF", [""], {"NETSPEED_BENCH_REF": "main"}),
+            ("argument", ["main"], {"NETSPEED_BENCH_REF": "origin/develop"}),
+        ):
+            with self.subTest(args=args, env=env):
+                output, ran = self.compare(*args, **env)
+                self.assertTrue(ran)
+                self.assertIn(self.main, output)
+                self.assertIn(name, output)
+
+    def test_explicit_reference_overrides_the_main_fallback(self):
+        output, ran = self.compare(NETSPEED_BENCH_REF="HEAD")
+        self.assertFalse(ran)
+        self.assertIn(self.develop, output)
+        self.repo.git("update-ref", "-d", "refs/remotes/origin/develop")
+        output, ran = self.compare("HEAD")
+        self.assertFalse(ran)
+        self.assertIn(self.develop, output)
+
+    def test_unknown_explicit_reference_fails(self):
+        result, ran = self.run_script(NETSPEED_BENCH_REF="no-such-ref")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(ran)
+        self.assertNotIn("skipped", result.stdout)
+
+    def test_forced_run_on_an_unchanged_branch_uses_the_merge_base(self):
+        self.docs_commit()
+        output, ran = self.compare(NETSPEED_FORCE_BENCH="1")
+        self.assertTrue(ran)
+        self.assertIn(self.develop, output)
 
 
 if __name__ == "__main__":
