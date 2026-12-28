@@ -22,7 +22,6 @@ use crate::types::TestResult;
 /// Early-exit flags extracted from Args — these control flow, not configuration.
 #[derive(Clone)]
 pub(crate) struct EarlyExitFlags {
-    pub(crate) show_config_path: bool,
     pub(crate) generate_completion: Option<crate::cli::ShellType>,
     pub(crate) history: bool,
     pub(crate) dry_run: bool,
@@ -32,7 +31,6 @@ pub(crate) struct EarlyExitFlags {
 impl EarlyExitFlags {
     pub(crate) fn from_args(args: &crate::cli::Args) -> Self {
         Self {
-            show_config_path: args.show_config_path,
             generate_completion: args.generate_completion,
             history: args.history,
             dry_run: args.dry_run,
@@ -592,7 +590,6 @@ mod tests {
 
     fn default_early_exit() -> EarlyExitFlags {
         EarlyExitFlags {
-            show_config_path: false,
             generate_completion: None,
             history: false,
             dry_run: false,
@@ -685,7 +682,6 @@ mod tests {
     #[test]
     fn test_early_exit_flags_default() {
         let flags = default_early_exit();
-        assert!(!flags.show_config_path);
         assert!(flags.generate_completion.is_none());
         assert!(!flags.history);
         assert!(!flags.dry_run);

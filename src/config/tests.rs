@@ -1398,11 +1398,27 @@ fn resolve_always_rejects_an_invalid_tls_setting() {
     for toml in [
         "tls_version = \"1.9\"",
         "strict = false\npin_certs = \"yes\"",
+        "pin_certs = True",
+        "pin_certs = true\ntheme = dark",
     ] {
         let rejected = resolve_file(&[], toml).unwrap_err();
-        assert!(rejected.error.to_string().contains("Invalid TLS setting"));
+        assert!(rejected.error.to_string().contains("TLS settings"));
         assert_eq!(rejected.report.errors.len(), 1, "{toml}");
     }
+}
+
+#[test]
+fn resolve_rejects_a_tls_setting_in_a_file_that_is_not_utf8() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("config.toml");
+    let args = parse(&[]);
+
+    std::fs::write(&path, b"# caf\xe9\npin_certs = true\n").unwrap();
+    assert!(super::resolve(&args, &ConfigFile::At(path.clone())).is_err());
+
+    std::fs::write(&path, b"# caf\xe9\ntimeout = 60\n").unwrap();
+    let resolved = super::resolve(&args, &ConfigFile::At(path)).unwrap();
+    assert!(resolved.report.errors[0].contains("Failed to read config file"));
 }
 
 /// Why the entry point refuses these flags.

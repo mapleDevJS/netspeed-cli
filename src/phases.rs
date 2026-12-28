@@ -318,14 +318,6 @@ pub(crate) fn run_early_exit<'a>(
     Box::pin(async move {
         // early_exit already cloned above
 
-        if early_exit.show_config_path {
-            match crate::config::get_config_path_internal() {
-                Some(path) => eprintln!("Configuration file: {}", path.display()),
-                None => eprintln!("No configuration path available."),
-            }
-            return PhaseOutcome::PhaseEarlyExit;
-        }
-
         if let Some(shell) = early_exit.generate_completion {
             let shell_name = match shell {
                 crate::cli::ShellType::Bash => "netspeed-cli.bash",
@@ -1017,7 +1009,6 @@ mod tests {
         let orch = Orchestrator::from_config_with_storage(
             config,
             crate::orchestrator::EarlyExitFlags {
-                show_config_path: false,
                 generate_completion: None,
                 history: false,
                 dry_run: false,
