@@ -130,7 +130,7 @@ fn an_unreadable_file_fails_only_in_strict_mode() {
 }
 
 #[test]
-fn an_unreadable_file_that_mentions_a_tls_setting_always_stops_the_run() {
+fn an_unparsable_file_that_mentions_a_tls_setting_always_stops_the_run() {
     for toml in [
         // The TLS value itself is the syntax error.
         "pin_certs = True\n",
@@ -169,6 +169,8 @@ fn saved_results_are_shown_even_when_the_file_stops_a_run() {
     for (toml, key) in [
         ("pin_certs = \"yes\"\n", "pin_certs"),
         ("strict = true\ntimeout = 500\n", "timeout"),
+        // Accepted by the config module, but the HTTP client could not load it.
+        ("ca_cert = \"/missing.pem\"\ntimeout = 500\n", "timeout"),
     ] {
         let output = Cli::with_config(toml).run(&["--history"]);
         let shown = text(&output);

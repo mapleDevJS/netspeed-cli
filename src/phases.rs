@@ -330,12 +330,7 @@ pub(crate) fn run_early_exit<'a>(
             return PhaseOutcome::PhaseEarlyExit;
         }
 
-        if early_exit.history {
-            match crate::history::show(orch.config().theme()) {
-                Ok(()) => PhaseOutcome::PhaseEarlyExit,
-                Err(e) => PhaseOutcome::PhaseError(e),
-            }
-        } else if early_exit.dry_run {
+        if early_exit.dry_run {
             orch.run_dry_run();
             PhaseOutcome::PhaseEarlyExit
         } else {
@@ -1010,7 +1005,6 @@ mod tests {
             config,
             crate::orchestrator::EarlyExitFlags {
                 generate_completion: None,
-                history: false,
                 dry_run: false,
                 no_live_ui: false,
             },

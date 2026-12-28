@@ -237,7 +237,7 @@ pub(super) struct LoadedFile {
     pub report: ValidationResult,
     /// A TLS setting was invalid, or was lost because the file could not be parsed. The run
     /// must stop, strict or not, rather than continue without a protection the user asked for.
-    pub invalid_tls_setting: bool,
+    pub tls_setting_lost: bool,
 }
 
 /// File keys whose invalid values must never fall back to a default.
@@ -248,7 +248,7 @@ impl From<File> for LoadedFile {
         Self {
             file,
             report: ValidationResult::ok(),
-            invalid_tls_setting: false,
+            tls_setting_lost: false,
         }
     }
 }
@@ -264,7 +264,7 @@ impl LoadedFile {
     /// Like [`unusable`](Self::unusable), for a file whose text is known but is not valid TOML.
     fn unparsable(content: &str, error: impl Into<String>) -> Self {
         Self {
-            invalid_tls_setting: mentions_tls_setting(content),
+            tls_setting_lost: mentions_tls_setting(content),
             ..Self::unusable(error)
         }
     }
@@ -273,10 +273,13 @@ impl LoadedFile {
 /// Whether text that is not valid TOML seems to set a TLS key.
 ///
 /// The value cannot be trusted, so any mention outside a whole-line comment counts: stopping
-/// needlessly is better than dropping a protection.
+/// needlessly is better than dropping a protection. Ignoring NUL characters finds the keys in
+/// UTF-16 text, which some Windows tools write.
+#[must_use]
 fn mentions_tls_setting(content: &str) -> bool {
     content
-        .lines()
+        .replace('\0', "")
+        .split(['\n', '\r'])
         .filter(|line| !line.trim_start().starts_with('#'))
         .any(|line| TLS_KEYS.iter().any(|key| line.contains(key)))
 }
@@ -284,7 +287,7 @@ fn mentions_tls_setting(content: &str) -> bool {
 /// Parse config file text, dropping only the keys whose values are invalid.
 ///
 /// An invalid TLS setting, or one in text that does not parse, also sets
-/// [`LoadedFile::invalid_tls_setting`].
+/// [`LoadedFile::tls_setting_lost`].
 pub(super) fn parse_config_file(content: &str) -> LoadedFile {
     use serde::Deserialize as _;
 
@@ -297,7 +300,7 @@ pub(super) fn parse_config_file(content: &str) -> LoadedFile {
 
     let mut report = ValidationResult::ok();
     let mut valid = toml::Table::new();
-    let mut invalid_tls_setting = false;
+    let mut tls_setting_lost = false;
     for (key, value) in table {
         let alone = |value| toml::Table::from_iter([(key.clone(), value)]);
         // `File` ignores keys it does not know, and no setting accepts an array.
@@ -326,7 +329,7 @@ pub(super) fn parse_config_file(content: &str) -> LoadedFile {
             }
             Err(problem) => {
                 report = report.with_error(problem);
-                invalid_tls_setting |= TLS_KEYS.contains(&key.as_str());
+                tls_setting_lost |= TLS_KEYS.contains(&key.as_str());
             }
         }
     }
@@ -335,7 +338,7 @@ pub(super) fn parse_config_file(content: &str) -> LoadedFile {
         Ok(file) => LoadedFile {
             file,
             report,
-            invalid_tls_setting,
+            tls_setting_lost,
         },
         Err(e) => LoadedFile::unparsable(content, format!("Failed to parse config: {e}")),
     }

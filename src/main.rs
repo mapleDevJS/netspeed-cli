@@ -33,6 +33,11 @@ fn main() {
         std::process::exit(exit_codes::CONFIG_ERROR);
     }
 
+    if args.methodology {
+        println!("{}", netspeed_cli::methodology::describe());
+        return;
+    }
+
     // Before the file is read, so that a file that stops a run can still be found.
     if args.show_config_path {
         match get_config_path_internal() {
@@ -42,12 +47,24 @@ fn main() {
         return;
     }
 
-    if args.methodology {
-        println!("{}", netspeed_cli::methodology::describe());
+    let resolved = resolve(&args, &ConfigFile::Standard);
+
+    // Saved results need no network, so settings that stop a run do not hide them.
+    if args.history {
+        let (config, report) = match resolved {
+            Ok(resolved) => (resolved.config, resolved.report),
+            Err(rejected) => (rejected.config, rejected.report),
+        };
+        print_config_messages(&report);
+        if let Err(e) = netspeed_cli::history::show(config.theme()) {
+            let exit_code = exit_code_for(&e);
+            print_error(&e, exit_code, machine_error_format(&config), false);
+            std::process::exit(exit_code);
+        }
         return;
     }
 
-    let config = match resolve(&args, &ConfigFile::Standard) {
+    let config = match resolved {
         Ok(resolved) => {
             print_config_messages(&resolved.report);
             resolved.config
@@ -55,15 +72,6 @@ fn main() {
         Err(rejected) => {
             print_config_messages(&rejected.report);
             let machine_fmt = machine_error_format(&rejected.config);
-            // Saved results need no network, so settings that stop a run do not hide them.
-            if args.history {
-                let Err(e) = netspeed_cli::history::show(rejected.config.theme()) else {
-                    return;
-                };
-                let exit_code = exit_code_for(&e);
-                print_error(&e, exit_code, machine_fmt, false);
-                std::process::exit(exit_code);
-            }
             print_error(
                 &rejected.error,
                 exit_codes::CONFIG_ERROR,
@@ -134,6 +142,7 @@ async fn run_speedtest(
     }
 }
 
+#[must_use]
 fn exit_code_for(error: &Error) -> i32 {
     if is_network_error(error) {
         exit_codes::NETWORK_ERROR

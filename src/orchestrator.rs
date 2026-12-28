@@ -23,7 +23,6 @@ use crate::types::TestResult;
 #[derive(Clone)]
 pub(crate) struct EarlyExitFlags {
     pub(crate) generate_completion: Option<crate::cli::ShellType>,
-    pub(crate) history: bool,
     pub(crate) dry_run: bool,
     pub(crate) no_live_ui: bool,
 }
@@ -32,7 +31,6 @@ impl EarlyExitFlags {
     pub(crate) fn from_args(args: &crate::cli::Args) -> Self {
         Self {
             generate_completion: args.generate_completion,
-            history: args.history,
             dry_run: args.dry_run,
             no_live_ui: args.no_live_ui,
         }
@@ -591,7 +589,6 @@ mod tests {
     fn default_early_exit() -> EarlyExitFlags {
         EarlyExitFlags {
             generate_completion: None,
-            history: false,
             dry_run: false,
             no_live_ui: false,
         }
@@ -683,7 +680,6 @@ mod tests {
     fn test_early_exit_flags_default() {
         let flags = default_early_exit();
         assert!(flags.generate_completion.is_none());
-        assert!(!flags.history);
         assert!(!flags.dry_run);
     }
 

@@ -301,7 +301,7 @@ the run, so it never continues without protection you asked for. So does a file 
 if it mentions either key outside a comment line. `--show-config-path` and `--history` still
 work with such a file. An unknown key is reported and ignored in both modes.
 When the file selects `json` or `jsonl`, failures are also reported as JSON, except for
-command-line usage errors, which happen before the file is read.
+command-line usage errors, which happen before the file is read, and a file that cannot be parsed.
 
 ### Example `config.toml`
 

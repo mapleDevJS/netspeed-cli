@@ -70,7 +70,7 @@ pub fn resolve(args: &Args, file: &ConfigFile) -> Result<Resolved, Box<Rejected>
     let LoadedFile {
         file,
         report,
-        invalid_tls_setting,
+        tls_setting_lost,
     } = match file {
         ConfigFile::Standard => read_config_file(),
         ConfigFile::At(path) => read_config_file_at(path),
@@ -79,7 +79,7 @@ pub fn resolve(args: &Args, file: &ConfigFile) -> Result<Resolved, Box<Rejected>
     let config = Config::merge(args, &file);
     let report = with_profile_flag_warning(report.merge(validate_config(&file)), args);
 
-    let checked = if invalid_tls_setting {
+    let checked = if tls_setting_lost {
         Err(Error::context(
             "Cannot apply the TLS settings in the config file; refusing to continue without them",
         ))
