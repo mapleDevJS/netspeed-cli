@@ -35,6 +35,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - For contributors: the gate's packaging checks now build in `target/package-check`, so `cargo build`
   no longer keeps an old binary after `just qa`. Run `cargo clean -p netspeed-cli -p netspeed-probe`
   once in existing checkouts. Clippy now rejects prints in the config and HTTP client code (#315).
+- For contributors: the gate's benchmark comparison now measures a branch against its merge-base with
+  `origin/develop` instead of `main`, and edits only to `package.include` or `package.exclude` skip it.
+  `NETSPEED_BENCH_REF=<ref>` chooses another reference; release runs set it to `main` (#345).
 - The published crate no longer contains repository scripts, benchmark data, CI files or contributor
   docs, which cuts the download from 491 KB (0.18.0) to about 313 KB. The installed program is
   unchanged (#230).
