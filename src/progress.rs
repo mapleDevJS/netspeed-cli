@@ -180,6 +180,17 @@ fn render_sparkline(samples: &[f64]) -> String {
         .collect()
 }
 
+/// Where a transfer sends its live samples and warnings.
+#[derive(Clone)]
+pub(crate) enum TransferOutput {
+    /// The run has a live display: it shows samples now and prints warnings when it closes.
+    Live(crate::live::Handle),
+    /// The run has no live display: warnings go straight to stderr.
+    Stderr,
+    /// Library runs print nothing.
+    Silent,
+}
+
 /// A progress tracker for download/upload tests.
 /// Updates a single shared progress bar with live speed, sparkline, and trend.
 pub struct Tracker {
@@ -197,24 +208,28 @@ pub struct Tracker {
     created_at: std::time::Instant,
     last_ui_update_ms: std::sync::atomic::AtomicU64,
     latest_display: Mutex<(f64, f64, u64)>,
-    live: Option<crate::live::Handle>,
+    output: TransferOutput,
 }
 
 impl Tracker {
+    /// Report a problem that does not stop the transfer.
     pub(crate) fn warning(&self, message: &str) {
-        if let Some(live) = &self.live {
-            live.warning(message);
+        match &self.output {
+            TransferOutput::Live(live) => live.warning(message),
+            TransferOutput::Stderr => eprintln!("{}", terminal::sanitize_warning(message)),
+            TransferOutput::Silent => {}
         }
     }
-    pub(crate) fn for_live(label: &str, handle: crate::live::Handle) -> Self {
-        let mut tracker = Self::hidden(label);
-        tracker.live = Some(handle);
-        tracker
+
+    /// Send samples and warnings to `output`. Trackers are silent unless told otherwise.
+    pub(crate) fn with_output(mut self, output: TransferOutput) -> Self {
+        self.output = output;
+        self
     }
 
     /// Publish the newest sample without terminal I/O or sample-vector work.
     pub fn publish(&self, speed_mbps: f64, progress: f64, bytes: u64) {
-        if let Some(live) = &self.live {
+        if let TransferOutput::Live(live) = &self.output {
             live.sample(speed_mbps, bytes);
             return;
         }
@@ -304,7 +319,7 @@ impl Tracker {
             created_at: std::time::Instant::now(),
             last_ui_update_ms: std::sync::atomic::AtomicU64::new(u64::MAX),
             latest_display: Mutex::new((0.0, 0.0, 0)),
-            live: None,
+            output: TransferOutput::Silent,
         }
     }
 
@@ -339,7 +354,7 @@ impl Tracker {
             created_at: std::time::Instant::now(),
             last_ui_update_ms: std::sync::atomic::AtomicU64::new(u64::MAX),
             latest_display: Mutex::new((0.0, 0.0, 0)),
-            live: None,
+            output: TransferOutput::Silent,
         }
     }
 

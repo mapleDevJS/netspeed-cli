@@ -81,6 +81,10 @@ server and Probe URLs must be valid. The orchestrator relies on this; it checks
 only the share settings itself. `config::resolve` prints nothing; the CLI prints
 the messages. Library runs use no config file.
 
+Warnings raised during a transfer go through the phase's `Tracker`: the live
+display holds them and prints them when it closes, runs without one print them to
+stderr, and library runs print nothing.
+
 The formatter modules
 render structured results into human-readable and machine-readable formats;
 `output.rs` dispatches output, while `result_processor.rs` enriches results.

@@ -783,6 +783,10 @@ impl TransferTransport for RawTcpTransport {
     }
 }
 
+fn http_fallback_warning(reason: &Error) -> String {
+    format!("Warning: raw TCP transport unavailable ({reason}); falling back to HTTP")
+}
+
 /// Auto transport that tries raw first, falls back to HTTP with a warning.
 pub struct AutoTransport {
     http: HttpTransport,
@@ -814,7 +818,7 @@ impl TransferTransport for AutoTransport {
                     .await
             }
             Err(e) => {
-                eprintln!("Warning: raw TCP transport unavailable ({e}); falling back to HTTP");
+                progress.warning(&http_fallback_warning(&e));
                 self.http
                     .download(server, config, progress, sample_interval_ms)
                     .await
@@ -836,7 +840,7 @@ impl TransferTransport for AutoTransport {
                     .await
             }
             Err(e) => {
-                eprintln!("Warning: raw TCP transport unavailable ({e}); falling back to HTTP");
+                progress.warning(&http_fallback_warning(&e));
                 self.http
                     .upload(server, config, progress, sample_interval_ms)
                     .await

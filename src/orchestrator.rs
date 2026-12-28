@@ -483,6 +483,63 @@ mod tests {
         assert_eq!(report.server.name, "captured server");
     }
 
+    /// Printing cannot be observed from inside the process, so the test runs itself as a child.
+    #[tokio::test]
+    #[ignore = "requires local socket binding"]
+    async fn socket_regression_library_run_falls_back_to_http_silently() {
+        const CHILD: &str = "NETSPEED_LIBRARY_FALLBACK_CHILD";
+        if std::env::var_os(CHILD).is_none() {
+            let output = std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "orchestrator::tests::socket_regression_library_run_falls_back_to_http_silently",
+                    "--ignored",
+                    "--nocapture",
+                ])
+                .env(CHILD, "1")
+                .output()
+                .unwrap();
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert!(output.status.success(), "{stdout}{stderr}");
+            assert!(
+                stdout.contains("1 passed"),
+                "the child ran no test: {stdout}"
+            );
+            assert!(!stdout.contains("Warning"), "{stdout}");
+            assert_eq!(stderr, "");
+            return;
+        }
+
+        let mock = wiremock::MockServer::start().await;
+        wiremock::Mock::given(wiremock::matchers::method("POST"))
+            .respond_with(wiremock::ResponseTemplate::new(200).set_body_string("OK"))
+            .mount(&mock)
+            .await;
+        wiremock::Mock::given(wiremock::matchers::method("GET"))
+            .respond_with(
+                wiremock::ResponseTemplate::new(200)
+                    .set_body_bytes(vec![0; 256 * 1024])
+                    .set_delay(std::time::Duration::from_millis(25)),
+            )
+            .mount(&mock)
+            .await;
+        let args = crate::cli::Args {
+            server_url: Some(mock.uri()),
+            protocol: Some(crate::cli::TransportType::Auto),
+            duration: Some(std::time::Duration::from_secs(1)),
+            quiet: Some(true),
+            ..crate::cli::Args::default()
+        };
+        let report = Orchestrator::new_for_library(args)
+            .unwrap()
+            .run_for_library()
+            .await
+            .unwrap();
+        assert_eq!(report.transport, "http");
+        assert!(report.download.is_some() && report.upload.is_some());
+    }
+
     #[tokio::test]
     async fn library_run_propagates_measurement_errors() {
         let mut orch = Orchestrator::new_for_library(crate::cli::Args::default()).unwrap();
