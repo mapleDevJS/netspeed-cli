@@ -1,4 +1,5 @@
-"""Prove the README gate rejects stale examples and a missing or mismatched packaged README."""
+"""Prove the README gate rejects stale examples and a missing or mismatched packaged README
+or embedded file."""
 import io
 from pathlib import Path
 import tarfile
@@ -65,10 +66,16 @@ See [Methodology](docs/M.md#units).
 MANIFEST = '[package]\nname = "tool"\nversion = "1.0.0"\ndescription = "Speed tool"\nreadme = "README.md"\n'
 
 
-def crate(directory: Path, readme: str | None = README, manifest: str = MANIFEST) -> Path:
+def crate(
+    directory: Path,
+    readme: str | None = README,
+    manifest: str = MANIFEST,
+    files: dict[str, str] | None = None,
+) -> Path:
     path = directory / "tool-1.0.0.crate"
+    contents = {"Cargo.toml": manifest, "README.md": readme, **(files or {})}
     with tarfile.open(path, "w:gz") as archive:
-        for name, text in (("Cargo.toml", manifest), ("README.md", readme)):
+        for name, text in contents.items():
             if text is not None:
                 data = text.encode()
                 info = tarfile.TarInfo(f"tool-1.0.0/{name}")
@@ -138,6 +145,39 @@ class PackagedCrate(unittest.TestCase):
         self.assertTrue(any("does not name a readme" in p for p in self.check(manifest=no_readme)))
         other = MANIFEST.replace("Speed tool", "Something else")
         self.assertTrue(any("description differs" in p for p in self.check(manifest=other)))
+
+    def test_missing_embedded_file_is_rejected_naming_both_files(self):
+        problems = self.check(files={"tests/doc.rs": 'let d = include_str!("../docs/M.md");\n'})
+        self.assertEqual(
+            problems, ["packaged tests/doc.rs embeds docs/M.md, which is not in the crate"])
+
+    def test_embedded_files_in_the_crate_pass(self):
+        files = {
+            "tests/doc.rs": 'let d = include_str!("../docs/M.md");\n',
+            "docs/M.md": "# Title\n",
+            "src/http.rs": 'let c = include_bytes!(\n    "../tests/fixtures/cert.pem.txt"\n);\n',
+            "tests/fixtures/cert.pem.txt": "cert",
+        }
+        self.assertEqual(self.check(files=files), [])
+
+    def test_embed_in_a_comment_or_with_a_computed_path_is_ignored(self):
+        source = (
+            '    // let old = include_str!("gone.txt");\n'
+            'let other = include_str!(concat!(env!("OUT_DIR"), "/made.txt"));\n')
+        self.assertEqual(self.check(files={"src/lib.rs": source}), [])
+
+    def test_missing_file_embedded_over_several_lines_is_rejected(self):
+        source = 'let key = parse(include_bytes!(\n    "../tests/fixtures/key.pem.txt"\n));\n'
+        self.assertEqual(
+            self.check(files={"src/http.rs": source}),
+            ["packaged src/http.rs embeds tests/fixtures/key.pem.txt, which is not in the crate"])
+
+    def test_missing_file_embedded_by_raw_string_is_rejected(self):
+        source = 'let a = include_str!(r"a.txt");\nlet b = include_str!(r#"b.txt"#);\n'
+        self.assertEqual(
+            self.check(files={"src/lib.rs": source}),
+            ["packaged src/lib.rs embeds src/a.txt, which is not in the crate",
+             "packaged src/lib.rs embeds src/b.txt, which is not in the crate"])
 
     def test_missing_crate_is_rejected(self):
         self.assertTrue(gate.check_crate(Path("/nonexistent/tool-1.0.0.crate"), Path(".")))

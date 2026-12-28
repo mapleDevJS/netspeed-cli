@@ -259,10 +259,11 @@ Every user-visible change checks `README.md`, the `description` in `Cargo.toml`,
 `--help` and related docs in the same PR, or says in the PR why no user-facing
 update is needed. `python3 scripts/check_readme.py` (part of `just qa`) verifies what a
 script can: flags, value lists and defaults against the built `--help`, relative links
-and anchors, and the README and description inside the `.crate` Cargo builds. It
-cannot judge explanatory prose such as how servers are selected, so review that by
-hand and record it in the PR. Never edit `--help` to match the README; the code is the
-source of truth.
+and anchors, and the README and description inside the `.crate` Cargo builds. It also
+fails when packaged Rust code embeds a file that the `.crate` does not contain; add the
+file to `package.include` in `Cargo.toml`. It cannot judge explanatory prose such as how
+servers are selected, so review that by hand and record it in the PR. Never edit `--help`
+to match the README; the code is the source of truth.
 
 ### Review
 
