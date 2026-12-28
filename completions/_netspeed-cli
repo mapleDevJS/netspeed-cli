@@ -41,7 +41,7 @@ dashboard\:"Rich terminal dashboard with capability matrix"))' \
 '--quiet=[Suppress all progress output (JSON/CSV still go to stdout)]::QUIET:(true false)' \
 '--no-emoji=[Disable emoji output (for environments where emojis don'\''t render well)]::NO_EMOJI:(true false)' \
 '--minimal=[Use ASCII/plain output; this is separate from --format minimal]::MINIMAL:(true false)' \
-'--profile=[User profile for customized output (gamer, streamer, remote-worker, power-user, casual)]:PROFILE:_default' \
+'--profile=[User profile for grading results (gamer, streamer, remote-worker, power-user, casual)]:PROFILE:_default' \
 '--theme=[Output color theme (dark, light, high-contrast, monochrome) \[default\: dark\]]:THEME:_default' \
 '--strict-config=[Fail on invalid configuration (warnings remain nonfatal)]::STRICT_CONFIG:(true false)' \
 '--ca-cert=[Path to a custom CA certificate file (PEM/DER format)]:PATH:_default' \

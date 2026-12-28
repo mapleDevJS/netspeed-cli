@@ -50,7 +50,7 @@ The default workflow runs a full bandwidth test:
   2. Measure latency (8 ping samples → latency, jitter, packet loss)
   3. Measure download speed (multi-stream, concurrent downloads)
   4. Measure upload speed (multi-stream, concurrent uploads)
-  5. Grade results (A+ to F) and show real-world usage estimates
+  5. Grade results (A+ to F) and summarize them for the selected profile
 
 Configuration precedence: CLI flags override config file values, which override built-in defaults.
 Results are saved to a local history file for trend tracking."
@@ -237,14 +237,14 @@ pub struct Args {
     #[arg(long, action = ArgAction::Set, default_missing_value = "true", num_args = 0..=1, long_help = "Use ASCII/plain output without Unicode box-drawing characters. This is separate from --format minimal, which selects a terse grade-and-speeds format. Use --minimal=false to disable this setting.")]
     pub minimal: Option<bool>,
 
-    /// User profile for customized output (gamer, streamer, remote-worker, power-user, casual)
+    /// User profile for grading results (gamer, streamer, remote-worker, power-user, casual)
     ///
-    /// Profiles control which sections are shown and grading thresholds.
+    /// Profiles change grades and wording, not which sections are shown.
     /// gamer = latency-focused, streamer = download-focused, etc.
     #[arg(
         long,
         value_name = "PROFILE",
-        long_help = "User profile for customized output.\nProfiles control displayed sections and grading thresholds:\n  gamer:          Latency-focused (ping/jitter weighted higher)\n  streamer:       Download-focused (download weighted higher)\n  remote-worker:  Upload-focused (upload weighted higher)\n  power-user:     All metrics with full detail\n  casual:         Simple pass/fail view"
+        long_help = "User profile for grading results.\nProfiles change grades and wording, not which sections are shown:\n  gamer:          Latency-focused (ping/jitter weighted higher)\n  streamer:       Download-focused (download weighted higher)\n  remote-worker:  Upload-focused (upload weighted higher)\n  power-user:     Balanced weights, strictest speed thresholds\n  casual:         Everyday use, relaxed thresholds"
     )]
     pub profile: Option<String>,
 

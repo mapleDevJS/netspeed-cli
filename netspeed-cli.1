@@ -13,7 +13,7 @@ The default workflow runs a full bandwidth test:
   2. Measure latency (8 ping samples → latency, jitter, packet loss)
   3. Measure download speed (multi\-stream, concurrent downloads)
   4. Measure upload speed (multi\-stream, concurrent uploads)
-  5. Grade results (A+ to F) and show real\-world usage estimates
+  5. Grade results (A+ to F) and summarize them for the selected profile
 .PP
 Configuration precedence: CLI flags override config file values, which override built\-in defaults.
 Results are saved to a local history file for trend tracking.
@@ -262,13 +262,13 @@ false
 .RE
 .TP
 \fB\-\-profile\fR \fI<PROFILE>\fR
-User profile for customized output.
-Profiles control displayed sections and grading thresholds:
+User profile for grading results.
+Profiles change grades and wording, not which sections are shown:
   gamer:          Latency\-focused (ping/jitter weighted higher)
   streamer:       Download\-focused (download weighted higher)
   remote\-worker:  Upload\-focused (upload weighted higher)
-  power\-user:     All metrics with full detail
-  casual:         Simple pass/fail view
+  power\-user:     Balanced weights, strictest speed thresholds
+  casual:         Everyday use, relaxed thresholds
 .TP
 \fB\-\-theme\fR \fI<THEME>\fR
 Output color theme (dark, light, high\-contrast, monochrome) [default: dark]

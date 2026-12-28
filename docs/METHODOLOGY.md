@@ -390,9 +390,6 @@ otherwise F.
 **Stability** (coefficient of variation, as a percentage): A+ under 3, A under 5,
 B under 8, C under 15, D under 25, otherwise F. The interpretation text grades
 `*_cv × 100` (sample standard deviation).
-The verbose stability section computes its own value with the population standard
-deviation (`÷ n`) and shows 0% (A+) for a zero mean, so it can differ slightly from
-`*_cv` on small sample sets.
 
 ### Overall grade
 

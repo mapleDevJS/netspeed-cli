@@ -338,17 +338,17 @@ strict = false
 
 ## User Profiles
 
-Profiles adjust scoring weights, grading thresholds, and which sections appear in the output. Use `--profile` or set `profile` in the config file.
+Profiles change scoring weights, grading thresholds, and the wording of the conclusion. Every profile shows the same sections. Use `--profile` or set `profile` in the config file.
 Human-readable results identify the active profile. Grades depend on the profile,
 so results from different profiles are not directly comparable.
 
 | Profile | Description | Notes |
 |---------|-------------|-------|
-| `power-user` | Full report with all metrics (default) | Shows everything: estimates, percentiles, stability, bufferbloat, UL/DL ratio |
+| `power-user` | Balanced grading (default) | Similar weight on every metric; strictest speed thresholds |
 | `gamer` | Optimized for gaming quality | Higher weight on ping and jitter; strict latency thresholds |
-| `streamer` | Optimized for streaming quality | Higher weight on download speed and consistency |
-| `remote-worker` | Optimized for remote work/video calls | Higher weight on upload speed and stability |
-| `casual` | Simplified output | Relaxed thresholds, fewer sections, minimal output |
+| `streamer` | Optimized for streaming quality | Higher weight on download speed |
+| `remote-worker` | Optimized for remote work/video calls | Higher weight on upload speed |
+| `casual` | Everyday use | Relaxed thresholds |
 
 Profiles are case-insensitive. Aliases: `poweruser`, `remote`, `remoteworker`.
 
@@ -400,7 +400,7 @@ labels its profile-specific conclusion as an interpretation when available. The
 conclusion makes no additional network requests.
 Missing and skipped measurements remain distinct from successful zero throughput.
 Jitter is the mean absolute difference between consecutive successful pings.
-When two or more pings succeed, the Rust report and JSON/JSONL include
+When two or more pings succeed, JSON/JSONL output and the Rust `TestResult` include
 `ping_ci_95`, a 95% confidence interval for the mean latency in milliseconds.
 A completed transfer with a `reason` in its phase report used fewer streams
 successfully than were started. The CLI retains the measured speed, prints the
@@ -539,10 +539,6 @@ Coefficient of Variation (CV%) measures how consistent your speeds are during a 
 - **3-8%**: Stable
 - **> 8%**: Variable
 
-### Latency Percentiles
-
-When latency samples are available, the detailed output includes P50, P95, and P99 values to show the full distribution of your connection's latency.
-
 ### Peak Speeds
 
 Shows the maximum burst speed observed during each test phase, helping you understand your connection's capacity beyond just the average.
@@ -552,15 +548,10 @@ Shows the maximum burst speed observed during each test phase, helping you under
 Results are automatically saved after a successful test (up to 100 entries). View with `--history`.
 
 - **Sparkline trends**: visual trend of download/upload speeds across the last 20 tests
-- **Comparison**: shows percentage faster/slower than your historical average
 - **Atomic writes**: temp file written first, then renamed; previous valid file rotated to `history.json.bak`
 - **Corruption recovery**: corrupt primary file is preserved as `history.json.corrupt` before recovery from backup
 
 **To disable history**: use `--no-history` for one run or set `no_history = true` in the configuration file. Machine-readable formats (`--format json`, `--format jsonl`, `--format csv`) skip history saving automatically.
-
-### Usage Estimates
-
-When using profiles with usage targets, the detailed output shows estimated download times for common file sizes (e.g., a 1 GB file, a 50 GB game).
 
 ## Building from Source
 
