@@ -50,8 +50,9 @@ pub struct Rejected {
 /// # Errors
 ///
 /// Fails if strict mode is on and any value is invalid. Strict or not, fails if a TLS setting
-/// in the config file is invalid, if the server or Probe URL is invalid, or if `--source` or
-/// `--probe-url` is combined with a protocol other than HTTP.
+/// in the config file is invalid or is lost because the file does not parse, if the server or
+/// Probe URL is invalid, or if `--source` or `--probe-url` is combined with a protocol other
+/// than HTTP.
 ///
 /// # Example
 ///
@@ -69,7 +70,7 @@ pub fn resolve(args: &Args, file: &ConfigFile) -> Result<Resolved, Box<Rejected>
     let LoadedFile {
         file,
         report,
-        invalid_tls_setting,
+        tls_setting_lost,
     } = match file {
         ConfigFile::Standard => read_config_file(),
         ConfigFile::At(path) => read_config_file_at(path),
@@ -78,9 +79,9 @@ pub fn resolve(args: &Args, file: &ConfigFile) -> Result<Resolved, Box<Rejected>
     let config = Config::merge(args, &file);
     let report = with_profile_flag_warning(report.merge(validate_config(&file)), args);
 
-    let checked = if invalid_tls_setting {
+    let checked = if tls_setting_lost {
         Err(Error::context(
-            "Invalid TLS setting in the config file; refusing to continue without it",
+            "Cannot apply the TLS settings in the config file; refusing to continue without them",
         ))
     } else if config.strict() && !report.valid {
         Err(Error::context("Configuration validation failed"))

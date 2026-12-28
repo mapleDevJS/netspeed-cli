@@ -6,7 +6,8 @@ use netspeed_cli::bin_errors::{
     print_config_messages, print_error,
 };
 use netspeed_cli::cli::{Args, OutputFormatType};
-use netspeed_cli::config::{ConfigFile, resolve};
+use netspeed_cli::config::{ConfigFile, get_config_path_internal, resolve};
+use netspeed_cli::error::Error;
 use netspeed_cli::orchestrator::Orchestrator;
 
 fn main() {
@@ -37,7 +38,33 @@ fn main() {
         return;
     }
 
-    let config = match resolve(&args, &ConfigFile::Standard) {
+    // Before the file is read, so that a file that stops a run can still be found.
+    if args.show_config_path {
+        match get_config_path_internal() {
+            Some(path) => eprintln!("Configuration file: {}", path.display()),
+            None => eprintln!("No configuration path available."),
+        }
+        return;
+    }
+
+    let resolved = resolve(&args, &ConfigFile::Standard);
+
+    // Saved results need no network, so settings that stop a run do not hide them.
+    if args.history {
+        let (config, report) = match resolved {
+            Ok(resolved) => (resolved.config, resolved.report),
+            Err(rejected) => (rejected.config, rejected.report),
+        };
+        print_config_messages(&report);
+        if let Err(e) = netspeed_cli::history::show(config.theme()) {
+            let exit_code = exit_code_for(&e);
+            print_error(&e, exit_code, machine_error_format(&config), false);
+            std::process::exit(exit_code);
+        }
+        return;
+    }
+
+    let config = match resolved {
         Ok(resolved) => {
             print_config_messages(&resolved.report);
             resolved.config
@@ -107,32 +134,21 @@ async fn run_speedtest(
     match result {
         Ok(()) => exit_codes::SUCCESS,
         Err(ref e) if is_list_sentinel(e) => exit_codes::SUCCESS,
-        Err(ref e) if is_network_error(e) => {
-            print_error(
-                e,
-                exit_codes::NETWORK_ERROR,
-                machine_error_format,
-                probe_mode,
-            );
-            exit_codes::NETWORK_ERROR
-        }
-        Err(ref e) if is_config_error(e) => {
-            print_error(
-                e,
-                exit_codes::CONFIG_ERROR,
-                machine_error_format,
-                probe_mode,
-            );
-            exit_codes::CONFIG_ERROR
-        }
         Err(e) => {
-            print_error(
-                &e,
-                exit_codes::INTERNAL_ERROR,
-                machine_error_format,
-                probe_mode,
-            );
-            exit_codes::INTERNAL_ERROR
+            let exit_code = exit_code_for(&e);
+            print_error(&e, exit_code, machine_error_format, probe_mode);
+            exit_code
         }
+    }
+}
+
+#[must_use]
+fn exit_code_for(error: &Error) -> i32 {
+    if is_network_error(error) {
+        exit_codes::NETWORK_ERROR
+    } else if is_config_error(error) {
+        exit_codes::CONFIG_ERROR
+    } else {
+        exit_codes::INTERNAL_ERROR
     }
 }

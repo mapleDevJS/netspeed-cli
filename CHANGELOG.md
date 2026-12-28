@@ -27,7 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   See [the migration guide](docs/config-migration.md#v018x--v0190) (#310).
 - An invalid config value no longer discards the whole file: only that key is ignored. Strict mode
   now fails on every invalid value. An invalid `tls_version` or `pin_certs` always stops the run,
-  so it never continues without protection you asked for. Unknown and deprecated keys print a warning (#299).
+  so it never continues without protection you asked for; so does a file that cannot be parsed if it
+  mentions either key outside a comment line. Unknown and deprecated keys print a warning (#299).
 - For contributors: the Git hooks now run in every linked worktree. Run `just install-hooks` once to
   upgrade; until then `just hooks-status` reports the old setup. The gate's test and socket stages
   use an empty home folder and fail if a test saves history there, and `NETSPEED_FULL_GATE=1 git push`

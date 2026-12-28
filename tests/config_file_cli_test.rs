@@ -130,6 +130,58 @@ fn an_unreadable_file_fails_only_in_strict_mode() {
 }
 
 #[test]
+fn an_unparsable_file_that_mentions_a_tls_setting_always_stops_the_run() {
+    for toml in [
+        // The TLS value itself is the syntax error.
+        "pin_certs = True\n",
+        "tls_version = 1.3.0\n",
+        // The TLS setting is fine, but the file is lost to an error elsewhere.
+        "strict = false\npin_certs = true\ntheme = dark\n",
+    ] {
+        let output = Cli::with_config(toml).run(&["--dry-run"]);
+        let shown = text(&output);
+        assert_eq!(output.status.code(), Some(65), "{toml}: {shown}");
+        assert!(shown.contains("Failed to parse config"), "{toml}: {shown}");
+        assert!(!shown.contains("Configuration valid"), "{toml}: {shown}");
+    }
+
+    // A commented-out setting asks for nothing.
+    let commented = Cli::with_config("  # pin_certs = true\nthis is not toml\n").dry_run(&[]);
+    assert!(commented.contains("Failed to parse config"), "{commented}");
+}
+
+#[test]
+fn the_config_path_is_shown_even_when_the_file_stops_a_run() {
+    for toml in ["pin_certs = \"yes\"\n", "strict = true\ntimeout = 500\n"] {
+        let cli = Cli::with_config(toml);
+        assert_eq!(cli.run(&["--dry-run"]).status.code(), Some(65), "{toml}");
+
+        let output = cli.run(&["--show-config-path"]);
+        let shown = text(&output);
+        assert!(output.status.success(), "{toml}: {shown}");
+        assert!(shown.contains("config.toml"), "{toml}: {shown}");
+        assert!(!shown.contains("Error"), "{toml}: {shown}");
+    }
+}
+
+#[test]
+fn saved_results_are_shown_even_when_the_file_stops_a_run() {
+    for (toml, key) in [
+        ("pin_certs = \"yes\"\n", "pin_certs"),
+        ("strict = true\ntimeout = 500\n", "timeout"),
+        // Accepted by the config module, but the HTTP client could not load it.
+        ("ca_cert = \"/missing.pem\"\ntimeout = 500\n", "timeout"),
+    ] {
+        let output = Cli::with_config(toml).run(&["--history"]);
+        let shown = text(&output);
+        assert!(output.status.success(), "{toml}: {shown}");
+        assert!(shown.contains("No test history found"), "{toml}: {shown}");
+        // The problem is still reported.
+        assert!(shown.contains(key), "{toml}: {shown}");
+    }
+}
+
+#[test]
 fn an_unknown_key_warns_and_never_fails() {
     let shown = Cli::with_config("strict = true\nfromat = \"json\"\n").dry_run(&[]);
     assert!(shown.contains("fromat"), "{shown}");

@@ -210,7 +210,7 @@ pub(super) fn validate_config(file_config: &File) -> ValidationResult {
     result
 }
 
-/// Get the configuration file path (also used by orchestrator for --show-config-path).
+/// Get the configuration file path (also used by `--show-config-path`).
 ///
 /// A config directory that cannot be created is reported by [`resolve`](super::resolve()).
 #[must_use]
@@ -235,9 +235,9 @@ pub(super) struct LoadedFile {
     pub file: File,
     /// One error per invalid value and one warning per unknown key.
     pub report: ValidationResult,
-    /// A TLS setting was invalid. The run must stop, strict or not, rather than continue
-    /// without a protection the user asked for.
-    pub invalid_tls_setting: bool,
+    /// A TLS setting was invalid, or was lost because the file could not be parsed. The run
+    /// must stop, strict or not, rather than continue without a protection the user asked for.
+    pub tls_setting_lost: bool,
 }
 
 /// File keys whose invalid values must never fall back to a default.
@@ -248,7 +248,7 @@ impl From<File> for LoadedFile {
         Self {
             file,
             report: ValidationResult::ok(),
-            invalid_tls_setting: false,
+            tls_setting_lost: false,
         }
     }
 }
@@ -260,22 +260,47 @@ impl LoadedFile {
             ..File::default().into()
         }
     }
+
+    /// Like [`unusable`](Self::unusable), for a file whose text is known but is not valid TOML.
+    fn unparsable(content: &str, error: impl Into<String>) -> Self {
+        Self {
+            tls_setting_lost: mentions_tls_setting(content),
+            ..Self::unusable(error)
+        }
+    }
+}
+
+/// Whether text that is not valid TOML seems to set a TLS key.
+///
+/// The value cannot be trusted, so any mention outside a whole-line comment counts: stopping
+/// needlessly is better than dropping a protection. Ignoring NUL characters finds the keys in
+/// UTF-16 text, which some Windows tools write.
+#[must_use]
+fn mentions_tls_setting(content: &str) -> bool {
+    content
+        .replace('\0', "")
+        .split(['\n', '\r'])
+        .filter(|line| !line.trim_start().starts_with('#'))
+        .any(|line| TLS_KEYS.iter().any(|key| line.contains(key)))
 }
 
 /// Parse config file text, dropping only the keys whose values are invalid.
 ///
-/// An invalid TLS setting also sets [`LoadedFile::invalid_tls_setting`].
+/// An invalid TLS setting, or one in text that does not parse, also sets
+/// [`LoadedFile::tls_setting_lost`].
 pub(super) fn parse_config_file(content: &str) -> LoadedFile {
     use serde::Deserialize as _;
 
     let table = match content.parse::<toml::Table>() {
         Ok(table) => table,
-        Err(e) => return LoadedFile::unusable(format!("Failed to parse config: {e}")),
+        Err(e) => {
+            return LoadedFile::unparsable(content, format!("Failed to parse config: {e}"));
+        }
     };
 
     let mut report = ValidationResult::ok();
     let mut valid = toml::Table::new();
-    let mut invalid_tls_setting = false;
+    let mut tls_setting_lost = false;
     for (key, value) in table {
         let alone = |value| toml::Table::from_iter([(key.clone(), value)]);
         // `File` ignores keys it does not know, and no setting accepts an array.
@@ -304,7 +329,7 @@ pub(super) fn parse_config_file(content: &str) -> LoadedFile {
             }
             Err(problem) => {
                 report = report.with_error(problem);
-                invalid_tls_setting |= TLS_KEYS.contains(&key.as_str());
+                tls_setting_lost |= TLS_KEYS.contains(&key.as_str());
             }
         }
     }
@@ -313,9 +338,9 @@ pub(super) fn parse_config_file(content: &str) -> LoadedFile {
         Ok(file) => LoadedFile {
             file,
             report,
-            invalid_tls_setting,
+            tls_setting_lost,
         },
-        Err(e) => LoadedFile::unusable(format!("Failed to parse config: {e}")),
+        Err(e) => LoadedFile::unparsable(content, format!("Failed to parse config: {e}")),
     }
 }
 
@@ -338,11 +363,11 @@ pub(super) fn read_config_file() -> LoadedFile {
 
 /// Read the config file at `path`. A missing file is an error in the report.
 pub(super) fn read_config_file_at(path: &Path) -> LoadedFile {
-    match fs::read_to_string(path) {
-        Ok(content) => parse_config_file(&content),
-        Err(e) => LoadedFile::unusable(format!(
-            "Failed to read config file {}: {e}",
-            path.display()
-        )),
+    let problem =
+        |e: &dyn std::fmt::Display| format!("Failed to read config file {}: {e}", path.display());
+    match fs::read(path).map(String::from_utf8) {
+        Ok(Ok(content)) => parse_config_file(&content),
+        Ok(Err(e)) => LoadedFile::unparsable(&String::from_utf8_lossy(e.as_bytes()), problem(&e)),
+        Err(e) => LoadedFile::unusable(problem(&e)),
     }
 }
