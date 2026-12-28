@@ -54,7 +54,7 @@ On failure, `resolve` returns a `Rejected`, which holds the `error` and the mess
 | `config::OutputConfig` | New field `no_emoji` |
 | `bin_errors::machine_error_format` | Takes the resolved `Config` instead of `Args`. Get one from the new `config::resolve` |
 | `config::get_config_path_internal`, `http::create_client` | No longer print warnings. Get the messages from `config::resolve` |
-| `orchestrator::Orchestrator::from_resolved` | New. Expects a `Config` that `config::resolve` accepted; it does not repeat the option rules |
+| `orchestrator::Orchestrator::from_resolved` | New. Expects a `Config` that `config::resolve` accepted; it does not repeat the option rules. It ignores `Args::history` and `Args::show_config_path`, which the binary now handles itself, and runs a test. Call `history::show` or `config::get_config_path_internal` instead |
 | `formatter::format_verbose_sections`, and the modules `formatter::estimates` and `formatter::stability` with their re-exports `format_targets`, `show`, `compute_cv`, `compute_percentiles`, `format_stability_line` | Removed. No command showed this output. For a coefficient of variation, read `download_cv` and `upload_cv` in `TestResult` |
 | `profiles::UsageTarget`, `profiles::profile_usage_targets` | Removed. Only the code above used them |
 | `profiles::UserProfile::show_*` (`show_latency_details`, `show_bufferbloat`, `show_stability`, `show_percentiles`, `show_usage_check`, `show_estimates`, `show_history`, `show_ul_dl_ratio`, `show_peaks`, `show_latency_under_load`) | Removed. Every profile shows the same sections |
