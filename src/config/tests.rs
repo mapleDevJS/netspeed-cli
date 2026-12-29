@@ -78,13 +78,13 @@ fn resolve_ca_cert_falls_back_to_the_file_and_the_cli_overrides_it() {
     let file_cert = file_cert.to_str().unwrap();
     let cli_cert = cli_cert.to_str().unwrap();
 
-    let (config, _) = resolve(&[], &format!("ca_cert = \"{file_cert}\""));
+    // A literal TOML string: Windows paths contain backslashes, which "..." reads as escapes.
+    let toml = format!("ca_cert = '{file_cert}'");
+
+    let (config, _) = resolve(&[], &toml);
     assert_eq!(config.ca_cert(), Some(file_cert));
 
-    let (config, _) = resolve(
-        &["--ca-cert", cli_cert],
-        &format!("ca_cert = \"{file_cert}\""),
-    );
+    let (config, _) = resolve(&["--ca-cert", cli_cert], &toml);
     assert_eq!(config.ca_cert(), Some(cli_cert));
 }
 
