@@ -52,6 +52,39 @@ class TempRepo:
     def close(self):
         self._tmp.cleanup()
 
+    def squash_release_to_main(self):
+        """Advance develop, squash it onto origin/main, and check out that main.
+
+        The squash commit is not in develop, so the merge-base of a branch cut
+        from main with origin/develop is still the previous release.
+        """
+        self.write("src/main.rs", "fn main() { /* released */ }\n")
+        self.write("Justfile", "released\n")
+        self.commit("feature on develop")
+        self.write("CHANGELOG.md", "# Changelog\n- released\n")
+        self.commit("release prep on develop")
+        self.git("update-ref", "refs/remotes/origin/develop", "HEAD")
+        tree = self.git("rev-parse", "HEAD^{tree}")
+        squash = self.git("commit-tree", tree, "-p", self.base, "-m", "release (squash)")
+        self.git("update-ref", "refs/remotes/origin/main", squash)
+        self.git("reset", "-q", "--hard", squash)
+        return squash
+
+    def sync_longer_main_into_develop(self):
+        """Merge a main that is three commits ahead into a develop that is one ahead."""
+        fork = self.git("rev-parse", "refs/remotes/origin/develop")
+        self.git("reset", "-q", "--hard", fork)
+        for name in ("src/main.rs", "Justfile", "CHANGELOG.md"):
+            self.write(name, "changed on main\n")
+            self.commit(f"{name} on main")
+        main = self.git("rev-parse", "HEAD")
+        self.git("update-ref", "refs/remotes/origin/main", main)
+        self.git("reset", "-q", "--hard", fork)
+        self.write("docs/guide.md", "changed on develop\n")
+        self.commit("docs on develop")
+        self.git("update-ref", "refs/remotes/origin/develop", "HEAD")
+        self.git("merge", "-q", "--no-ff", "-m", "sync main", main)
+
     def git(self, *args):
         result = subprocess.run(
             ["git", *args], cwd=self.path, check=True, capture_output=True, text=True
@@ -207,6 +240,77 @@ class PushScopeTest(unittest.TestCase):
         self.repo.write("src/main.rs", "fn main() { println!(); }\n")
         self.repo.commit("code")
         self.assertEqual(self.scope("1" * 40), "fast")
+
+    def test_main_with_more_commits_merged_into_develop_uses_develop(self):
+        self.repo.sync_longer_main_into_develop()
+        # What is new to develop includes the Justfile, although main is fewer commits away.
+        self.assertEqual(self.scope(), "full")
+
+    def test_tag_named_like_the_remote_branch_is_not_the_base(self):
+        self.repo.write("Justfile", "x\n")
+        self.repo.commit("gate")
+        for name in ("origin/develop", "origin/main"):
+            self.repo.git("tag", name)
+        self.assertEqual(self.scope(), "full")
+
+    def test_docs_change_on_a_branch_from_main_is_docs(self):
+        self.repo.squash_release_to_main()
+        self.repo.write("CHANGELOG.md", "# Changelog\n- fixed\n")
+        self.repo.commit("docs")
+        self.assertEqual(self.scope(), "docs")
+
+    def test_source_change_on_a_branch_from_main_is_fast(self):
+        self.repo.squash_release_to_main()
+        self.repo.write("src/main.rs", "fn main() { /* hotfix */ }\n")
+        self.repo.commit("hotfix")
+        self.assertEqual(self.scope(), "fast")
+
+    def test_gate_defining_file_on_a_branch_from_main_is_full(self):
+        self.repo.squash_release_to_main()
+        self.repo.write("scripts/push-scope.sh", "x\n")
+        self.repo.commit("gate")
+        result = self.repo.run(PUSH_SCOPE, "--explain", "")
+        # Only the branch's own file: the Justfile changed in the release before it.
+        self.assertEqual(
+            result.stdout, "full\tchanged files that define the gate itself: scripts/push-scope.sh\n"
+        )
+
+    def test_branch_from_develop_ignores_the_squash_on_main(self):
+        self.repo.squash_release_to_main()
+        self.repo.git("reset", "-q", "--hard", "refs/remotes/origin/develop")
+        self.repo.write("docs/guide.md", "guide v2\n")
+        self.repo.commit("docs")
+        # The release changed the Justfile, so the merge-base with main would give full.
+        self.assertEqual(self.scope(), "docs")
+
+    def test_merge_of_main_into_develop_is_empty(self):
+        squash = self.repo.squash_release_to_main()
+        self.repo.git("reset", "-q", "--hard", "refs/remotes/origin/develop")
+        self.repo.git("merge", "-q", "--no-ff", "-m", "sync main", squash)
+        self.assertEqual(self.scope(), "empty")
+
+    def test_equally_close_bases_keep_develop(self):
+        # The merge is two commits from either tip. Only the choice of develop hides the Justfile.
+        self.repo.write("Justfile", "on develop\n")
+        self.repo.commit("develop")
+        develop = self.repo.git("rev-parse", "HEAD")
+        self.repo.git("update-ref", "refs/remotes/origin/develop", develop)
+        self.repo.git("reset", "-q", "--hard", self.repo.base)
+        self.repo.write("docs/guide.md", "on main\n")
+        self.repo.commit("main")
+        self.repo.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.repo.git("merge", "-q", "-m", "merge both", develop)
+        self.assertEqual(self.scope(), "docs")
+
+    def test_one_missing_base_uses_the_other(self):
+        for missing in ("develop", "main"):
+            with self.subTest(missing=missing):
+                repo = TempRepo()
+                self.addCleanup(repo.close)
+                repo.git("update-ref", "-d", f"refs/remotes/origin/{missing}")
+                repo.write("docs/guide.md", "guide v2\n")
+                repo.commit("docs")
+                self.assertEqual(repo.run(PUSH_SCOPE, "").stdout, "docs\n")
 
 
 class PushScopeExplainTest(unittest.TestCase):
@@ -482,6 +586,34 @@ class BenchCompareReferenceTest(unittest.TestCase):
         self.repo.commit("develop moved on")
         self.repo.git("update-ref", "refs/remotes/origin/develop", "HEAD")
         self.repo.git("reset", "-q", "--hard", branch)
+        output, ran = self.compare()
+        self.assertFalse(ran)
+        self.assertIn(self.develop, output)
+
+    def test_branch_from_main_compares_with_its_own_base(self):
+        squash = self.repo.squash_release_to_main()
+        self.docs_commit()
+        output, ran = self.compare()
+        self.assertFalse(ran)
+        self.assertIn(squash, output)
+        self.assertIn("merge-base with origin/main", output)
+
+    def test_main_with_more_commits_merged_into_develop_uses_develop(self):
+        self.repo.sync_longer_main_into_develop()
+        output, ran = self.compare()
+        self.assertTrue(ran)
+        self.assertIn(self.repo.git("rev-parse", "refs/remotes/origin/develop"), output)
+
+    def test_main_itself_is_not_compared_with_itself(self):
+        self.repo.squash_release_to_main()
+        output, ran = self.compare()
+        self.assertTrue(ran)
+        self.assertIn(self.main, output)
+        self.assertIn("merge-base with origin/develop", output)
+
+    def test_missing_origin_main_keeps_the_merge_base_with_develop(self):
+        self.docs_commit()
+        self.repo.git("update-ref", "-d", "refs/remotes/origin/main")
         output, ran = self.compare()
         self.assertFalse(ran)
         self.assertIn(self.develop, output)

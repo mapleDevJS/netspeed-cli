@@ -39,7 +39,7 @@ NETSPEED_BENCH_REF=main just ci-local
 ```
 
 Every `just ci-local` run for a release sets `NETSPEED_BENCH_REF=main`; by default the benchmark
-compares a branch only with its merge-base with `develop`. Do not skip this run: before the release
+compares a branch only with the point where it left `develop` or `main`. Do not skip this run: before the release
 PR merges, `main` is still the last release, so this is the run that catches small slowdowns that
 added up across PRs. Keep local `main` current.
 
