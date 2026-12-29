@@ -7,12 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-29
+
 ### Added
 
 - Errors now report their underlying cause. JSON and JSONL errors gain an optional `causes` list,
   and human output prints `Caused by:` lines. A failure such as "error sending request" can now be
   told apart as a connection reset, a refused connection or a timeout. Per-stream
-  `Warning: … stream N failed` lines append the same causes (#274).
+  `Warning: … stream N failed` lines append the same causes (#274). A server or Probe that cannot be
+  reached at all is still reported without the cause (#357).
 
 ### Changed
 
@@ -25,10 +28,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   showed is removed: latency percentiles, estimated download times, usage targets, the verbose
   stability section, and the `UserProfile::show_*` methods. The output of every format is unchanged.
   See [the migration guide](docs/config-migration.md#v018x--v0190) (#310).
+- **Breaking for Rust code that uses unsupported modules:** `print_error`, `print_machine_error`,
+  `render_machine_error` and `suggestion_for_error` in `bin_errors` take a new `probe_mode` argument.
+  See [the migration guide](docs/config-migration.md#v018x--v0190) (#270).
 - An invalid config value no longer discards the whole file: only that key is ignored. Strict mode
-  now fails on every invalid value. An invalid `tls_version` or `pin_certs` always stops the run,
-  so it never continues without protection you asked for; so does a file that cannot be parsed if it
-  mentions either key outside a comment line. Unknown and deprecated keys print a warning (#299).
+  now fails on every invalid value. An invalid `tls_version` or `pin_certs` always stops the run, and
+  so does a file that cannot be parsed if it mentions either key outside a comment line. A file that
+  cannot be read does not: the run continues without its settings, TLS ones included (#363).
+  Unknown and deprecated keys print a warning (#299).
 - For contributors: the Git hooks now run in every linked worktree. Run `just install-hooks` once to
   upgrade; until then `just hooks-status` reports the old setup. The gate's test and socket stages
   use an empty home folder and fail if a test saves history there, and `NETSPEED_FULL_GATE=1 git push`
@@ -50,19 +57,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The config file keys `protocol`, `format`, `quiet` and `no_emoji` were documented but ignored;
   they now apply. **Check your config file for values you had forgotten.** `--no-emoji=false`
   overrides `no_emoji` (#299).
-- An explicit flag now always beats the config file. `--timeout 10`, `--theme dark` and
-  `--csv-delimiter ,` used to lose to the file because they equal the defaults (#299).
+- An explicit flag now beats the same setting in the config file even when it equals the default, as
+  `--timeout 10`, `--theme dark` and `--csv-delimiter ,` do. Different settings can still interact:
+  `duration` in the file wins over `--unlimited-bytes`, and `format = "compact"` ignores `--minimal` (#299).
 - Failures use the JSON error format when the config file selects `json` or `jsonl` (#299).
 - `api::run_speed_test` no longer reads the user's config file or prints warnings about it (#299).
 - `--probe-url` runs now print Probe-specific tips (also in the `suggestion` field of JSON errors)
   when a transfer fails or the Probe cannot be reached, instead of advice about proxies,
   `--single`, `--no-upload` or `--server` that does not apply to a Probe (#270).
 - JSON and JSONL results contain `ping_ci_95` once instead of twice. The value is unchanged (#308).
-- Transfer warnings now appear in every kind of CLI run. A failed stream reports its cause on stderr
+- Transfer warnings now appear in every kind of CLI run. A failed HTTP stream reports its cause on stderr
   when there is no live display, such as in CI, with `--quiet` or with JSON output; it used to be lost.
   The `--protocol auto` warning about falling back to HTTP no longer breaks into the live display, and
   `api::run_speed_test` no longer prints it. Long transfer warnings keep their causes instead of being
-  cut at 240 characters (#309).
+  cut at 240 characters (#309). With `--protocol raw`, a stream that breaks after its first data still
+  ends early without a warning (#356).
 
 ### Documentation
 
