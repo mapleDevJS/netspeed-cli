@@ -78,7 +78,7 @@ needs a check I could not make; **Owner** = attestation only the maintainer can 
 | `crypto_*` | Met / N/A | TLS through `rustls`; the project implements no cryptography of its own. `crypto_published`, `crypto_call`, `crypto_floss` Met; password and key-generation items N/A |
 | `delivery_mitm`, `delivery_unsigned` | Met | Releases on HTTPS (GitHub, crates.io). `SHA256SUMS.txt` is fetched over HTTPS and not used over http |
 | `vulnerabilities_fixed_60_days`, `vulnerabilities_critical_fixed` | **Verify** | Run `cargo audit` and `cargo deny check` on the release commit and confirm no medium+ advisory older than 60 days is unpatched |
-| `no_leaked_credentials` | **Verify** | `detect-secrets` baseline exists (`.secrets.baseline`). `tests/fixtures/tls-key.pem` is a test fixture key; confirm it protects nothing real |
+| `no_leaked_credentials` | **Verify** | `detect-secrets` baseline exists (`.secrets.baseline`). `tests/fixtures/tls-key.pem.txt` is a test fixture key; confirm it protects nothing real |
 
 ### Analysis
 
@@ -100,7 +100,7 @@ Results of the five verifications (2026-12-17):
    opened by `github-actions` and are closed), so the response criteria are N/A.
 2. Private vulnerability reporting: it was off; the owner approved enabling it and it is on.
 3. `cargo audit` and `cargo deny check advisories`: clean on 319 crates. No open CodeQL alerts.
-4. `tests/fixtures/tls-key.pem` is used only from `#[cfg(test)]` code and tests. The owner
+4. `tests/fixtures/tls-key.pem.txt` is used only from `#[cfg(test)]` code and tests. The owner
    attested it is a throwaway test key.
 5. Secure-design and common-error knowledge: attested by the owner on the form.
 

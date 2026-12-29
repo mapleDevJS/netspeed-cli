@@ -2,7 +2,7 @@
 // Copyright (c) 2026 netspeed-cli contributors
 //! Unit tests for the newly introduced SOLID abstractions.
 
-use netspeed_cli::config::Config;
+use netspeed_cli::config::{Config, ConfigFile, resolve};
 use netspeed_cli::orchestrator::Orchestrator;
 use netspeed_cli::{
     http_client::ReqwestClient, output_strategy, phase_runner::DefaultPhaseRunner,
@@ -20,16 +20,16 @@ async fn test_http_client_impl_rejects_invalid_url_without_network() {
 }
 
 #[tokio::test]
-async fn test_phase_runner_delegate() {
-    // Use DefaultPhaseRunner which should delegate to netspeed_cli::phases::run_all_phases
-    // We just ensure it returns Ok for a minimal orchestrator with no‑op phases.
-    let args = netspeed_cli::cli::Args::default();
-    let orch = Orchestrator::new(args, None).expect("orchestrator");
+async fn test_phase_runner_stops_after_an_early_exit() {
+    // A dry run ends in the first phase, so no later phase can reach the network.
+    let args = netspeed_cli::cli::Args {
+        dry_run: true,
+        ..Default::default()
+    };
+    let resolved = resolve(&args, &ConfigFile::Ignored).expect("configuration");
+    let orch = Orchestrator::from_resolved(&args, resolved.config).expect("orchestrator");
     let runner = DefaultPhaseRunner::new();
-    let result = runner.run_all(&orch).await;
-    // The real phases may hit network; we just assert that the call completes (error or ok)
-    // Accept both Ok and Err as long as it doesn't panic.
-    assert!(result.is_ok() || result.is_err());
+    runner.run_all(&orch).await.expect("a dry run succeeds");
 }
 
 #[test]
@@ -67,6 +67,7 @@ fn test_output_strategy_resolver() {
     );
     // Ensure we obtained a formatter and can call format on a dummy result.
     let result = netspeed_cli::types::TestResult::default();
-    let res = format.format(&result, false);
-    assert!(res.is_ok() || res.is_err());
+    format
+        .format(&result, false)
+        .expect("an empty result is still printable");
 }

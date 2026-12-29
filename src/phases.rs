@@ -10,6 +10,7 @@
 //! - [`PhaseExecutor`] — runs phases in sequence
 
 use crate::error::Error;
+use crate::progress::TransferOutput;
 use crate::services::Services;
 use crate::theme::Colors;
 use futures::future::BoxFuture;
@@ -317,14 +318,6 @@ pub(crate) fn run_early_exit<'a>(
     Box::pin(async move {
         // early_exit already cloned above
 
-        if early_exit.show_config_path {
-            match crate::config::get_config_path_internal() {
-                Some(path) => eprintln!("Configuration file: {}", path.display()),
-                None => eprintln!("No configuration path available."),
-            }
-            return PhaseOutcome::PhaseEarlyExit;
-        }
-
         if let Some(shell) = early_exit.generate_completion {
             let shell_name = match shell {
                 crate::cli::ShellType::Bash => "netspeed-cli.bash",
@@ -337,12 +330,7 @@ pub(crate) fn run_early_exit<'a>(
             return PhaseOutcome::PhaseEarlyExit;
         }
 
-        if early_exit.history {
-            match crate::history::show(orch.config().theme()) {
-                Ok(()) => PhaseOutcome::PhaseEarlyExit,
-                Err(e) => PhaseOutcome::PhaseError(e),
-            }
-        } else if early_exit.dry_run {
+        if early_exit.dry_run {
             orch.run_dry_run();
             PhaseOutcome::PhaseEarlyExit
         } else {
@@ -595,6 +583,17 @@ pub(crate) fn run_ping<'a>(
     })
 }
 
+/// Where a transfer phase sends its warnings.
+fn transfer_output(orch: &Orchestrator, ctx: &PhaseContext) -> TransferOutput {
+    if let Some(live) = &ctx.live {
+        TransferOutput::Live(live.handle())
+    } else if orch.is_library_api() {
+        TransferOutput::Silent
+    } else {
+        TransferOutput::Stderr
+    }
+}
+
 pub(crate) fn run_download<'a>(
     orch: &'a Orchestrator,
     ctx: &'a mut PhaseContext,
@@ -645,7 +644,7 @@ pub(crate) fn run_download<'a>(
             show_progress,
             orch.config().theme(),
             orch.config().bytes(),
-            ctx.live.as_ref().map(|live| live.handle()),
+            transfer_output(orch, ctx),
             |progress| transport.download(&server, &transfer_config, progress, sample_interval_ms),
         )
         .await
@@ -715,7 +714,7 @@ pub(crate) fn run_upload<'a>(
             show_progress,
             orch.config().theme(),
             orch.config().bytes(),
-            ctx.live.as_ref().map(|live| live.handle()),
+            transfer_output(orch, ctx),
             |progress| transport.upload(&server, &transfer_config, progress, sample_interval_ms),
         )
         .await
@@ -926,10 +925,9 @@ mod tests {
             "--no-download",
             "--minimal",
         ]);
-        let config = crate::config::Config::from_source_with_file(
-            &crate::config::ConfigSource::from_args(&args),
-            None,
-        );
+        let config = crate::config::resolve(&args, &crate::config::ConfigFile::Ignored)
+            .unwrap()
+            .config;
         let orch = Orchestrator::from_config_with_storage(
             config,
             crate::orchestrator::EarlyExitFlags::from_args(&args),
@@ -994,21 +992,19 @@ mod tests {
             lon: 0.0,
             distance: 0.0,
         };
-        let config = crate::config::Config::from_source(&crate::config::ConfigSource {
-            output: crate::config::OutputSource {
-                quiet: Some(true),
+        let config = crate::config::Config {
+            output: crate::config::OutputConfig {
+                quiet: true,
                 format: Some(crate::config::Format::Compact),
                 ..Default::default()
             },
             ..Default::default()
-        });
+        };
         let storage = Arc::new(crate::storage::MockStorage::new());
         let orch = Orchestrator::from_config_with_storage(
             config,
             crate::orchestrator::EarlyExitFlags {
-                show_config_path: false,
                 generate_completion: None,
-                history: false,
                 dry_run: false,
                 no_live_ui: false,
             },

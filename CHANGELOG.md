@@ -5,6 +5,71 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Errors now report their underlying cause. JSON and JSONL errors gain an optional `causes` list,
+  and human output prints `Caused by:` lines. A failure such as "error sending request" can now be
+  told apart as a connection reset, a refused connection or a timeout. Per-stream
+  `Warning: … stream N failed` lines append the same causes (#274).
+
+### Changed
+
+- **Breaking for Rust code that uses unsupported modules:** several `cli::Args` fields
+  are now `Option` (#299), and `config::resolve` is the only function that builds a configuration
+  from flags and a file. `config::ConfigSource` and its sub-types, the older `config` functions that
+  loaded, merged or validated settings, and `Orchestrator::new` are removed (#307). `api` is
+  unchanged. See [the migration guide](docs/config-migration.md#v018x--v0190).
+- **Breaking for Rust code that uses unsupported modules:** the report code that no command ever
+  showed is removed: latency percentiles, estimated download times, usage targets, the verbose
+  stability section, and the `UserProfile::show_*` methods. The output of every format is unchanged.
+  See [the migration guide](docs/config-migration.md#v018x--v0190) (#310).
+- An invalid config value no longer discards the whole file: only that key is ignored. Strict mode
+  now fails on every invalid value. An invalid `tls_version` or `pin_certs` always stops the run,
+  so it never continues without protection you asked for; so does a file that cannot be parsed if it
+  mentions either key outside a comment line. Unknown and deprecated keys print a warning (#299).
+- For contributors: the Git hooks now run in every linked worktree. Run `just install-hooks` once to
+  upgrade; until then `just hooks-status` reports the old setup. The gate's test and socket stages
+  use an empty home folder and fail if a test saves history there, and `NETSPEED_FULL_GATE=1 git push`
+  works again (#311).
+- For contributors: the gate's packaging checks now build in `target/package-check`, so `cargo build`
+  no longer keeps an old binary after `just qa`. Run `cargo clean -p netspeed-cli -p netspeed-probe`
+  once in existing checkouts. Clippy now rejects prints in the config and HTTP client code (#315).
+- For contributors: the gate's benchmark comparison now measures a branch against its merge-base with
+  `origin/develop` instead of `main`, and edits only to `package.include` or `package.exclude` skip it.
+  `NETSPEED_BENCH_REF=<ref>` chooses another reference; release runs set it to `main` (#345).
+- For contributors: the gate's README check now fails when packaged Rust code embeds a file that the
+  published crate does not contain (#346).
+- The published crate no longer contains repository scripts, benchmark data, CI files or contributor
+  docs, which cuts the download from 491 KB (0.18.0) to about 313 KB. The installed program is
+  unchanged (#230).
+
+### Fixed
+
+- The config file keys `protocol`, `format`, `quiet` and `no_emoji` were documented but ignored;
+  they now apply. **Check your config file for values you had forgotten.** `--no-emoji=false`
+  overrides `no_emoji` (#299).
+- An explicit flag now always beats the config file. `--timeout 10`, `--theme dark` and
+  `--csv-delimiter ,` used to lose to the file because they equal the defaults (#299).
+- Failures use the JSON error format when the config file selects `json` or `jsonl` (#299).
+- `api::run_speed_test` no longer reads the user's config file or prints warnings about it (#299).
+- `--probe-url` runs now print Probe-specific tips (also in the `suggestion` field of JSON errors)
+  when a transfer fails or the Probe cannot be reached, instead of advice about proxies,
+  `--single`, `--no-upload` or `--server` that does not apply to a Probe (#270).
+- JSON and JSONL results contain `ping_ci_95` once instead of twice. The value is unchanged (#308).
+- Transfer warnings now appear in every kind of CLI run. A failed stream reports its cause on stderr
+  when there is no live display, such as in CI, with `--quiet` or with JSON output; it used to be lost.
+  The `--protocol auto` warning about falling back to HTTP no longer breaks into the live display, and
+  `api::run_speed_test` no longer prints it. Long transfer warnings keep their causes instead of being
+  cut at 240 characters (#309).
+
+### Documentation
+
+- The README, `--help` and the manual page no longer describe report features that do not exist:
+  P50/P95/P99 latency, estimated download times and a comparison with your historical average. They
+  now say that a profile changes grades and wording, not which sections are shown (#310).
+
 ## [0.18.0] - 2026-12-18
 
 ### Changed

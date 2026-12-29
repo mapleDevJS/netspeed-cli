@@ -9,7 +9,13 @@ for tool in just cargo rustup actionlint shellcheck python3 docker act; do
 done
 python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else "Python 3.11+ is required for the release-script tests (tomllib).")'
 cargo deny --version >/dev/null
-cargo llvm-cov --version >/dev/null
+# Older versions run, but miss most test binaries in newer Cargo build layouts and report
+# far too little coverage. 0.9.4 is the oldest version known to work (#302).
+llvm_cov_version="$(cargo llvm-cov --version | awk '{print $2}')"
+if ! python3 -c 'import sys; sys.exit(tuple(map(int, sys.argv[1].split("-")[0].split("."))) < (0, 9, 4))' "$llvm_cov_version"; then
+  echo "cargo-llvm-cov 0.9.4 or newer is required, found $llvm_cov_version: cargo install cargo-llvm-cov --locked" >&2
+  exit 1
+fi
 rustup run 1.86 cargo --version >/dev/null
 llvm_root="$(rustup run stable rustc --print sysroot)"
 host="$(rustup run stable rustc -vV | sed -n 's/^host: //p')"

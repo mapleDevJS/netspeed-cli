@@ -30,7 +30,7 @@ manual workflow and the other `workflow_dispatch` workflows do not, so requiring
 
 | Check | Comes from | Runs on |
 |---|---|---|
-| `Test (ubuntu-latest)` | `.github/workflows/tests.yml` | Pushes and PRs to `develop` and `main` |
+| `Test (ubuntu-latest)`, `Lint (ubuntu-latest)` | `.github/workflows/tests.yml` | Pushes and PRs to `develop` and `main` |
 | `license/cla` | CLA Assistant app | Every PR |
 | `Analyze (rust)`, `Analyze (actions)`, `Analyze (python)`, `Analyze (ruby)` | CodeQL default setup | Every PR |
 

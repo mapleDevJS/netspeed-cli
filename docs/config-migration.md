@@ -2,17 +2,74 @@
 
 This document helps users migrate their `config.toml` when netspeed-cli introduces breaking changes.
 
+## v0.18.x → v0.19.0
+
+### Settings that now take effect
+
+Some keys were documented but ignored. Check your `config.toml` for values you had forgotten:
+
+| Key | Before | Now |
+|-----|--------|-----|
+| `protocol` | Ignored | Applied. With `raw` or `auto`, `--source` and `--probe-url` need an explicit `--protocol http` |
+| `format`, `quiet`, `no_emoji` | Ignored | Applied. Override with `--format detailed`, `--quiet=false` or `--no-emoji=false` |
+
+An explicit flag now always beats the file. Before, `--timeout 10`, `--theme dark` and
+`--csv-delimiter ,` lost to the file because they equal the defaults.
+
+### Problems in the file
+
+- An invalid value no longer discards the whole file. Only that key is ignored, with a message.
+- An invalid `tls_version` or `pin_certs` now always stops the run, in strict mode or not. So does a file
+  that cannot be parsed if it mentions either key outside a comment line.
+- `strict = true` and `--strict-config` now also fail on an invalid `protocol`, `format`,
+  `duration`, `timeout` or `tls_version`, and on any value of the wrong type. `--strict-config`
+  also fails when the file cannot be read or parsed.
+- Unknown keys and the deprecated `json`, `csv` and `simple` keys now print a warning. The
+  deprecated keys still work, but `format` wins over them. Use `format = "json"` instead.
+
+### Rust code
+
+[`api`](https://docs.rs/netspeed-cli/latest/netspeed_cli/api/) is unchanged and no longer reads the
+user's config file. If you use the unsupported modules directly, `config::resolve` is now the only
+function that builds a configuration from flags and a file:
+
+```rust
+// Before
+let config = Config::from_args(&args);
+// Now. `ConfigFile::At(path)` reads another file and `ConfigFile::Ignored` reads none.
+let resolved = resolve(&args, &ConfigFile::Standard).map_err(|rejected| rejected.error)?;
+let config = resolved.config; // `resolved.report` holds the messages to show
+```
+
+On failure, `resolve` returns a `Rejected`, which holds the `error` and the messages.
+
+| Item | Change |
+|------|--------|
+| `cli::Args` fields `timeout`, `theme`, `csv_delimiter`, `protocol`, `no_emoji` | Now `Option`; wrap the value in `Some`, or use `None` for "not given" |
+| `config::ConfigSource`, `OutputSource`, `TestSource`, `NetworkSource`, `ServerSource`, `ShareSource`, and the module `config::source` | Removed. Set the fields of `cli::Args` and call `config::resolve`. A `config::Config` filled in by hand still works for `http::Settings` and output, but skips validation |
+| `config::Config::from_args`, `from_args_with_file`, `from_source`, `validate_and_report` | Removed. Use `config::resolve`, which also validates |
+| `config::load_config_file`, `config::validate_config` | Removed. `config::resolve` reads and validates the file |
+| `orchestrator::Orchestrator::new` | Removed. Pass the `Config` from `config::resolve` to `Orchestrator::from_resolved` and print the messages yourself |
+| `config::File` | New fields `format`, `quiet`, `no_emoji` |
+| `config::OutputConfig` | New field `no_emoji` |
+| `bin_errors::machine_error_format` | Takes the resolved `Config` instead of `Args`. Get one from the new `config::resolve` |
+| `config::get_config_path_internal`, `http::create_client` | No longer print warnings. Get the messages from `config::resolve` |
+| `orchestrator::Orchestrator::from_resolved` | New. Expects a `Config` that `config::resolve` accepted; it does not repeat the option rules. It ignores `Args::history` and `Args::show_config_path`, which the binary now handles itself, and runs a test. Call `history::show` or `config::get_config_path_internal` instead |
+| `formatter::format_verbose_sections`, and the modules `formatter::estimates` and `formatter::stability` with their re-exports `format_targets`, `show`, `compute_cv`, `compute_percentiles`, `format_stability_line` | Removed. No command showed this output. For a coefficient of variation, read `download_cv` and `upload_cv` in `TestResult` |
+| `profiles::UsageTarget`, `profiles::profile_usage_targets` | Removed. Only the code above used them |
+| `profiles::UserProfile::show_*` (`show_latency_details`, `show_bufferbloat`, `show_stability`, `show_percentiles`, `show_usage_check`, `show_estimates`, `show_history`, `show_ul_dl_ratio`, `show_peaks`, `show_latency_under_load`) | Removed. Every profile shows the same sections |
+
 ## v0.8.0 → v0.9.0
 
-### Removed Options
+### Deprecated Options
 
-The following options were deprecated in v0.8.x and have been **removed** in v0.9.0:
+The following options are deprecated. They still work, but use the replacement:
 
 | Old Option | Replacement |
 |------------|-------------|
-| `simple = true` | Use `--format simple` or `--format compact` |
-| `csv = true` | Use `--format csv` |
-| `json = true` | Use `--format json` |
+| `simple = true` | `format = "simple"` or `format = "compact"` |
+| `csv = true` | `format = "csv"` |
+| `json = true` | `format = "json"` |
 
 ### New Options
 

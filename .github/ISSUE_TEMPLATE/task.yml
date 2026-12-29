@@ -1,42 +1,54 @@
 name: Task
-description: Planned work with a reason, steps and acceptance criteria
+description: Planned work with evidence, scope, ownership and acceptance criteria
 title: "type(scope): "
 labels: []
 body:
   - type: markdown
     attributes:
       value: |
-        Title format: `type(scope): imperative summary`, with type one of `feat`, `fix`, `perf`,
-        `refactor`, `docs`, `test`, `build`, `ci`, `chore` (or `tracking` for an umbrella issue).
-        See "Issues" in CONTRIBUTING.md for labels and milestones.
+        Title format: `type(scope): imperative summary`. See [CONTRIBUTING](https://github.com/mapleDevJS/netspeed-cli/blob/main/CONTRIBUTING.md#issues).
+        Search for duplicates first. This form is public; do not include credentials, private endpoints or unredacted logs.
+  - type: textarea
+    id: recommended-model
+    attributes:
+      label: Recommended model (manual selection)
+      description: State the model and effort separately for both clients. Use Not applicable for owner-only work or Maintainer to confirm if unsure. This is advice, not an automatic switch.
+      placeholder: |
+        - Claude Code: <model> · <effort>
+        - Codex: <model> · <effort>
+    validations:
+      required: true
   - type: textarea
     id: why
     attributes:
-      label: Why
-      description: The problem or requirement, and evidence for it
+      label: Goal and evidence
+      description: Describe the outcome and link current evidence or related decisions.
     validations:
       required: true
   - type: textarea
     id: todo
     attributes:
-      label: To do
-      description: Steps as a checklist
+      label: Scope and boundaries
+      description: List the work to do and what should remain unchanged.
       placeholder: |
-        - [ ] First step
-        - [ ] Second step
+        In scope:
+        Out of scope:
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies-and-ownership
+    attributes:
+      label: Dependencies and ownership
+      description: List blockers, related issues or PRs, required access or hardware, and owner decisions. Write None known if there are none.
     validations:
       required: true
   - type: textarea
     id: acceptance
     attributes:
       label: Acceptance criteria
-      description: How we know it is done, including checks that must pass
+      description: Make each item observable. Include required checks and evidence.
+      placeholder: |
+        - [ ] Verify the expected result.
+        - [ ] Link the verification evidence.
     validations:
       required: true
-  - type: textarea
-    id: out-of-scope
-    attributes:
-      label: Out of scope
-      description: What this issue deliberately does not cover
-    validations:
-      required: false

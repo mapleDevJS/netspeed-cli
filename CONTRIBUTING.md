@@ -25,7 +25,8 @@ corrections do not require a note.
 Use the commit's real author identity. Reserve `Co-authored-by:` for actual
 human co-authors, not tool suggestions, generated text, or bot review comments.
 An optional `Assisted-by:` trailer can record tool use without assigning human
-co-authorship. Preserve existing credits, required attribution, and the bot
+co-authorship. The `commit-msg` hook from `just install-hooks` rejects known AI
+co-author trailers. Preserve existing credits, required attribution, and the bot
 identity on genuine automated commits from Dependabot or GitHub Actions.
 AI output or automated review is not independent approval.
 
@@ -90,10 +91,11 @@ Local packaging includes uncommitted changes for review; CI packaging requires a
 clean checkout. Hooks are local and bypassable.
 
 `just qa-full` adds a publication **dry run**, coverage with CI's 83% line
-threshold, and a benchmark comparison against the local `main` commit. Install
+threshold, and a benchmark comparison against the commit your branch started from
+(see [the benchmark comparison](#the-benchmark-comparison)). Install
 `cargo-llvm-cov` and `llvm-tools-preview` first. `just bench-compare <ref>` measures
 an immutable reference and the candidate serially on the same machine; no GitHub
-API is needed. Keep local `main` current. Regressions fail the gate.
+API is needed. Regressions fail the gate.
 
 `just ci-local` runs `qa-full` followed by the Ubuntu test and quality jobs through
 Docker. The installed pre-push hook selects a gate by change scope, requires a clean
@@ -106,7 +108,7 @@ The hook picks the gate from what the push changed (`scripts/push-scope.sh`):
 | Push | Gate |
 |---|---|
 | No tree change against the push base (for example a merge of `main` into `develop` that only adds a squash commit) | None: there is nothing new to validate |
-| Only `docs/*.md`, `CONTRIBUTING.md`, `SECURITY.md` and `CHANGELOG.md` | `just docs-check` (script tests and a relative-link check) |
+| Only `docs/*.md`, `CONTRIBUTING.md`, `GLOSSARY.md`, `SECURITY.md` and `CHANGELOG.md` | `just docs-check` (script tests and a relative-link check) |
 | Only the files above plus release and security tooling (`release*.yml`, `security-*.yml`, `codeql.yml`,
   `dependabot.yml`, issue and PR templates, release scripts, `check_doc_links.py`, `scripts/test_*.py`) | `just tooling-check` (docs check, actionlint and shellcheck) |
 | Any other change (source, tests, `Cargo.*`, `README.md`, other config) | `just qa`, the native fast gate |
@@ -114,24 +116,24 @@ The hook picks the gate from what the push changed (`scripts/push-scope.sh`):
 
 The fast gate is what must hold for every push to `develop`: formatting, clippy, docs, package and
 generated-doc checks, README check, script tests, `cargo deny`, regular and socket tests, a release
-build and the MSRV check. Hosted `tests.yml` also runs `cargo test` on every push and pull request.
+build and the MSRV check. Hosted `tests.yml` also runs `cargo test`, formatting and clippy on pull requests
+and on pushes to `develop` and `main`.
 Coverage (83% lines), the publication dry run, the benchmark comparison and the Docker `act`
 jobs are not run on push; run `just ci-local` on the candidate commit before opening or merging
 a PR (the verification record in [review-policy](docs/review-policy.md)) and before a release.
+Settle open review questions first: any new commit needs a new run.
+
+The test and socket stages run through `scripts/with-test-home.sh`, which gives them an empty home
+folder and fails if a test saves history there. A plain `cargo test` has no such protection, so give
+a test its own folder whenever it saves results.
 
 Files that define the gate itself (`ci.yml`, `tests.yml`, `ci-checks.sh`, `pre-push.sh`,
-`push-scope.sh`, `act-local.sh`, `stage-timer.sh`, `check-local-ci-tools.sh`, `bench-compare.sh`,
+`push-scope.sh`, `act-local.sh`, `stage-timer.sh`, `with-test-home.sh`, `check-local-ci-tools.sh`, `bench-compare.sh`,
 `bench-relevant.sh`, `install-hooks.sh`, `deny.toml`, `rust-toolchain.toml`, the `Justfile`) always take the full gate.
 
 `README.md` is not on the docs list because `scripts/check_readme.py` verifies it against
 the built `--help`; the fast gate runs that check. The base is the remote tip of the branch, or the
 merge-base with `origin/develop` for a new branch. Set `NETSPEED_FULL_GATE=1` to force `just ci-local`.
-
-The benchmark comparison in the full gate (`scripts/bench-compare.sh`) runs only when
-`src/`, `benches/`, `Cargo.toml`, `Cargo.lock`, `build.rs`, `.cargo/`,
-or `rust-toolchain.toml` differ from the reference (`main`);
-otherwise it would compare a tree against itself and can fail on noise. Set
-`NETSPEED_FORCE_BENCH=1` to force it.
 
 Before any check runs, the hook prints its route and why, for example
 `pre-push: scope=fast (changed files outside the docs and tooling allowlists: src/lib.rs)`.
@@ -139,23 +141,50 @@ The reason distinguishes a forced full gate (`NETSPEED_FULL_GATE=1`), a missing 
 gate-defining files (named), and the `empty`, `docs`, `tooling` and `fast` routes. A full route is
 never downgraded: anything the hook cannot classify runs `just ci-local`.
 
+### The benchmark comparison
+
+The full gate measures the candidate against one reference commit (`scripts/bench-compare.sh`) and
+prints which commit it chose and why. The first rule that applies wins:
+
+1. An explicit reference: `just bench-compare <ref>`, or `NETSPEED_BENCH_REF=<ref>`, which also works
+   for a full `just ci-local`.
+2. The merge-base of the candidate and `origin/develop`, so a PR is measured only on what it changes.
+3. Local `main`, when the candidate commit is already in `origin/develop`, or when `origin/develop`
+   is missing or shares no history with the candidate. Keep local `main` current.
+
+Several small slowdowns can each pass against their own merge-base, so release runs set
+`NETSPEED_BENCH_REF=main` (see [RELEASE.md](RELEASE.md)).
+
+The comparison runs only when `src/`, `benches/`, `Cargo.toml`, `Cargo.lock`, `build.rs`, `.cargo/`
+or `rust-toolchain.toml` differ from the reference; otherwise it would compare a tree against itself
+and can fail on noise. `Cargo.toml` is compared by parsed content, ignoring only `package.include` and
+`package.exclude`, so a packaging-only edit skips the benchmark. A manifest that is missing or cannot
+be parsed on either side runs it. Set `NETSPEED_FORCE_BENCH=1` to force it.
+
 ### Keeping the installed hook current
 
 `.githooks/` holds copies, so a checkout can contain a newer `scripts/pre-push.sh` while Git still
 runs an older installed one that cannot warn about itself. Check without changing anything:
 
 ```bash
-just hooks-status     # exit 1 unless every installed hook matches the tracked script
+just hooks-status     # exit 1 unless every hook is up to date and runs in every worktree
 just install-hooks    # install missing hooks, upgrade known older copies, change nothing else
 ```
 
 `hooks-status` reports each hook as current, missing, stale (an earlier committed version of the
-tracked script) or custom, and flags a `core.hooksPath` other than `.githooks`. `just install-hooks`
-is idempotent. It refuses to overwrite a custom hook or a different `core.hooksPath`, and changes
-nothing in that case. After reviewing the custom hook, `NETSPEED_HOOKS_FORCE=1 just install-hooks`
-moves it to `<hook>.custom-<timestamp>` and installs the tracked one. Run it only from a trusted
-checkout: it installs that checkout's scripts. A current hook also prints a warning when it differs
-from the checkout's `scripts/pre-push.sh`; it never runs or replaces another copy itself.
+tracked script, or one that only another branch has), newer (`develop` or `main` has a later version
+than this checkout) or custom.
+
+The hooks live in the main checkout's `.githooks`, and `core.hooksPath` holds its full path, so they
+also run in linked worktrees. `hooks-status` flags any other value. If it reports a relative path from
+an older install, or you moved the checkout, run `just install-hooks` again.
+
+`just install-hooks` is idempotent. It refuses to overwrite a custom hook or a different
+`core.hooksPath`, and changes nothing in that case. After reviewing the custom hook,
+`NETSPEED_HOOKS_FORCE=1 just install-hooks` moves it to `<hook>.custom-<timestamp>` and installs the
+tracked one. Run it only from a trusted checkout: it installs that checkout's scripts. A current
+hook also prints a warning when it differs from the checkout's `scripts/pre-push.sh`; it never runs
+or replaces another copy itself.
 
 `just ci-local` and `scripts/ci-checks.sh` print a per-stage timing table at the end.
 Measured on one idle machine with warm caches (2026-12-17, sum of stage times):
@@ -195,7 +224,7 @@ checking x86 Linux on Apple Silicon. Containers approximate GitHub runners;
 local success does not replace exact-commit GitHub release validation.
 
 The checked-in `tests.yml` workflow targets pushes and PRs for `develop` and
-`main` and runs locked Cargo tests on Ubuntu. Confirm that a check actually ran
+`main` and runs locked Cargo tests, formatting and clippy on Ubuntu. Confirm that a check actually ran
 on the PR before recording it as passed. It does not replace the full local
 gate, managed CodeQL, or the manually dispatched release matrix. Dependency
 updates are managed by Dependabot. Use `just release-sync` to check release
@@ -230,10 +259,11 @@ Every user-visible change checks `README.md`, the `description` in `Cargo.toml`,
 `--help` and related docs in the same PR, or says in the PR why no user-facing
 update is needed. `python3 scripts/check_readme.py` (part of `just qa`) verifies what a
 script can: flags, value lists and defaults against the built `--help`, relative links
-and anchors, and the README and description inside the `.crate` Cargo builds. It
-cannot judge explanatory prose such as how servers are selected, so review that by
-hand and record it in the PR. Never edit `--help` to match the README; the code is the
-source of truth.
+and anchors, and the README and description inside the `.crate` Cargo builds. It also
+fails when packaged Rust code embeds a file that the `.crate` does not contain; add the
+file to `package.include` in `Cargo.toml`. It cannot judge explanatory prose such as how
+servers are selected, so review that by hand and record it in the PR. Never edit `--help`
+to match the README; the code is the source of truth.
 
 ### Review
 
@@ -279,7 +309,7 @@ for the complete release workflow.
 2. Open PR `develop` → `main`
 3. Merge PR to `main`
 4. Run `gh workflow run release.yml --ref main -f version=<version>`
-5. Run `just ci-local`, then review and merge the version PR
+5. Run `NETSPEED_BENCH_REF=main just ci-local`, then review and merge the version PR
 6. Run the same workflow command again; it validates the exact `main` commit,
    tags it, and starts publication
 7. Review and merge the generated formula PRs
@@ -298,16 +328,24 @@ when a tracked `.rs` file lacks them.
 
 Titles use the commit style: `type(scope): imperative summary`, with type one of `feat`, `fix`,
 `perf`, `refactor`, `docs`, `test`, `build`, `ci`, `chore`, or `tracking` for an umbrella issue.
-Use the issue forms; the Task form is for planned work (Why, To do, Acceptance criteria).
+Use the [Task form](.github/ISSUE_TEMPLATE/task.yml) for planned work. Keep public bug and feature reports easy to submit; the maintainer adds any missing triage fields before scheduling implementation.
+
+Put **Recommended model (manual selection)** first in actionable issues, with separate **Claude Code** and **Codex** lines, each giving the model and effort. Use **Not applicable** for an owner-only action or **Maintainer to confirm** if no recommendation is known. A recommendation does not switch a model, assign an issue, or authorize paid usage. Then include:
+
+1. **Goal and evidence**: what problem to solve and the smallest useful evidence links.
+2. **Scope and boundaries**: what to change, and what not to touch.
+3. **Dependencies and ownership**: blocking issues or PRs, access, hardware and decisions, or `None known`.
+4. **Acceptance criteria**: observable outcomes and required checks, with a Markdown checklist.
 
 | Kind | Where it lives |
 |---|---|
 | Type | One of `bug`, `enhancement`, `documentation`, `chore` |
 | Area | `ci`, `security`, `release`, `testing`, `openssf` (and `openssf: silver` / `openssf: gold`) |
 | Priority | `priority: high`, `priority: medium` or `priority: low` |
-| When | Milestone: **Near-term** (next few weeks), **Next release**, **Backlog** (accepted, not scheduled) |
+| Milestone | Set only for a named outcome or an approved release; otherwise leave unset |
+| Execution order | [Work queue: Now / Next (#264)](https://github.com/mapleDevJS/netspeed-cli/issues/264), not labels or milestones |
 
-Every open issue has a type, a priority and a milestone.
+Assign one existing type and one priority during triage, plus relevant area labels. A task without a milestone is unscheduled unless it is explicitly listed in #264. If asked only what is next, recommend without starting work. When asked to take the next issue, follow the queue's order and skip closed, blocked, or already-covered work; do not pull in unrelated tasks.
 
 ### Linking and completing an issue
 

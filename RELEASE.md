@@ -35,8 +35,13 @@ develop --(PR)--> main --(version PR + merge)--> main --(tag)--> publishing
 ```bash
 git checkout develop
 git pull origin develop
-just ci-local
+NETSPEED_BENCH_REF=main just ci-local
 ```
+
+Every `just ci-local` run for a release sets `NETSPEED_BENCH_REF=main`; by default the benchmark
+compares a branch only with its merge-base with `develop`. Do not skip this run: before the release
+PR merges, `main` is still the last release, so this is the run that catches small slowdowns that
+added up across PRs. Keep local `main` current.
 
 Open and merge the release PR:
 
@@ -68,7 +73,8 @@ tagging, or publishing.
 
 The first run opens `release/netspeed-cli-v<version>` against `main` with
 Cargo versions, changelog, completions, and man page updates. It stops without
-tagging or publishing. Check out the version PR head and run `just ci-local`.
+tagging or publishing. Check out the version PR head and run
+`NETSPEED_BENCH_REF=main just ci-local`.
 Dispatch the platform matrix explicitly with
 `gh workflow run ci.yml --ref release/netspeed-cli-v<version>` and verify the
 successful run's head SHA matches the PR head before merging. The platform
@@ -170,8 +176,8 @@ crates.io and the Homebrew audit. If `publish-crates-io` fails:
 ## Release Readiness
 
 The `Release Readiness` workflow runs the complete gate on manual dispatch.
-There are no scheduled or PR-triggered repository workflows. Run `just ci-local`
-before pushing and `just release-sync` to check published channel drift. Hosted
+There are no scheduled or PR-triggered repository workflows. Run
+`NETSPEED_BENCH_REF=main just ci-local` before pushing and `just release-sync` to check published channel drift. Hosted
 default CodeQL is configured separately. Manual readiness checks include:
 
 - Rust formatting, clippy, unit/doc/socket tests, docs, package, and cargo-deny.

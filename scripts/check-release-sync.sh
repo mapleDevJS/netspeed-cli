@@ -42,7 +42,7 @@ print(version or "")
 local_formula_version="$(version_from_formula "${FORMULA_PATH}")"
 
 tap_formula_url="https://raw.githubusercontent.com/${TAP_REPO}/main/Formula/netspeed-cli.rb"
-tap_formula_file="$(mktemp)"
+tap_formula_file="$(mktemp "${TMPDIR:-/tmp}/check-release-sync.XXXXXX")"
 curl -fsSL "${tap_formula_url}" -o "${tap_formula_file}"
 tap_formula_version="$(version_from_formula "${tap_formula_file}")"
 rm -f "${tap_formula_file}"

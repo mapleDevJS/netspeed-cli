@@ -48,7 +48,7 @@ if git diff --quiet "$base" HEAD; then
 fi
 changed="$(git diff --name-only "$base" HEAD)" || emit full 'could not list the changed files'
 [[ -n "$changed" ]] || emit full 'could not list the changed files'
-docs_re='^(docs/[^/]+\.md|CONTRIBUTING\.md|SECURITY\.md|CHANGELOG\.md)$'
+docs_re='^(docs/[^/]+\.md|CONTRIBUTING\.md|GLOSSARY\.md|SECURITY\.md|CHANGELOG\.md)$'
 # Files the full gate cannot exercise beyond actionlint, shellcheck and the script unit
 # tests. ci.yml, ci-checks.sh, pre-push.sh, act-local.sh, the Justfile and README.md are
 # deliberately absent: they change what the gate itself does.
@@ -66,7 +66,7 @@ fi
 # Files that change what the gate does (or the Docker jobs only the full gate runs) are validated
 # by the full gate itself, because the fast gate would not exercise them.
 gate_re='^(\.github/workflows/(ci|tests)\.yml|Justfile|rust-toolchain\.toml|deny\.toml'
-gate_re+='|scripts/(ci-checks|pre-push|push-scope|act-local|stage-timer|check-local-ci-tools|bench-compare|bench-relevant|install-hooks)\.sh)$'
+gate_re+='|scripts/(ci-checks|pre-push|push-scope|act-local|stage-timer|with-test-home|check-local-ci-tools|bench-compare|bench-relevant|install-hooks)\.sh)$'
 gate_files="$(grep -E "$gate_re" <<<"$changed" || true)"
 if [[ -n "$gate_files" ]]; then
   shown="$(head -n 3 <<<"$gate_files" | paste -sd ',' - | sed 's/,/, /g')"

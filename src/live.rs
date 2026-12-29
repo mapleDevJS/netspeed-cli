@@ -225,9 +225,7 @@ impl Handle {
     pub(crate) fn warning(&self, text: &str) {
         let mut model = self.0.lock().unwrap_or_else(|e| e.into_inner());
         if model.warnings.len() < 32 {
-            model
-                .warnings
-                .push(crate::terminal::sanitize_display_text(text, 240));
+            model.warnings.push(crate::terminal::sanitize_warning(text));
         } else {
             model.omitted_warnings += 1;
         }

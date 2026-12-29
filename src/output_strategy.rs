@@ -109,7 +109,7 @@ pub fn resolve_output_format(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::{ConfigSource, OutputSource, TestSource};
+    use crate::config::{OutputConfig, TestSelection};
     use crate::task_runner::TestRunResult;
 
     /// Helper to create a minimal download TestRunResult for testing
@@ -142,15 +142,18 @@ mod tests {
     }
 
     fn make_config(format: Option<Format>) -> Config {
-        let source = ConfigSource {
-            output: OutputSource {
+        Config {
+            output: OutputConfig {
                 format,
-                theme: String::from(if cfg!(windows) { "monochrome" } else { "dark" }),
+                theme: if cfg!(windows) {
+                    crate::theme::Theme::Monochrome
+                } else {
+                    crate::theme::Theme::Dark
+                },
                 ..Default::default()
             },
             ..Default::default()
-        };
-        Config::from_source(&source)
+        }
     }
 
     #[test]
@@ -175,16 +178,15 @@ mod tests {
 
     #[test]
     fn test_resolve_output_format_csv() {
-        let source = ConfigSource {
-            output: OutputSource {
+        let config = Config {
+            output: OutputConfig {
                 format: Some(Format::Csv),
                 csv_delimiter: ';',
-                csv_header: Some(true),
+                csv_header: true,
                 ..Default::default()
             },
             ..Default::default()
         };
-        let config = Config::from_source(&source);
         let dl = make_test_run(100_000_000.0, 120_000_000.0, 10_000_000, 2.0);
         let ul = make_upload_run(50_000_000.0, 60_000_000.0, 5_000_000, 1.0);
 
@@ -342,21 +344,20 @@ mod tests {
 
     #[test]
     fn test_resolve_output_format_detailed_with_skipped() {
-        let source = ConfigSource {
-            test: TestSource {
-                no_download: Some(true),
-                no_upload: Some(true),
+        let config = Config {
+            test: TestSelection {
+                no_download: true,
+                no_upload: true,
                 ..Default::default()
             },
-            output: OutputSource {
+            output: OutputConfig {
                 format: Some(Format::Detailed),
-                minimal: Some(true),
-                theme: String::from("light"),
+                minimal: true,
+                theme: crate::theme::Theme::Light,
                 ..Default::default()
             },
             ..Default::default()
         };
-        let config = Config::from_source(&source);
         let dl = make_test_run(100_000_000.0, 120_000_000.0, 10_000_000, 2.0);
         let ul = make_upload_run(50_000_000.0, 60_000_000.0, 5_000_000, 1.0);
 
@@ -380,14 +381,13 @@ mod tests {
     #[test]
     fn test_resolve_output_format_default_none() {
         // When format is None, default to Detailed
-        let source = ConfigSource {
-            output: OutputSource {
+        let config = Config {
+            output: OutputConfig {
                 format: None,
                 ..Default::default()
             },
             ..Default::default()
         };
-        let config = Config::from_source(&source);
         let dl = make_test_run(100_000_000.0, 120_000_000.0, 10_000_000, 2.0);
         let ul = make_upload_run(50_000_000.0, 60_000_000.0, 5_000_000, 1.0);
 
@@ -397,15 +397,14 @@ mod tests {
 
     #[test]
     fn test_resolve_output_format_with_profile() {
-        let source = ConfigSource {
-            output: OutputSource {
+        let config = Config {
+            output: OutputConfig {
                 format: Some(Format::Compact),
                 profile: Some(String::from("gamer")),
                 ..Default::default()
             },
             ..Default::default()
         };
-        let config = Config::from_source(&source);
         let dl = make_test_run(100_000_000.0, 120_000_000.0, 10_000_000, 2.0);
         let ul = make_upload_run(50_000_000.0, 60_000_000.0, 5_000_000, 1.0);
 
@@ -420,19 +419,18 @@ mod tests {
 
     #[test]
     fn dashboard_receives_byte_mode_and_skipped_phase_state() {
-        let source = ConfigSource {
-            output: OutputSource {
+        let config = Config {
+            output: OutputConfig {
                 format: Some(Format::Dashboard),
-                bytes: Some(true),
+                bytes: true,
                 ..Default::default()
             },
-            test: crate::config::TestSource {
-                no_upload: Some(true),
+            test: TestSelection {
+                no_upload: true,
                 ..Default::default()
             },
             ..Default::default()
         };
-        let config = Config::from_source(&source);
         let result = resolve_output_format(
             &config,
             &make_test_run(100_000_000.0, 120_000_000.0, 10_000_000, 2.0),

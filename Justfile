@@ -23,10 +23,9 @@ test-socket:
 	cargo test --test probe_client_test -- --ignored --nocapture
 	cargo test -p netspeed-probe -- --ignored --nocapture
 
-# Run linter checks (formatting + clippy) — mirrors CI exactly
+# Run linter checks (formatting + clippy), the same stage as the PR lint job
 lint:
-	cargo fmt --all -- --check
-	cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+	bash scripts/ci-checks.sh lint
 
 # Auto-fix formatting and clippy suggestions
 fix:
@@ -60,7 +59,7 @@ qa-full:
 ci-local:
 	#!/usr/bin/env bash
 	set -euo pipefail
-	export NETSPEED_TIMINGS_FILE="$(mktemp)"
+	export NETSPEED_TIMINGS_FILE="$(mktemp "${TMPDIR:-/tmp}/netspeed-timings.XXXXXX")"
 	trap 'bash scripts/stage-timer.sh report; rm -f "$NETSPEED_TIMINGS_FILE"' EXIT
 	bash scripts/check-local-ci-tools.sh
 	just qa-full
@@ -74,10 +73,10 @@ tooling-check: docs-check
 # Light gate for docs-only pushes (used by the pre-push hook): script tests and relative links.
 docs-check:
 	python3 -m unittest discover -s scripts -p 'test_*.py'
-	python3 scripts/check_doc_links.py docs/*.md CONTRIBUTING.md SECURITY.md CHANGELOG.md
+	python3 scripts/check_doc_links.py docs/*.md CONTRIBUTING.md GLOSSARY.md SECURITY.md CHANGELOG.md
 
-# Compare main and the candidate on this machine without GitHub API calls.
-bench-compare reference="main":
+# Compare a reference (default: the merge-base with origin/develop, else main) and the candidate on this machine.
+bench-compare reference="":
 	bash scripts/bench-compare.sh {{quote(reference)}}
 
 # Validate Actions expressions and embedded shell (install ShellCheck too).

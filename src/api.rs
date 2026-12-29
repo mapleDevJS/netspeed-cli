@@ -95,8 +95,8 @@ pub async fn run_speed_test(options: TestOptions) -> Result<TestResult, Error> {
         quiet: Some(true),
         server: options.server_id.into_iter().collect(),
         source: options.source_ip,
-        timeout: options.timeout_secs,
-        protocol: options.protocol,
+        timeout: Some(options.timeout_secs),
+        protocol: Some(options.protocol),
         duration: options.duration,
         unlimited_bytes: Some(options.unlimited_bytes),
         ..crate::cli::Args::default()

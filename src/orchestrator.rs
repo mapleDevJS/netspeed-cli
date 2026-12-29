@@ -5,7 +5,7 @@
 //! Delegates phase execution to the [`phases`](crate::phases) module,
 //! which provides OCP via function-based phase definitions.
 
-use crate::config::{Config, ConfigProvider, ConfigSource};
+use crate::config::{Config, ConfigProvider};
 
 use crate::phase_runner::{DefaultPhaseRunner, PhaseRunner};
 use crate::result_processor::{DefaultResultProcessor, ResultProcessor};
@@ -22,9 +22,7 @@ use crate::types::TestResult;
 /// Early-exit flags extracted from Args — these control flow, not configuration.
 #[derive(Clone)]
 pub(crate) struct EarlyExitFlags {
-    pub(crate) show_config_path: bool,
     pub(crate) generate_completion: Option<crate::cli::ShellType>,
-    pub(crate) history: bool,
     pub(crate) dry_run: bool,
     pub(crate) no_live_ui: bool,
 }
@@ -32,9 +30,7 @@ pub(crate) struct EarlyExitFlags {
 impl EarlyExitFlags {
     pub(crate) fn from_args(args: &crate::cli::Args) -> Self {
         Self {
-            show_config_path: args.show_config_path,
             generate_completion: args.generate_completion,
-            history: args.history,
             dry_run: args.dry_run,
             no_live_ui: args.no_live_ui,
         }
@@ -128,51 +124,17 @@ impl Orchestrator {
         self.config.config()
     }
 
-    /// Create a new orchestrator from CLI arguments.
-    pub fn new(
-        args: crate::cli::Args,
-        file_config: Option<crate::config::File>,
-    ) -> Result<Self, Error> {
-        Self::new_with_mode(args, file_config, false)
+    /// Create a new orchestrator from a configuration that [`crate::config::resolve()`]
+    /// accepted for `args`.
+    pub fn from_resolved(args: &crate::cli::Args, config: Config) -> Result<Self, Error> {
+        Self::from_config_with_mode(config, EarlyExitFlags::from_args(args), false)
     }
 
+    /// Library runs read no config file and print nothing.
     pub(crate) fn new_for_library(args: crate::cli::Args) -> Result<Self, Error> {
-        Self::new_with_mode(args, None, true)
-    }
-
-    fn new_with_mode(
-        args: crate::cli::Args,
-        file_config: Option<crate::config::File>,
-        library_api: bool,
-    ) -> Result<Self, Error> {
-        let source = ConfigSource::from_args(&args);
-
-        let (config, profile_validation) =
-            Config::from_args_with_file(&source, file_config.clone());
-
-        if !library_api {
-            for warning in &profile_validation.warnings {
-                eprintln!("Warning: {warning}");
-            }
-        }
-
-        let file_validation = config.validate_and_report(&source, file_config);
-        if !library_api {
-            for error in &file_validation.errors {
-                eprintln!("Error: {error}");
-            }
-        }
-
-        let combined_valid = profile_validation.valid && file_validation.valid;
-        if config.strict() && !combined_valid {
-            return Err(Error::Context {
-                msg: "Configuration validation failed".to_string(),
-                source: None,
-            });
-        }
-
-        let early_exit = EarlyExitFlags::from_args(&args);
-        Self::from_config_with_mode(config, early_exit, library_api)
+        let resolved = crate::config::resolve(&args, &crate::config::ConfigFile::Ignored)
+            .map_err(|rejected| rejected.error)?;
+        Self::from_config_with_mode(resolved.config, EarlyExitFlags::from_args(&args), true)
     }
 
     /// Create an orchestrator from pre-built config.
@@ -210,29 +172,8 @@ impl Orchestrator {
         storage: StorageBuilder,
         library_api: bool,
     ) -> Result<Self, Error> {
-        // The raw TCP transport connects without binding a source address, so
-        // `--source` would be silently ignored. Refuse instead of measuring the
-        // wrong interface.
-        if config.source().is_some() && config.protocol() != crate::cli::TransportType::Http {
-            return Err(Error::context(
-                "--source is only supported with --protocol http; the raw TCP transport cannot bind a source address",
-            ));
-        }
-
         // Fail before a long measurement if `--share` cannot work.
         crate::share::preflight(config.share())?;
-        if let Some(url) = config.server_url() {
-            crate::servers::server_from_url(url)?;
-        }
-        if let Some(url) = config.probe_url() {
-            crate::probe::normalize_url(url)?;
-            // The Probe serves HTTP only; refuse instead of silently measuring another path.
-            if config.protocol() != crate::cli::TransportType::Http {
-                return Err(Error::context(
-                    "--probe-url is only supported with --protocol http (the default)",
-                ));
-            }
-        }
 
         let http_settings = http::Settings::from(&config);
         let client = http::create_client(&http_settings)?;
@@ -505,7 +446,7 @@ impl Orchestrator {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::{ConfigSource, OutputSource};
+    use crate::config::OutputConfig;
 
     struct ResultPhaseRunner;
 
@@ -536,6 +477,69 @@ mod tests {
         assert!(!orch.is_verbose());
         let report = orch.run_for_library().await.unwrap();
         assert_eq!(report.server.name, "captured server");
+    }
+
+    /// Printing cannot be observed from inside the process, so the test runs itself as a child.
+    ///
+    /// The mock server stays in the parent. The timed upload drops requests that are still being
+    /// sent, and `wiremock` can panic on those; in the child, that message would look like
+    /// something the library printed (#353).
+    #[tokio::test]
+    #[ignore = "requires local socket binding"]
+    async fn socket_regression_library_run_falls_back_to_http_silently() {
+        const SERVER_URL: &str = "NETSPEED_LIBRARY_FALLBACK_SERVER_URL";
+        if let Ok(server_url) = std::env::var(SERVER_URL) {
+            let args = crate::cli::Args {
+                server_url: Some(server_url),
+                protocol: Some(crate::cli::TransportType::Auto),
+                duration: Some(std::time::Duration::from_secs(1)),
+                quiet: Some(true),
+                ..crate::cli::Args::default()
+            };
+            let report = Orchestrator::new_for_library(args)
+                .unwrap()
+                .run_for_library()
+                .await
+                .unwrap();
+            assert_eq!(report.transport, "http");
+            assert!(report.download.is_some() && report.upload.is_some());
+            return;
+        }
+
+        let mock = wiremock::MockServer::start().await;
+        wiremock::Mock::given(wiremock::matchers::method("POST"))
+            .respond_with(wiremock::ResponseTemplate::new(200).set_body_string("OK"))
+            .mount(&mock)
+            .await;
+        wiremock::Mock::given(wiremock::matchers::method("GET"))
+            .respond_with(
+                wiremock::ResponseTemplate::new(200)
+                    .set_body_bytes(vec![0; 256 * 1024])
+                    .set_delay(std::time::Duration::from_millis(25)),
+            )
+            .mount(&mock)
+            .await;
+
+        // The mock server has its own thread, so waiting here does not block it.
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "orchestrator::tests::socket_regression_library_run_falls_back_to_http_silently",
+                "--ignored",
+                "--nocapture",
+            ])
+            .env(SERVER_URL, mock.uri())
+            .output()
+            .unwrap();
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "{stdout}{stderr}");
+        assert!(
+            stdout.contains("1 passed"),
+            "the child ran no test: {stdout}"
+        );
+        assert!(!stdout.contains("Warning"), "{stdout}");
+        assert_eq!(stderr, "");
     }
 
     #[tokio::test]
@@ -584,138 +588,104 @@ mod tests {
         assert_eq!(report.server.name, "test server");
     }
 
-    fn orch_from_source(source: &ConfigSource, early_exit: EarlyExitFlags) -> Orchestrator {
-        let config = Config::from_source(source);
+    fn orch_from_config(config: Config, early_exit: EarlyExitFlags) -> Orchestrator {
         Orchestrator::from_config(config, early_exit).unwrap()
     }
 
     fn default_early_exit() -> EarlyExitFlags {
         EarlyExitFlags {
-            show_config_path: false,
             generate_completion: None,
-            history: false,
             dry_run: false,
             no_live_ui: false,
         }
     }
 
     #[test]
-    fn test_source_address_rejected_for_non_http_protocols() {
-        for protocol in [
-            crate::cli::TransportType::Raw,
-            crate::cli::TransportType::Auto,
-        ] {
-            let mut source = ConfigSource::default();
-            source.network.source = Some("127.0.0.1".into());
-            source.network.protocol = Some(protocol);
-            let err = Orchestrator::from_config(Config::from_source(&source), default_early_exit())
-                .err()
-                .expect("--source with a non-HTTP protocol must be rejected");
-            assert!(err.to_string().contains("--source"), "{err}");
-        }
-
-        let mut source = ConfigSource::default();
-        source.network.source = Some("127.0.0.1".into());
-        source.network.protocol = Some(crate::cli::TransportType::Http);
-        assert!(
-            Orchestrator::from_config(Config::from_source(&source), default_early_exit()).is_ok()
-        );
-    }
-
-    #[test]
     fn test_orchestrator_creation() {
-        let source = ConfigSource::default();
-        let config = Config::from_source(&source);
-        let orch = Orchestrator::from_config(config, default_early_exit());
+        let orch = Orchestrator::from_config(Config::default(), default_early_exit());
         assert!(orch.is_ok());
     }
 
     #[test]
     fn test_is_verbose_default() {
-        let source = ConfigSource::default();
-        let orch = orch_from_source(&source, default_early_exit());
+        let orch = orch_from_config(Config::default(), default_early_exit());
         assert!(orch.is_verbose());
     }
 
     #[test]
     fn test_is_verbose_quiet() {
-        let source = ConfigSource {
-            output: OutputSource {
-                quiet: Some(true),
+        let config = Config {
+            output: OutputConfig {
+                quiet: true,
                 ..Default::default()
             },
             ..Default::default()
         };
-        let orch = orch_from_source(&source, default_early_exit());
+        let orch = orch_from_config(config, default_early_exit());
         assert!(!orch.is_verbose());
     }
 
     #[test]
     fn live_progress_respects_explicit_disable_and_machine_formats() {
-        let config = Config::from_source(&ConfigSource::default());
         let mut flags = default_early_exit();
         flags.no_live_ui = true;
-        let orch = Orchestrator::from_config(config, flags).unwrap();
+        let orch = Orchestrator::from_config(Config::default(), flags).unwrap();
         assert!(!orch.is_progress_enabled());
 
-        let source = ConfigSource {
-            output: OutputSource {
+        let config = Config {
+            output: OutputConfig {
                 format: Some(crate::config::Format::Json),
                 ..Default::default()
             },
             ..Default::default()
         };
-        let orch = orch_from_source(&source, default_early_exit());
+        let orch = orch_from_config(config, default_early_exit());
         assert!(!orch.is_progress_enabled());
 
-        let source = ConfigSource {
-            output: OutputSource {
-                minimal: Some(true),
+        let config = Config {
+            output: OutputConfig {
+                minimal: true,
                 ..Default::default()
             },
             ..Default::default()
         };
-        let orch = orch_from_source(&source, default_early_exit());
+        let orch = orch_from_config(config, default_early_exit());
         assert!(!orch.is_progress_enabled());
     }
 
     #[test]
     fn test_is_simple_mode_default() {
-        let source = ConfigSource::default();
-        let orch = orch_from_source(&source, default_early_exit());
+        let orch = orch_from_config(Config::default(), default_early_exit());
         assert!(!orch.is_simple_mode());
     }
 
     #[test]
     fn test_is_simple_mode_simple() {
-        let source = ConfigSource {
-            output: OutputSource {
-                simple: Some(true),
+        let config = Config {
+            output: OutputConfig {
+                simple: true,
                 ..Default::default()
             },
             ..Default::default()
         };
-        let orch = orch_from_source(&source, default_early_exit());
+        let orch = orch_from_config(config, default_early_exit());
         assert!(orch.is_simple_mode());
     }
 
     #[test]
     fn test_dry_run_succeeds() {
-        let source = ConfigSource::default();
         let early_exit = EarlyExitFlags {
             dry_run: true,
             ..default_early_exit()
         };
-        let orch = orch_from_source(&source, early_exit);
+        let orch = orch_from_config(Config::default(), early_exit);
         orch.run_dry_run();
     }
 
     #[test]
     fn test_early_exit_flags_default() {
         let flags = default_early_exit();
-        assert!(!flags.show_config_path);
         assert!(flags.generate_completion.is_none());
-        assert!(!flags.history);
         assert!(!flags.dry_run);
     }
 
@@ -754,12 +724,17 @@ mod tests {
         assert_eq!(loaded.len(), 1);
     }
 
+    /// Set up a run the way the CLI does, without a config file.
+    fn from_flags(flags: &[&str]) -> Result<Orchestrator, Error> {
+        use clap::Parser as _;
+        let args = crate::cli::Args::parse_from([&["netspeed-cli"], flags].concat());
+        let resolved = crate::config::resolve(&args, &crate::config::ConfigFile::Ignored).unwrap();
+        Orchestrator::from_resolved(&args, resolved.config)
+    }
+
     #[test]
     fn share_url_without_endpoint_fails_before_any_test_runs() {
-        use clap::Parser as _;
-        let args = crate::cli::Args::parse_from(["netspeed-cli", "--share=url"]);
-        // Isolate from any config file on the machine running the tests.
-        let error = Orchestrator::new(args, Some(crate::config::File::default()))
+        let error = from_flags(&["--share=url"])
             .err()
             .expect("--share=url without an endpoint must be rejected up front");
         assert!(
@@ -773,46 +748,36 @@ mod tests {
 
     #[test]
     fn share_with_insecure_endpoint_is_rejected_up_front() {
-        use clap::Parser as _;
-        let args = crate::cli::Args::parse_from([
-            "netspeed-cli",
-            "--share",
-            "--share-endpoint",
-            "http://share.example",
-        ]);
-        assert!(Orchestrator::new(args, Some(crate::config::File::default())).is_err());
+        assert!(from_flags(&["--share", "--share-endpoint", "http://share.example"]).is_err());
     }
 
     #[test]
     fn plain_run_never_requests_sharing() {
-        use clap::Parser as _;
-        let args = crate::cli::Args::parse_from(["netspeed-cli"]);
-        let orch = Orchestrator::new(args, Some(crate::config::File::default())).unwrap();
+        let orch = from_flags(&[]).unwrap();
         assert_eq!(orch.config().share().mode, None);
     }
 
     #[test]
     fn test_orchestrator_exposes_services() {
-        let args = crate::cli::Args::default();
-        let orch = Orchestrator::new(args, None).unwrap();
+        let orch = from_flags(&[]).unwrap();
         let _services = orch.services();
     }
 
     // run_dry_run branch coverage — one test per conditional field.
     // We don't capture stderr; the goal is to exercise each branch without panic.
     fn dry_run_orch(
-        output: OutputSource,
-        test: crate::config::TestSource,
-        network: crate::config::NetworkSource,
+        output: OutputConfig,
+        test: crate::config::TestSelection,
+        network: crate::config::NetworkConfig,
     ) -> Orchestrator {
-        let source = ConfigSource {
+        let config = Config {
             output,
             test,
             network,
             ..Default::default()
         };
-        orch_from_source(
-            &source,
+        orch_from_config(
+            config,
             EarlyExitFlags {
                 dry_run: true,
                 ..default_early_exit()
@@ -830,8 +795,8 @@ mod tests {
     #[test]
     fn test_dry_run_quiet_branch() {
         let orch = dry_run_orch(
-            OutputSource {
-                quiet: Some(true),
+            OutputConfig {
+                quiet: true,
                 ..Default::default()
             },
             Default::default(),
@@ -844,8 +809,8 @@ mod tests {
     fn test_dry_run_no_download_branch() {
         let orch = dry_run_orch(
             Default::default(),
-            crate::config::TestSource {
-                no_download: Some(true),
+            crate::config::TestSelection {
+                no_download: true,
                 ..Default::default()
             },
             Default::default(),
@@ -857,8 +822,8 @@ mod tests {
     fn test_dry_run_no_upload_branch() {
         let orch = dry_run_orch(
             Default::default(),
-            crate::config::TestSource {
-                no_upload: Some(true),
+            crate::config::TestSelection {
+                no_upload: true,
                 ..Default::default()
             },
             Default::default(),
@@ -870,8 +835,8 @@ mod tests {
     fn test_dry_run_single_stream_branch() {
         let orch = dry_run_orch(
             Default::default(),
-            crate::config::TestSource {
-                single: Some(true),
+            crate::config::TestSelection {
+                single: true,
                 ..Default::default()
             },
             Default::default(),
@@ -885,7 +850,7 @@ mod tests {
         let orch = dry_run_orch(
             Default::default(),
             Default::default(),
-            crate::config::NetworkSource {
+            crate::config::NetworkConfig {
                 source: Some("127.0.0.1:0".to_string()),
                 ..Default::default()
             },
@@ -899,7 +864,7 @@ mod tests {
         let orch = dry_run_orch(
             Default::default(),
             Default::default(),
-            crate::config::NetworkSource {
+            crate::config::NetworkConfig {
                 tls_version: Some("1.3".to_string()),
                 ..Default::default()
             },
@@ -913,8 +878,8 @@ mod tests {
         let orch = dry_run_orch(
             Default::default(),
             Default::default(),
-            crate::config::NetworkSource {
-                pin_certs: Some(true),
+            crate::config::NetworkConfig {
+                pin_certs: true,
                 ..Default::default()
             },
         );

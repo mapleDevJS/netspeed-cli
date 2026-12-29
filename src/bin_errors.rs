@@ -44,16 +44,55 @@ pub struct MachineErrorBody<'a> {
     code: &'static str,
     category: &'static str,
     message: String,
+    /// Underlying causes that `message` does not already show, outermost first.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    causes: Vec<String>,
     suggestion: &'a str,
 }
 
-/// Determine machine-readable error format from CLI args.
-pub fn machine_error_format(args: &crate::cli::Args) -> Option<OutputFormatType> {
-    match args.format {
-        Some(OutputFormatType::Json | OutputFormatType::Jsonl) => args.format,
-        #[allow(deprecated)]
-        _ if args.json.unwrap_or(false) => Some(OutputFormatType::Json),
+/// Upper bound on how many source links are walked, so a cyclic chain cannot loop forever.
+const MAX_CAUSE_DEPTH: usize = 16;
+
+/// Collect the messages of `e`'s source chain that its own message does not already contain.
+///
+/// HTTP client errors render as e.g. "error sending request for url (...)" and keep the
+/// actual reason (connection reset, broken pipe, timeout) only in their source chain, so
+/// without this a failure report cannot tell those reasons apart (#274).
+pub fn error_causes(e: &Error) -> Vec<String> {
+    let mut shown = e.to_string();
+    let mut causes = Vec::new();
+    let mut next = std::error::Error::source(e);
+    for _ in 0..MAX_CAUSE_DEPTH {
+        let Some(cause) = next else { break };
+        let text = cause.to_string();
+        if !text.is_empty() && !shown.contains(&text) {
+            shown.push('\n');
+            shown.push_str(&text);
+            causes.push(text);
+        }
+        next = cause.source();
+    }
+    causes
+}
+
+/// Determine the machine-readable error format from the format the run would use.
+pub fn machine_error_format(config: &crate::config::Config) -> Option<OutputFormatType> {
+    use crate::config::Format;
+
+    match config.format() {
+        Some(Format::Json) => Some(OutputFormatType::Json),
+        Some(Format::Jsonl) => Some(OutputFormatType::Jsonl),
         _ => None,
+    }
+}
+
+/// Print the messages from resolving the configuration to stderr.
+pub fn print_config_messages(report: &crate::config::ValidationResult) {
+    for warning in &report.warnings {
+        eprintln!("Warning: {warning}");
+    }
+    for error in &report.errors {
+        eprintln!("Error: {error}");
     }
 }
 
@@ -84,30 +123,42 @@ pub fn is_config_error(e: &Error) -> bool {
 }
 
 /// Print a user-friendly error message.
-pub fn print_error(e: &Error, exit_code: i32, machine_format: Option<OutputFormatType>) {
+pub fn print_error(
+    e: &Error,
+    exit_code: i32,
+    machine_format: Option<OutputFormatType>,
+    probe_mode: bool,
+) {
     if let Some(format) = machine_format {
-        print_machine_error(e, exit_code, format);
+        print_machine_error(e, exit_code, format, probe_mode);
         return;
     }
 
     let nc = no_color();
     if nc {
         eprintln!("\nError: {e}");
-        print_suggestion(e);
     } else {
         eprintln!("\n{}", format!("Error: {e}").red().bold());
-        print_suggestion(e);
     }
+    for cause in error_causes(e) {
+        eprintln!("  Caused by: {cause}");
+    }
+    print_suggestion(e, probe_mode);
 }
 
 /// Output machine-readable error.
-pub fn print_machine_error(e: &Error, exit_code: i32, format: OutputFormatType) {
-    let output = render_machine_error(e, exit_code, format);
+pub fn print_machine_error(e: &Error, exit_code: i32, format: OutputFormatType, probe_mode: bool) {
+    let output = render_machine_error(e, exit_code, format, probe_mode);
     println!("{output}");
 }
 
 /// Render error to machine-readable string.
-pub fn render_machine_error(e: &Error, exit_code: i32, format: OutputFormatType) -> String {
+pub fn render_machine_error(
+    e: &Error,
+    exit_code: i32,
+    format: OutputFormatType,
+    probe_mode: bool,
+) -> String {
     let (code, category) = machine_error_identity(e);
     let payload = MachineErrorOutput {
         status: "error",
@@ -117,7 +168,8 @@ pub fn render_machine_error(e: &Error, exit_code: i32, format: OutputFormatType)
             code,
             category,
             message: e.to_string(),
-            suggestion: suggestion_for_error(e),
+            causes: error_causes(e),
+            suggestion: suggestion_for_error(e, probe_mode),
         },
     };
 
@@ -161,9 +213,9 @@ pub fn machine_error_identity(e: &Error) -> (&'static str, &'static str) {
 }
 
 /// Print contextual suggestions based on error type.
-fn print_suggestion(e: &Error) {
+fn print_suggestion(e: &Error, probe_mode: bool) {
     let nc = no_color();
-    let suggestion = suggestion_for_error(e);
+    let suggestion = suggestion_for_error(e, probe_mode);
     if nc {
         eprintln!("{suggestion}");
     } else {
@@ -172,7 +224,25 @@ fn print_suggestion(e: &Error) {
 }
 
 /// Get suggestion text for error type.
-pub fn suggestion_for_error(e: &Error) -> &'static str {
+///
+/// With `probe_mode` (`--probe-url`), transfer and reachability failures name the Probe
+/// instead of suggesting proxy, `--single`, `--no-upload` or `--server`, none of which
+/// apply to a Probe run.
+pub fn suggestion_for_error(e: &Error, probe_mode: bool) -> &'static str {
+    if probe_mode {
+        match e {
+            Error::DownloadTest(_)
+            | Error::DownloadFailure(_)
+            | Error::UploadTest(_)
+            | Error::UploadFailure(_) => {
+                return "Tip: The transfer to the Probe broke mid-run. Check that it is still running\n      and look at its terminal for errors or limits, then rerun.";
+            }
+            Error::NoReachableServers(_) => {
+                return "Tip: Start the Probe with `netspeed-probe`, and check the --probe-url\n      address and any firewall on its port.";
+            }
+            _ => {}
+        }
+    }
     match e {
         Error::NetworkError(_) | Error::ServerListFetch(_) | Error::IpDiscovery(_) => {
             "Tip: Check your network connection and try again.\n      You can also use --list to verify server access."
@@ -239,11 +309,17 @@ mod tests {
         assert_eq!(exit_codes::INTERRUPTED, 130);
     }
 
+    fn resolved(args: &crate::cli::Args) -> crate::config::Config {
+        crate::config::resolve(args, &crate::config::ConfigFile::Ignored)
+            .unwrap()
+            .config
+    }
+
     #[test]
     fn test_machine_error_format_json() {
         let args = crate::cli::Args::try_parse_from(["netspeed-cli", "--format", "json"]).unwrap();
         assert!(matches!(
-            machine_error_format(&args),
+            machine_error_format(&resolved(&args)),
             Some(OutputFormatType::Json)
         ));
     }
@@ -252,7 +328,7 @@ mod tests {
     fn test_machine_error_format_jsonl() {
         let args = crate::cli::Args::try_parse_from(["netspeed-cli", "--format", "jsonl"]).unwrap();
         assert!(matches!(
-            machine_error_format(&args),
+            machine_error_format(&resolved(&args)),
             Some(OutputFormatType::Jsonl)
         ));
     }
@@ -261,7 +337,7 @@ mod tests {
     fn test_machine_error_format_legacy_json_flag() {
         let args = crate::cli::Args::try_parse_from(["netspeed-cli", "--json"]).unwrap();
         assert!(matches!(
-            machine_error_format(&args),
+            machine_error_format(&resolved(&args)),
             Some(OutputFormatType::Json)
         ));
     }
@@ -270,34 +346,34 @@ mod tests {
     fn test_machine_error_format_ignores_human_formats() {
         let args =
             crate::cli::Args::try_parse_from(["netspeed-cli", "--format", "compact"]).unwrap();
-        assert!(machine_error_format(&args).is_none());
+        assert!(machine_error_format(&resolved(&args)).is_none());
     }
 
     #[test]
     fn test_machine_error_format_ignores_dashboard() {
         let args =
             crate::cli::Args::try_parse_from(["netspeed-cli", "--format", "dashboard"]).unwrap();
-        assert!(machine_error_format(&args).is_none());
+        assert!(machine_error_format(&resolved(&args)).is_none());
     }
 
     #[test]
     fn test_machine_error_format_ignores_detailed() {
         let args =
             crate::cli::Args::try_parse_from(["netspeed-cli", "--format", "detailed"]).unwrap();
-        assert!(machine_error_format(&args).is_none());
+        assert!(machine_error_format(&resolved(&args)).is_none());
     }
 
     #[test]
     fn test_machine_error_format_ignores_simple() {
         let args =
             crate::cli::Args::try_parse_from(["netspeed-cli", "--format", "simple"]).unwrap();
-        assert!(machine_error_format(&args).is_none());
+        assert!(machine_error_format(&resolved(&args)).is_none());
     }
 
     #[test]
     fn test_machine_error_format_none_by_default() {
         let args = crate::cli::Args::try_parse_from(["netspeed-cli"]).unwrap();
-        assert!(machine_error_format(&args).is_none());
+        assert!(machine_error_format(&resolved(&args)).is_none());
     }
 
     #[test]
@@ -474,6 +550,7 @@ mod tests {
             &Error::DownloadFailure("all streams failed".to_string()),
             exit_codes::NETWORK_ERROR,
             OutputFormatType::Jsonl,
+            false,
         );
         let payload: serde_json::Value = serde_json::from_str(&output).unwrap();
         assert_eq!(payload["status"], "error");
@@ -485,12 +562,104 @@ mod tests {
         assert!(!output.contains('\n'));
     }
 
+    /// Error with a fixed message and an optional source, standing in for a client error chain.
+    #[derive(Debug)]
+    struct Link(&'static str, Option<Box<Link>>);
+
+    impl std::fmt::Display for Link {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str(self.0)
+        }
+    }
+
+    impl std::error::Error for Link {
+        fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+            self.1.as_deref().map(|l| l as _)
+        }
+    }
+
+    fn sending_request_error() -> Error {
+        // Mirrors reqwest: the outer message hides the reason, which is two links down.
+        Error::with_source(
+            "Upload test failed: error sending request for url (http://HOST:8080/upload.php)",
+            Link(
+                "error sending request for url (http://HOST:8080/upload.php)",
+                Some(Box::new(Link(
+                    "client error (SendRequest)",
+                    Some(Box::new(Link("connection reset by peer", None))),
+                ))),
+            ),
+        )
+    }
+
+    #[test]
+    fn error_causes_skips_links_the_message_already_shows() {
+        assert_eq!(
+            error_causes(&sending_request_error()),
+            ["client error (SendRequest)", "connection reset by peer"]
+        );
+    }
+
+    #[test]
+    fn error_causes_is_empty_without_a_source() {
+        assert!(error_causes(&Error::UploadFailure("timeout".into())).is_empty());
+    }
+
+    #[test]
+    fn machine_error_lists_causes() {
+        let output = render_machine_error(
+            &sending_request_error(),
+            exit_codes::NETWORK_ERROR,
+            OutputFormatType::Jsonl,
+            false,
+        );
+        let payload: serde_json::Value = serde_json::from_str(&output).unwrap();
+        assert_eq!(
+            payload["error"]["causes"],
+            serde_json::json!(["client error (SendRequest)", "connection reset by peer"])
+        );
+    }
+
+    #[test]
+    fn machine_error_omits_causes_when_there_are_none() {
+        let output = render_machine_error(
+            &Error::DownloadFailure("all streams failed".into()),
+            exit_codes::NETWORK_ERROR,
+            OutputFormatType::Jsonl,
+            false,
+        );
+        let payload: serde_json::Value = serde_json::from_str(&output).unwrap();
+        assert!(payload["error"].get("causes").is_none());
+    }
+
+    #[tokio::test]
+    async fn error_causes_reveal_why_a_real_request_failed() {
+        // Bind then drop a listener so the port is known to be closed.
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        let err = reqwest::get(format!("http://127.0.0.1:{port}/upload.php"))
+            .await
+            .unwrap_err();
+        let error = Error::UploadTest(err);
+        let causes = error_causes(&error);
+        assert!(!causes.is_empty(), "no cause beyond: {error}");
+        assert!(
+            causes
+                .iter()
+                .all(|c| !error.to_string().contains(c.as_str()))
+        );
+    }
+
     #[test]
     fn test_render_machine_error_json() {
         let output = render_machine_error(
             &Error::DownloadFailure("test error".to_string()),
             exit_codes::NETWORK_ERROR,
             OutputFormatType::Json,
+            false,
         );
         let payload: serde_json::Value = serde_json::from_str(&output).unwrap();
         assert_eq!(payload["status"], "error");
@@ -505,6 +674,7 @@ mod tests {
             &Error::ServerNotFound("missing".to_string()),
             exit_codes::CONFIG_ERROR,
             OutputFormatType::Json,
+            false,
         );
         let payload: serde_json::Value = serde_json::from_str(&output).unwrap();
         let timestamp = payload["timestamp"].as_str().unwrap();
@@ -518,6 +688,7 @@ mod tests {
             &Error::UploadFailure("connection reset".to_string()),
             exit_codes::NETWORK_ERROR,
             OutputFormatType::Json,
+            false,
         );
         let payload: serde_json::Value = serde_json::from_str(&output).unwrap();
 
@@ -534,39 +705,84 @@ mod tests {
     }
 
     #[test]
+    fn test_probe_suggestions_name_the_probe_not_speedtest_flags() {
+        for err in [
+            Error::DownloadFailure("x".into()),
+            Error::UploadFailure("x".into()),
+            Error::NoReachableServers("x".into()),
+        ] {
+            let tip = suggestion_for_error(&err, true);
+            assert!(tip.contains("Probe"), "{tip}");
+            for flag in ["--single", "--no-upload", "--server", "proxy"] {
+                assert!(!tip.contains(flag), "{tip} mentions {flag}");
+            }
+        }
+    }
+
+    #[test]
+    fn test_probe_mode_leaves_unrelated_suggestions_unchanged() {
+        let err = Error::ServerNotFound("missing".into());
+        assert_eq!(
+            suggestion_for_error(&err, true),
+            suggestion_for_error(&err, false)
+        );
+    }
+
+    #[test]
+    fn test_machine_error_uses_probe_suggestion_in_probe_mode() {
+        let output = render_machine_error(
+            &Error::UploadFailure("x".into()),
+            exit_codes::NETWORK_ERROR,
+            OutputFormatType::Jsonl,
+            true,
+        );
+        let payload: serde_json::Value = serde_json::from_str(&output).unwrap();
+        assert!(
+            payload["error"]["suggestion"]
+                .as_str()
+                .unwrap()
+                .contains("Probe")
+        );
+    }
+
+    #[test]
     fn test_suggestion_for_error_download_failure() {
         let err = Error::DownloadFailure("connection timed out".into());
-        let suggestion = suggestion_for_error(&err);
+        let suggestion = suggestion_for_error(&err, false);
         assert!(suggestion.contains("firewall") || suggestion.contains("--single"));
     }
 
     #[test]
     fn test_suggestion_for_error_upload_failure() {
         let err = Error::UploadFailure("timeout".into());
-        let suggestion = suggestion_for_error(&err);
+        let suggestion = suggestion_for_error(&err, false);
         assert!(suggestion.contains("firewall") || suggestion.contains("--no-upload"));
     }
 
     #[test]
     fn test_suggestion_for_error_server_not_found() {
-        let suggestion = suggestion_for_error(&Error::ServerNotFound("missing".into()));
+        let suggestion = suggestion_for_error(&Error::ServerNotFound("missing".into()), false);
         assert!(suggestion.contains("--list"));
     }
 
     #[test]
     fn test_suggestion_for_error_io_error() {
-        let suggestion = suggestion_for_error(&Error::IoError(std::io::Error::new(
-            std::io::ErrorKind::NotFound,
-            "not found",
-        )));
+        let suggestion = suggestion_for_error(
+            &Error::IoError(std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                "not found",
+            )),
+            false,
+        );
         assert!(suggestion.contains("permissions") || suggestion.contains("disk"));
     }
 
     #[test]
     fn test_suggestion_for_error_parse_json() {
-        let suggestion = suggestion_for_error(&Error::ParseJson(
-            serde_json::from_str::<serde_json::Value>("invalid").unwrap_err(),
-        ));
+        let suggestion = suggestion_for_error(
+            &Error::ParseJson(serde_json::from_str::<serde_json::Value>("invalid").unwrap_err()),
+            false,
+        );
         assert!(suggestion.contains("malformed") || suggestion.contains("Try again"));
     }
 
@@ -575,7 +791,7 @@ mod tests {
         let io_err = std::io::Error::new(std::io::ErrorKind::InvalidData, "invalid xml");
         let xml_err = quick_xml::Error::Io(io_err.into());
         let err = Error::ParseXml(xml_err);
-        let suggestion = suggestion_for_error(&err);
+        let suggestion = suggestion_for_error(&err, false);
         assert!(suggestion.contains("malformed") || suggestion.contains("Try again"));
     }
 
@@ -585,7 +801,7 @@ mod tests {
         let result: Result<serde_json::Value, _> = quick_xml::de::from_str(invalid_xml);
         assert!(result.is_err());
         let err = Error::DeserializeXml(result.unwrap_err());
-        let suggestion = suggestion_for_error(&err);
+        let suggestion = suggestion_for_error(&err, false);
         assert!(suggestion.contains("malformed") || suggestion.contains("Try again"));
     }
 
@@ -595,7 +811,7 @@ mod tests {
             msg: "unknown".into(),
             source: None,
         };
-        let suggestion = suggestion_for_error(&err);
+        let suggestion = suggestion_for_error(&err, false);
         assert!(suggestion.contains("--help"));
     }
 
@@ -637,6 +853,7 @@ mod tests {
                 code: "test_code",
                 category: "test_category",
                 message: "Test error message".to_string(),
+                causes: Vec::new(),
                 suggestion: "Test suggestion",
             },
         };
@@ -658,6 +875,7 @@ mod tests {
             code: "network_error",
             category: "network",
             message: "Connection failed".to_string(),
+            causes: Vec::new(),
             suggestion: "Check connection",
         };
 

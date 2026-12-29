@@ -1,0 +1,1 @@
+{"status":"error","exit_code":69,"timestamp":"2026-12-19T06:12:03.874419Z","error":{"code":"upload_failed","category":"network","message":"Upload test failed: error sending request for url (http://HOST-2:8080/upload.php)","suggestion":"Tip: Upload may be blocked by a firewall or proxy.\n      Try with --no-upload to skip upload testing."}}

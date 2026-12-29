@@ -47,6 +47,7 @@ status 130 after cancelling the active operation.
 - [Quick start](#quick-start)
 - [Overview](#overview)
 - [Trust signals](#trust-signals)
+- [Adoption](#adoption)
 - [Installation](#installation)
 - [System requirements](#system-requirements)
 - [Usage](#usage)
@@ -103,6 +104,10 @@ netspeed-cli is a young, community-maintained project and is not certified by an
 | **Transparent benchmarks** | A reproducible harness comparing netspeed-cli with `iperf3` on a controlled link, publishing raw data and the cases where netspeed-cli loses. | [`benchmarks/`](benchmarks/README.md), [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md) |
 
 The published benchmark ([`benchmarks/RESULTS.md`](benchmarks/RESULTS.md)) is a loopback comparison on one macOS host. With one stream per tool, netspeed-cli's raw transport read **lower** than `iperf3` (82.5 % download, 75.6 % upload; upload was 43.4 % before a raw-upload fix), and the results page lists that and every other unfavorable finding with the raw data. It also records that its first run was not like-for-like and was corrected. It shows repeatability, not equivalence: nothing here claims that netspeed-cli's numbers match `iperf3`, Ookla Speedtest, or any other tool. Grades are heuristic interpretations, not provider-certified.
+
+## Adoption
+
+Download counts are dated platform counters, not unique installs or users. The dated baseline, with its commands and limitations, is in [`docs/ADOPTION.md`](docs/ADOPTION.md). Homebrew tap install counts are not available.
 
 ## Installation
 
@@ -247,7 +252,7 @@ stop instructions, and failure behavior. The default mode is unchanged.
 | `--minimal` | Use an ASCII/plain report without Unicode box-drawing characters; non-ASCII server text uses `?`. Distinct from `--format minimal` |
 | `--csv-delimiter CHAR` | CSV delimiter character: `,`, `;`, `\|`, or tab (default: `,`) |
 | `--csv-header` | Include CSV header row |
-| `--quiet` | Suppress all progress output (for cron jobs / CI) |
+| `--quiet` | Suppress all progress output (for cron jobs / CI). Warnings and errors still go to stderr |
 | `--no-live-ui` | Disable automatic interactive progress rendering |
 | `--list` | List available servers |
 | `--server ID` | Test against specific server (can be used multiple times) |
@@ -260,7 +265,7 @@ stop instructions, and failure behavior. The default mode is unchanged.
 | `--timeout SEC` | HTTP timeout in seconds (default: 10, range: 1-300) |
 | `--theme THEME` | Color theme: `dark`, `light`, `high-contrast`, `monochrome` (default: `dark`) |
 | `--profile PROFILE` | User profile: `power-user`, `gamer`, `streamer`, `remote-worker`, `casual` (default: `power-user`) |
-| `--no-emoji` | Disable emoji indicators in output |
+| `--no-emoji` | Disable emoji indicators in output; `--no-emoji=false` overrides `no_emoji` in the config file |
 | `--ca-cert PATH` | Path to custom CA certificate file (PEM/DER) |
 | `--tls-version VERSION` | Minimum TLS version: `1.2` or `1.3` |
 | `--restrict-tls-domains` (`--pin-certs` alias) | Allow TLS connections only to speedtest.net and ookla.com domains, with normal certificate validation; does not restrict plain HTTP |
@@ -287,7 +292,16 @@ netspeed-cli can be configured via a TOML file. Use `--show-config-path` to find
 netspeed-cli --show-config-path
 ```
 
-Precedence: `CLI flags > config file > built-in defaults`.
+Precedence: `CLI flags > config file > built-in defaults`. A flag you type always wins, even when
+its value is the default.
+
+An invalid value is reported and only that key is ignored; with `strict = true` or
+`--strict-config` the run fails instead. An invalid `tls_version` or `pin_certs` always stops
+the run, so it never continues without protection you asked for. So does a file that cannot be parsed
+if it mentions either key outside a comment line. `--show-config-path` and `--history` still
+work with such a file. An unknown key is reported and ignored in both modes.
+When the file selects `json` or `jsonl`, failures are also reported as JSON, except for
+command-line usage errors, which happen before the file is read, and a file that cannot be parsed.
 
 ### Example `config.toml`
 
@@ -326,17 +340,17 @@ strict = false
 
 ## User Profiles
 
-Profiles adjust scoring weights, grading thresholds, and which sections appear in the output. Use `--profile` or set `profile` in the config file.
+Profiles change scoring weights, grading thresholds, and the wording of the conclusion. Every profile shows the same sections. Use `--profile` or set `profile` in the config file.
 Human-readable results identify the active profile. Grades depend on the profile,
 so results from different profiles are not directly comparable.
 
 | Profile | Description | Notes |
 |---------|-------------|-------|
-| `power-user` | Full report with all metrics (default) | Shows everything: estimates, percentiles, stability, bufferbloat, UL/DL ratio |
+| `power-user` | Balanced grading (default) | Similar weight on every metric; strictest speed thresholds |
 | `gamer` | Optimized for gaming quality | Higher weight on ping and jitter; strict latency thresholds |
-| `streamer` | Optimized for streaming quality | Higher weight on download speed and consistency |
-| `remote-worker` | Optimized for remote work/video calls | Higher weight on upload speed and stability |
-| `casual` | Simplified output | Relaxed thresholds, fewer sections, minimal output |
+| `streamer` | Optimized for streaming quality | Higher weight on download speed |
+| `remote-worker` | Optimized for remote work/video calls | Higher weight on upload speed |
+| `casual` | Everyday use | Relaxed thresholds |
 
 Profiles are case-insensitive. Aliases: `poweruser`, `remote`, `remoteworker`.
 
@@ -388,7 +402,7 @@ labels its profile-specific conclusion as an interpretation when available. The
 conclusion makes no additional network requests.
 Missing and skipped measurements remain distinct from successful zero throughput.
 Jitter is the mean absolute difference between consecutive successful pings.
-When two or more pings succeed, the Rust report and JSON/JSONL include
+When two or more pings succeed, JSON/JSONL output and the Rust `TestResult` include
 `ping_ci_95`, a 95% confidence interval for the mean latency in milliseconds.
 A completed transfer with a `reason` in its phase report used fewer streams
 successfully than were started. The CLI retains the measured speed, prints the
@@ -428,6 +442,11 @@ Runtime failures in JSON mode also emit a JSON object with a stable error envelo
 ```json
 {"status":"error","exit_code":69,"timestamp":"2026-04-18T12:00:00Z","error":{"code":"download_failed","category":"network","message":"Download test failed: all streams failed","suggestion":"Try with --single for a simpler test."}}
 ```
+
+When the underlying cause is not already part of `message` (for example a connection reset behind
+"error sending request"), the error object also carries `causes`, a list of those messages, outermost
+first. The field is omitted when there is nothing to add. Human output prints the same lines as
+`Caused by:`.
 
 ### JSONL
 
@@ -522,10 +541,6 @@ Coefficient of Variation (CV%) measures how consistent your speeds are during a 
 - **3-8%**: Stable
 - **> 8%**: Variable
 
-### Latency Percentiles
-
-When latency samples are available, the detailed output includes P50, P95, and P99 values to show the full distribution of your connection's latency.
-
 ### Peak Speeds
 
 Shows the maximum burst speed observed during each test phase, helping you understand your connection's capacity beyond just the average.
@@ -535,15 +550,10 @@ Shows the maximum burst speed observed during each test phase, helping you under
 Results are automatically saved after a successful test (up to 100 entries). View with `--history`.
 
 - **Sparkline trends**: visual trend of download/upload speeds across the last 20 tests
-- **Comparison**: shows percentage faster/slower than your historical average
 - **Atomic writes**: temp file written first, then renamed; previous valid file rotated to `history.json.bak`
 - **Corruption recovery**: corrupt primary file is preserved as `history.json.corrupt` before recovery from backup
 
 **To disable history**: use `--no-history` for one run or set `no_history = true` in the configuration file. Machine-readable formats (`--format json`, `--format jsonl`, `--format csv`) skip history saving automatically.
-
-### Usage Estimates
-
-When using profiles with usage targets, the detailed output shows estimated download times for common file sizes (e.g., a 1 GB file, a 50 GB game).
 
 ## Building from Source
 

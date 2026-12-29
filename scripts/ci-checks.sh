@@ -8,7 +8,7 @@ while IFS= read -r git_variable; do
 done < <(git rev-parse --local-env-vars)
 # The outermost invocation owns the timing file and prints the table when it exits.
 if [[ -z "${NETSPEED_TIMINGS_FILE:-}" ]]; then
-  NETSPEED_TIMINGS_FILE="$(mktemp)"
+  NETSPEED_TIMINGS_FILE="$(mktemp "${TMPDIR:-/tmp}/netspeed-timings.XXXXXX")"
   export NETSPEED_TIMINGS_FILE
   trap 'bash scripts/stage-timer.sh report; rm -f "$NETSPEED_TIMINGS_FILE"' EXIT
 fi
@@ -19,22 +19,28 @@ package_args=(--locked)
 if [[ "${NETSPEED_ALLOW_DIRTY:-0}" == 1 ]]; then
   package_args+=(--allow-dirty)
 fi
+# Packaging compiles an unpacked copy of the crate. In the shared target directory, Cargo would
+# then track that copy instead of src/ and stop rebuilding after edits (#315).
+package_target_dir="${CARGO_TARGET_DIR:-target}/package-check"
 case "${1:-qa}" in
   test)
-    t test cargo test --locked --verbose
-    t test-probe cargo test --locked -p netspeed-probe --verbose
+    t test bash scripts/with-test-home.sh cargo test --locked --verbose
+    t test-probe bash scripts/with-test-home.sh cargo test --locked -p netspeed-probe --verbose
     ;;
   socket)
-    t socket-lib cargo test --locked --lib socket_regression -- --ignored
-    t socket-integration cargo test --locked --test mock_network_test --test integration_upload_fetch_test --test e2e_test --test probe_client_test -- --ignored --nocapture
-    t socket-probe cargo test --locked -p netspeed-probe -- --ignored --nocapture
+    t socket-lib bash scripts/with-test-home.sh cargo test --locked --lib socket_regression -- --ignored
+    t socket-integration bash scripts/with-test-home.sh cargo test --locked --test mock_network_test --test integration_upload_fetch_test --test e2e_test --test probe_client_test -- --ignored --nocapture
+    t socket-probe bash scripts/with-test-home.sh cargo test --locked -p netspeed-probe -- --ignored --nocapture
     ;;
-  quality)
+  lint)
     t fmt cargo fmt --all -- --check
     t clippy cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+    ;;
+  quality)
+    bash scripts/ci-checks.sh lint
     RUSTDOCFLAGS="-D warnings" t doc cargo doc --locked --no-deps --workspace
-    t package cargo package "${package_args[@]}"
-    t package-probe cargo package -p netspeed-probe "${package_args[@]}"
+    CARGO_TARGET_DIR="$package_target_dir" t package cargo package "${package_args[@]}"
+    CARGO_TARGET_DIR="$package_target_dir" t package-probe cargo package -p netspeed-probe "${package_args[@]}"
     t generated-docs bash scripts/check-generated-docs.sh
     t readme-check python3 scripts/check_readme.py
     t script-tests python3 -m unittest discover -s scripts -p 'test_*.py'
@@ -42,7 +48,7 @@ case "${1:-qa}" in
     ;;
   workflows)
     t actionlint actionlint
-    t shellcheck shellcheck scripts/ci-checks.sh scripts/act-local.sh scripts/pre-push.sh scripts/install-hooks.sh scripts/check-commit-identity.sh scripts/bench-compare.sh scripts/bench-relevant.sh scripts/push-scope.sh scripts/stage-timer.sh scripts/check-local-ci-tools.sh scripts/probe-loopback-rehearsal.sh benchmarks/run.sh benchmarks/ookla.sh
+    t shellcheck shellcheck scripts/ci-checks.sh scripts/act-local.sh scripts/pre-push.sh scripts/install-hooks.sh scripts/check-commit-identity.sh scripts/check-commit-message.sh scripts/bench-compare.sh scripts/bench-relevant.sh scripts/push-scope.sh scripts/stage-timer.sh scripts/with-test-home.sh scripts/check-local-ci-tools.sh scripts/probe-loopback-rehearsal.sh benchmarks/run.sh benchmarks/ookla.sh
     ;;
   msrv)
     RUSTC="$(rustup which --toolchain 1.86 rustc)" t msrv rustup run 1.86 cargo check --locked
@@ -66,12 +72,12 @@ case "${1:-qa}" in
     done
     t doctest cargo test --locked --doc
     ;;
-  publish) t publish cargo publish --dry-run "${package_args[@]}" ;;
+  publish) CARGO_TARGET_DIR="$package_target_dir" t publish cargo publish --dry-run "${package_args[@]}" ;;
   full)
     bash scripts/ci-checks.sh qa
     bash scripts/ci-checks.sh publish
     bash scripts/ci-checks.sh coverage
     t bench-compare bash scripts/bench-compare.sh
     ;;
-  *) echo "Usage: $0 {qa|full|test|socket|quality|workflows|msrv|build|coverage|publish}" >&2; exit 2 ;;
+  *) echo "Usage: $0 {qa|full|test|socket|lint|quality|workflows|msrv|build|coverage|publish}" >&2; exit 2 ;;
 esac

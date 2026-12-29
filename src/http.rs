@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 netspeed-cli contributors
+// Callers decide what to show, so this code returns warnings and errors instead of printing.
+#![deny(clippy::print_stdout, clippy::print_stderr)]
+
 use crate::common;
 use crate::error::Error;
 use crate::test_config::TestConfig;
@@ -183,18 +186,9 @@ fn build_tls_config(tls: &TlsConfig) -> Result<ClientConfig, Error> {
     let versions: &[&rustls::SupportedProtocolVersion] = match tls.min_tls_version.as_deref() {
         Some("1.2") => &[&rustls::version::TLS13, &rustls::version::TLS12],
         Some("1.3") => &[&rustls::version::TLS13],
-        Some(v) => {
-            eprintln!("Warning: Unknown TLS version '{}', using defaults", v);
-            rustls::DEFAULT_VERSIONS
-        }
-        None => rustls::DEFAULT_VERSIONS,
+        // `config::resolve` warns about an unknown version.
+        _ => rustls::DEFAULT_VERSIONS,
     };
-
-    if tls.pin_speedtest_certs && tls.ca_cert_path.is_some() {
-        eprintln!(
-            "Warning: Both --ca-cert and --restrict-tls-domains (--pin-certs alias) are set. Custom CA verification will be used before the speedtest.net domain restriction."
-        );
-    }
 
     let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     let builder = ClientConfig::builder_with_provider(Arc::clone(&provider))
@@ -515,7 +509,7 @@ zNy2CsJRW5MveqScOpZpiaD4B35sERh8z4z6bj6LOzuxVS6HSEcScJPJAg==
             let cert_file = tempfile::NamedTempFile::new().unwrap();
             std::fs::write(
                 cert_file.path(),
-                include_bytes!("../tests/fixtures/tls-cert.pem"),
+                include_bytes!("../tests/fixtures/tls-cert.pem.txt"),
             )
             .unwrap();
             let client_config = build_tls_config(
@@ -524,12 +518,13 @@ zNy2CsJRW5MveqScOpZpiaD4B35sERh8z4z6bj6LOzuxVS6HSEcScJPJAg==
                     .with_ca_cert(cert_file.path().into()),
             )
             .unwrap();
-            let certs =
-                CertificateDer::pem_slice_iter(include_bytes!("../tests/fixtures/tls-cert.pem"))
-                    .collect::<Result<Vec<_>, _>>()
-                    .unwrap();
+            let certs = CertificateDer::pem_slice_iter(include_bytes!(
+                "../tests/fixtures/tls-cert.pem.txt"
+            ))
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
             let key =
-                PrivateKeyDer::from_pem_slice(include_bytes!("../tests/fixtures/tls-key.pem"))
+                PrivateKeyDer::from_pem_slice(include_bytes!("../tests/fixtures/tls-key.pem.txt"))
                     .unwrap();
             let server_config = rustls::ServerConfig::builder_with_provider(Arc::new(
                 rustls::crypto::aws_lc_rs::default_provider(),
@@ -1349,8 +1344,7 @@ zNy2CsJRW5MveqScOpZpiaD4B35sERh8z4z6bj6LOzuxVS6HSEcScJPJAg==
 
     #[test]
     fn test_create_client_invalid_source_ip() {
-        let source = crate::config::ConfigSource::default();
-        let config = crate::config::Config::from_source(&source);
+        let config = crate::config::Config::default();
         let mut settings = Settings::from(&config);
         settings.source_ip = Some("invalid-ip".to_string());
         let result = create_client(&settings);
@@ -1360,8 +1354,7 @@ zNy2CsJRW5MveqScOpZpiaD4B35sERh8z4z6bj6LOzuxVS6HSEcScJPJAg==
 
     #[test]
     fn test_create_client_valid_config() {
-        let source = crate::config::ConfigSource::default();
-        let config = crate::config::Config::from_source(&source);
+        let config = crate::config::Config::default();
         let settings = Settings::from(&config);
         let result = create_client(&settings);
         assert!(result.is_ok());
@@ -1369,14 +1362,13 @@ zNy2CsJRW5MveqScOpZpiaD4B35sERh8z4z6bj6LOzuxVS6HSEcScJPJAg==
 
     #[test]
     fn test_create_client_with_source_ip() {
-        let source = crate::config::ConfigSource {
-            network: crate::config::NetworkSource {
+        let config = crate::config::Config {
+            network: crate::config::NetworkConfig {
                 source: Some("0.0.0.0".into()),
                 ..Default::default()
             },
             ..Default::default()
         };
-        let config = crate::config::Config::from_source(&source);
         let settings = Settings::from(&config);
         let result = create_client(&settings);
         assert!(result.is_ok(), "valid configured source IP: {result:?}");
@@ -1384,14 +1376,13 @@ zNy2CsJRW5MveqScOpZpiaD4B35sERh8z4z6bj6LOzuxVS6HSEcScJPJAg==
 
     #[test]
     fn test_create_client_custom_timeout() {
-        let source = crate::config::ConfigSource {
-            network: crate::config::NetworkSource {
+        let config = crate::config::Config {
+            network: crate::config::NetworkConfig {
                 timeout: 30,
                 ..Default::default()
             },
             ..Default::default()
         };
-        let config = crate::config::Config::from_source(&source);
         let settings = Settings::from(&config);
         let result = create_client(&settings);
         assert!(result.is_ok());
@@ -1401,28 +1392,26 @@ zNy2CsJRW5MveqScOpZpiaD4B35sERh8z4z6bj6LOzuxVS6HSEcScJPJAg==
 
     #[test]
     fn test_settings_from_config_with_source_ip() {
-        let source = crate::config::ConfigSource {
-            network: crate::config::NetworkSource {
+        let config = crate::config::Config {
+            network: crate::config::NetworkConfig {
                 source: Some("192.168.1.50".to_string()),
                 ..Default::default()
             },
             ..Default::default()
         };
-        let config = crate::config::Config::from_source(&source);
         let settings = Settings::from(&config);
         assert_eq!(settings.source_ip, Some("192.168.1.50".to_string()));
     }
 
     #[test]
     fn test_settings_from_config_with_ca_cert() {
-        let source = crate::config::ConfigSource {
-            network: crate::config::NetworkSource {
+        let config = crate::config::Config {
+            network: crate::config::NetworkConfig {
                 ca_cert: Some("/path/to/ca.pem".to_string()),
                 ..Default::default()
             },
             ..Default::default()
         };
-        let config = crate::config::Config::from_source(&source);
         let settings = Settings::from(&config);
         assert_eq!(
             settings.tls.ca_cert_path,
@@ -1432,56 +1421,53 @@ zNy2CsJRW5MveqScOpZpiaD4B35sERh8z4z6bj6LOzuxVS6HSEcScJPJAg==
 
     #[test]
     fn test_settings_from_config_with_tls_version() {
-        let source = crate::config::ConfigSource {
-            network: crate::config::NetworkSource {
+        let config = crate::config::Config {
+            network: crate::config::NetworkConfig {
                 tls_version: Some("1.2".to_string()),
                 ..Default::default()
             },
             ..Default::default()
         };
-        let config = crate::config::Config::from_source(&source);
         let settings = Settings::from(&config);
         assert_eq!(settings.tls.min_tls_version, Some("1.2".to_string()));
     }
 
     #[test]
     fn test_settings_from_config_with_pinning() {
-        let source = crate::config::ConfigSource {
-            network: crate::config::NetworkSource {
-                pin_certs: Some(true),
+        let config = crate::config::Config {
+            network: crate::config::NetworkConfig {
+                pin_certs: true,
                 ..Default::default()
             },
             ..Default::default()
         };
-        let config = crate::config::Config::from_source(&source);
         let settings = Settings::from(&config);
         assert!(settings.tls.pin_speedtest_certs);
     }
 
     #[test]
     fn test_settings_from_config_timeout() {
-        let source = crate::config::ConfigSource {
-            network: crate::config::NetworkSource {
+        let config = crate::config::Config {
+            network: crate::config::NetworkConfig {
                 timeout: 45,
                 ..Default::default()
             },
             ..Default::default()
         };
-        let config = crate::config::Config::from_source(&source);
         let settings = Settings::from(&config);
         assert_eq!(settings.timeout_secs, 45);
     }
 
     #[test]
     fn test_settings_from_config_default_user_agent() {
-        let config = crate::config::Config::from_source(&crate::config::ConfigSource::default());
+        let config = crate::config::Config::default();
         let settings = Settings::from(&config);
         assert_eq!(settings.user_agent, DEFAULT_USER_AGENT);
     }
 
     #[test]
     fn test_settings_from_config_retry_enabled_by_default() {
-        let config = crate::config::Config::from_source(&crate::config::ConfigSource::default());
+        let config = crate::config::Config::default();
         let settings = Settings::from(&config);
         assert!(settings.retry_enabled);
     }
