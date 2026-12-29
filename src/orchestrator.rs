@@ -480,30 +480,29 @@ mod tests {
     }
 
     /// Printing cannot be observed from inside the process, so the test runs itself as a child.
+    ///
+    /// The mock server stays in the parent. The timed upload drops requests that are still being
+    /// sent, and `wiremock` can panic on those; in the child, that message would look like
+    /// something the library printed (#353).
     #[tokio::test]
     #[ignore = "requires local socket binding"]
     async fn socket_regression_library_run_falls_back_to_http_silently() {
-        const CHILD: &str = "NETSPEED_LIBRARY_FALLBACK_CHILD";
-        if std::env::var_os(CHILD).is_none() {
-            let output = std::process::Command::new(std::env::current_exe().unwrap())
-                .args([
-                    "--exact",
-                    "orchestrator::tests::socket_regression_library_run_falls_back_to_http_silently",
-                    "--ignored",
-                    "--nocapture",
-                ])
-                .env(CHILD, "1")
-                .output()
+        const SERVER_URL: &str = "NETSPEED_LIBRARY_FALLBACK_SERVER_URL";
+        if let Ok(server_url) = std::env::var(SERVER_URL) {
+            let args = crate::cli::Args {
+                server_url: Some(server_url),
+                protocol: Some(crate::cli::TransportType::Auto),
+                duration: Some(std::time::Duration::from_secs(1)),
+                quiet: Some(true),
+                ..crate::cli::Args::default()
+            };
+            let report = Orchestrator::new_for_library(args)
+                .unwrap()
+                .run_for_library()
+                .await
                 .unwrap();
-            let stdout = String::from_utf8_lossy(&output.stdout);
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            assert!(output.status.success(), "{stdout}{stderr}");
-            assert!(
-                stdout.contains("1 passed"),
-                "the child ran no test: {stdout}"
-            );
-            assert!(!stdout.contains("Warning"), "{stdout}");
-            assert_eq!(stderr, "");
+            assert_eq!(report.transport, "http");
+            assert!(report.download.is_some() && report.upload.is_some());
             return;
         }
 
@@ -520,20 +519,27 @@ mod tests {
             )
             .mount(&mock)
             .await;
-        let args = crate::cli::Args {
-            server_url: Some(mock.uri()),
-            protocol: Some(crate::cli::TransportType::Auto),
-            duration: Some(std::time::Duration::from_secs(1)),
-            quiet: Some(true),
-            ..crate::cli::Args::default()
-        };
-        let report = Orchestrator::new_for_library(args)
-            .unwrap()
-            .run_for_library()
-            .await
+
+        // The mock server has its own thread, so waiting here does not block it.
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "orchestrator::tests::socket_regression_library_run_falls_back_to_http_silently",
+                "--ignored",
+                "--nocapture",
+            ])
+            .env(SERVER_URL, mock.uri())
+            .output()
             .unwrap();
-        assert_eq!(report.transport, "http");
-        assert!(report.download.is_some() && report.upload.is_some());
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "{stdout}{stderr}");
+        assert!(
+            stdout.contains("1 passed"),
+            "the child ran no test: {stdout}"
+        );
+        assert!(!stdout.contains("Warning"), "{stdout}");
+        assert_eq!(stderr, "");
     }
 
     #[tokio::test]
