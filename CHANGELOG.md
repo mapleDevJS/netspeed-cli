@@ -12,7 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Errors now report their underlying cause. JSON and JSONL errors gain an optional `causes` list,
   and human output prints `Caused by:` lines. A failure such as "error sending request" can now be
   told apart as a connection reset, a refused connection or a timeout. Per-stream
-  `Warning: … stream N failed` lines append the same causes (#274).
+  `Warning: … stream N failed` lines append the same causes (#274). A server or Probe that cannot be
+  reached at all is still reported without the cause (#357).
 
 ### Changed
 
@@ -58,11 +59,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   when a transfer fails or the Probe cannot be reached, instead of advice about proxies,
   `--single`, `--no-upload` or `--server` that does not apply to a Probe (#270).
 - JSON and JSONL results contain `ping_ci_95` once instead of twice. The value is unchanged (#308).
-- Transfer warnings now appear in every kind of CLI run. A failed stream reports its cause on stderr
+- Transfer warnings now appear in every kind of CLI run. A failed HTTP stream reports its cause on stderr
   when there is no live display, such as in CI, with `--quiet` or with JSON output; it used to be lost.
   The `--protocol auto` warning about falling back to HTTP no longer breaks into the live display, and
   `api::run_speed_test` no longer prints it. Long transfer warnings keep their causes instead of being
-  cut at 240 characters (#309).
+  cut at 240 characters (#309). With `--protocol raw`, a stream that breaks after its first data still
+  ends early without a warning (#356).
 
 ### Documentation
 
