@@ -292,14 +292,17 @@ netspeed-cli can be configured via a TOML file. Use `--show-config-path` to find
 netspeed-cli --show-config-path
 ```
 
-Precedence: `CLI flags > config file > built-in defaults`. A flag you type always wins, even when
-its value is the default.
+Precedence: `CLI flags > config file > built-in defaults`. A flag you type wins over the same
+setting in the file, even when its value is the default. Different settings can still interact: `duration`
+in the file wins over `--unlimited-bytes`, and `format = "compact"` ignores `--minimal`.
 
 An invalid value is reported and only that key is ignored; with `strict = true` or
 `--strict-config` the run fails instead. An invalid `tls_version` or `pin_certs` always stops
-the run, so it never continues without protection you asked for. So does a file that cannot be parsed
-if it mentions either key outside a comment line. `--show-config-path` and `--history` still
-work with such a file. An unknown key is reported and ignored in both modes.
+the run. So does a file that cannot be parsed if it mentions either key outside a comment line.
+A file that cannot be read, for example because of its permissions, does not: the run continues without
+its settings, TLS ones included, and sometimes without a message ([#363](https://github.com/mapleDevJS/netspeed-cli/issues/363)).
+If you rely on TLS settings, pass them as flags. With an invalid file, `--show-config-path` and `--history` still
+work. An unknown key is reported and ignored in both modes.
 When the file selects `json` or `jsonl`, failures are also reported as JSON, except for
 command-line usage errors, which happen before the file is read, and a file that cannot be parsed.
 

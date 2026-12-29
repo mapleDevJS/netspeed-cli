@@ -13,17 +13,20 @@ Some keys were documented but ignored. Check your `config.toml` for values you h
 | `protocol` | Ignored | Applied. With `raw` or `auto`, `--source` and `--probe-url` need an explicit `--protocol http` |
 | `format`, `quiet`, `no_emoji` | Ignored | Applied. Override with `--format detailed`, `--quiet=false` or `--no-emoji=false` |
 
-An explicit flag now always beats the file. Before, `--timeout 10`, `--theme dark` and
-`--csv-delimiter ,` lost to the file because they equal the defaults.
+An explicit flag now beats the same setting in the file. Before, `--timeout 10`, `--theme dark` and
+`--csv-delimiter ,` lost to the file because they equal the defaults. Different settings can still
+interact: `duration` in the file wins over `--unlimited-bytes`, and `format = "compact"` ignores `--minimal`.
 
 ### Problems in the file
 
 - An invalid value no longer discards the whole file. Only that key is ignored, with a message.
 - An invalid `tls_version` or `pin_certs` now always stops the run, in strict mode or not. So does a file
-  that cannot be parsed if it mentions either key outside a comment line.
+  that cannot be parsed if it mentions either key outside a comment line. A file that cannot be read
+  does not stop a normal run, which then continues without its settings, TLS ones included (#363).
 - `strict = true` and `--strict-config` now also fail on an invalid `protocol`, `format`,
   `duration`, `timeout` or `tls_version`, and on any value of the wrong type. `--strict-config`
-  also fails when the file cannot be read or parsed.
+  also fails when the file cannot be parsed, or when opening it fails. A broken symbolic link or a
+  config folder without access still counts as "no file" (#363).
 - Unknown keys and the deprecated `json`, `csv` and `simple` keys now print a warning. The
   deprecated keys still work, but `format` wins over them. Use `format = "json"` instead.
 
@@ -53,6 +56,7 @@ On failure, `resolve` returns a `Rejected`, which holds the `error` and the mess
 | `config::File` | New fields `format`, `quiet`, `no_emoji` |
 | `config::OutputConfig` | New field `no_emoji` |
 | `bin_errors::machine_error_format` | Takes the resolved `Config` instead of `Args`. Get one from the new `config::resolve` |
+| `bin_errors::print_error`, `print_machine_error`, `render_machine_error`, `suggestion_for_error` | New last argument `probe_mode: bool`. Pass `true` for a `--probe-url` run, otherwise `false` |
 | `config::get_config_path_internal`, `http::create_client` | No longer print warnings. Get the messages from `config::resolve` |
 | `orchestrator::Orchestrator::from_resolved` | New. Expects a `Config` that `config::resolve` accepted; it does not repeat the option rules. It ignores `Args::history` and `Args::show_config_path`, which the binary now handles itself, and runs a test. Call `history::show` or `config::get_config_path_internal` instead |
 | `formatter::format_verbose_sections`, and the modules `formatter::estimates` and `formatter::stability` with their re-exports `format_targets`, `show`, `compute_cv`, `compute_percentiles`, `format_stability_line` | Removed. No command showed this output. For a coefficient of variation, read `download_cv` and `upload_cv` in `TestResult` |
