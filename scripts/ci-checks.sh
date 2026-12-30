@@ -14,6 +14,40 @@ if [[ -z "${NETSPEED_TIMINGS_FILE:-}" ]]; then
 fi
 # Time one leaf command. Aggregates (qa, full, quality) are not wrapped, so nothing double counts.
 t() { bash scripts/stage-timer.sh run "$@"; }
+# Stop a multi-stage gate before its first stage when the disk is too full to finish it (#347).
+# Only reports, never deletes. Usage: require_disk_space <GiB needed>
+# The callers' numbers are about 1.6 times what a cold run added to the target directory on macOS
+# arm64 with Rust 1.101 (2026-12-29): 3.8 GiB for `qa`, 6.3 GiB for `full` with the benchmark.
+require_disk_space() {
+  local needed="${NETSPEED_MIN_FREE_GIB:-$1}" dir free
+  if [[ ! "$needed" =~ ^[0-9]{1,9}$ ]]; then
+    echo "NETSPEED_MIN_FREE_GIB must be a whole number of GiB, found '$needed'." >&2
+    exit 2
+  fi
+  needed=$((10#$needed))
+  # `full` runs `qa`, which must not check again.
+  [[ -z "${NETSPEED_DISK_CHECKED:-}" ]] || return 0
+  export NETSPEED_DISK_CHECKED=1
+  # Cargo knows a target directory set in its configuration files. It may not exist yet.
+  dir="$(cargo metadata --no-deps --format-version 1 2>/dev/null |
+    python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])' 2>/dev/null)" ||
+    dir="${CARGO_TARGET_DIR:-target}"
+  while [[ ! -e "$dir" ]]; do dir="$(dirname "$dir")"; done
+  # The free space is the number before the percentage: a file system name can contain spaces.
+  free="$(df -Pk "$dir" 2>/dev/null | sed -nE '2s/.* ([0-9]+) +[0-9]+% .*/\1/p')" || true
+  if [[ ! "$free" =~ ^[0-9]+$ ]]; then
+    echo "warning: could not read the free disk space for '$dir'; continuing without the check ($needed GiB needed)." >&2
+    return 0
+  fi
+  if ((free < needed * 1024 * 1024)); then
+    {
+      echo "Not enough disk space: $(awk -v kib="$free" 'BEGIN { printf "%.1f", kib / 1048576 }') GiB available, $needed GiB needed."
+      echo "To free some, run 'cargo clean' (deletes this checkout's build output) or delete the target directories of old worktrees."
+      echo "If the estimate is wrong for you, set NETSPEED_MIN_FREE_GIB to another number of GiB (0 never stops the gate)."
+    } >&2
+    exit 1
+  fi
+}
 package_args=(--locked)
 # Local gates include the working tree; CI packaging retains its clean-tree check.
 if [[ "${NETSPEED_ALLOW_DIRTY:-0}" == 1 ]]; then
@@ -67,6 +101,7 @@ case "${1:-qa}" in
     t coverage-report rustup run stable cargo llvm-cov report --lcov --output-path lcov.info --fail-under-lines=83
     ;;
   qa)
+    require_disk_space 6
     for check in workflows quality test socket build msrv; do
       bash scripts/ci-checks.sh "$check"
     done
@@ -74,6 +109,7 @@ case "${1:-qa}" in
     ;;
   publish) CARGO_TARGET_DIR="$package_target_dir" t publish cargo publish --dry-run "${package_args[@]}" ;;
   full)
+    require_disk_space 10
     bash scripts/ci-checks.sh qa
     bash scripts/ci-checks.sh publish
     bash scripts/ci-checks.sh coverage
