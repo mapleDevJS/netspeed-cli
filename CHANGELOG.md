@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A config file that is there but cannot be read now stops the run with exit code 65, strict or not,
+  because it may contain TLS settings. Before, a normal run continued without them. A broken symbolic
+  link or a config folder without access gave no message, even in strict mode. **If a run now stops,
+  fix the access or remove the file; `--show-config-path` prints where it is.** On macOS and
+  Linux this can include running as a user who cannot open the home folder in `HOME`: set `HOME` to one
+  they can open. A missing file is still not a problem (#363).
 - For contributors: a new branch cut from `main` now gets the gate and the benchmark reference that fit
   its own changes. Both used the merge-base with `origin/develop`, so the whole last release counted as
   changed until `main` was merged back (#359).
@@ -38,10 +44,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `render_machine_error` and `suggestion_for_error` in `bin_errors` take a new `probe_mode` argument.
   See [the migration guide](docs/config-migration.md#v018x--v0190) (#270).
 - An invalid config value no longer discards the whole file: only that key is ignored. Strict mode
-  now fails on every invalid value. An invalid `tls_version` or `pin_certs` always stops the run, and
-  so does a file that cannot be parsed if it mentions either key outside a comment line. A file that
-  cannot be read does not: the run continues without its settings, TLS ones included (#363).
-  Unknown and deprecated keys print a warning (#299).
+  now fails on every invalid value, except that an unusable URL in `share_endpoint` fails only with
+  `--share`. An invalid `tls_version` or `pin_certs` always stops the run, and so does a file that
+  cannot be parsed if it mentions either key outside a comment line. A file that cannot be read does
+  not: the run continues without its settings, TLS ones included (#363). Unknown and deprecated keys
+  print a warning (#299).
 - For contributors: the Git hooks now run in every linked worktree. Run `just install-hooks` once to
   upgrade; until then `just hooks-status` reports the old setup. The gate's test and socket stages
   use an empty home folder and fail if a test saves history there, and `NETSPEED_FULL_GATE=1 git push`
@@ -65,7 +72,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   overrides `no_emoji` (#299).
 - An explicit flag now beats the same setting in the config file even when it equals the default, as
   `--timeout 10`, `--theme dark` and `--csv-delimiter ,` do. Different settings can still interact:
-  `duration` in the file wins over `--unlimited-bytes`, and `format = "compact"` ignores `--minimal` (#299).
+  `duration` in the file wins over `--unlimited-bytes`, and `--minimal` changes the
+  report only in the `detailed` format (#299).
 - Failures use the JSON error format when the config file selects `json` or `jsonl` (#299).
 - `api::run_speed_test` no longer reads the user's config file or prints warnings about it (#299).
 - `--probe-url` runs now print Probe-specific tips (also in the `suggestion` field of JSON errors)

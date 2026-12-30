@@ -6,7 +6,8 @@
 //! Unix only: on Windows the config directory cannot be redirected with an environment variable.
 #![cfg(unix)]
 
-use std::path::PathBuf;
+use std::os::unix::fs::{PermissionsExt, symlink};
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 struct Cli {
@@ -29,13 +30,17 @@ impl Cli {
         let cli = Self {
             home: tempfile::tempdir().unwrap(),
         };
-        let shown = cli.command().arg("--show-config-path").output().unwrap();
-        let shown = text(&shown);
-        let path = PathBuf::from(shown.trim().split_once(": ").unwrap().1);
-        assert!(path.starts_with(cli.home.path()), "not isolated: {path:?}");
+        let path = cli.config_path();
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, toml).unwrap();
         cli
+    }
+
+    fn config_path(&self) -> PathBuf {
+        let shown = text(&self.run(&["--show-config-path"]));
+        let path = PathBuf::from(shown.trim().split_once(": ").unwrap().1);
+        assert!(path.starts_with(self.home.path()), "not isolated: {path:?}");
+        path
     }
 
     fn run(&self, args: &[&str]) -> Output {
@@ -46,6 +51,17 @@ impl Cli {
         let output = self.run(&[&["--dry-run"], args].concat());
         assert!(output.status.success(), "{}", text(&output));
         text(&output)
+    }
+}
+
+impl Drop for Cli {
+    /// Give access back, so that the temporary home can be deleted.
+    fn drop(&mut self) {
+        let _ = Command::new("chmod")
+            .args(["-R", "u+rwX"])
+            .arg(self.home.path())
+            .stderr(std::process::Stdio::null())
+            .status();
     }
 }
 
@@ -121,8 +137,99 @@ fn strict_mode_fails_on_any_invalid_value() {
     }
 }
 
+/// Makes the config file at a path unreadable.
+type Spoil<'a> = &'a dyn Fn(&Path);
+
+/// Ways a config file can be there without being readable, applied to a file that sets a
+/// protection. Root ignores permissions, so a case whose file stays readable is left out.
+fn unreadable_configs() -> Vec<(&'static str, Cli)> {
+    let mode = |path: &Path, mode| {
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+    };
+    let link_to_nothing = |path: &Path| symlink(path.with_extension("missing"), path).unwrap();
+    let cases: [(&'static str, Spoil); 5] = [
+        ("no read permission", &|file| mode(file, 0o000)),
+        ("a directory", &|file| {
+            std::fs::remove_file(file).unwrap();
+            std::fs::create_dir(file).unwrap();
+        }),
+        ("a broken link", &|file| {
+            std::fs::remove_file(file).unwrap();
+            link_to_nothing(file);
+        }),
+        ("no access to the folder", &|file| {
+            mode(file.parent().unwrap(), 0o000);
+        }),
+        ("a folder that is a broken link", &|file| {
+            std::fs::remove_dir_all(file.parent().unwrap()).unwrap();
+            link_to_nothing(file.parent().unwrap());
+        }),
+    ];
+    cases
+        .into_iter()
+        .filter_map(|(name, spoil)| {
+            let cli = Cli::with_config("pin_certs = true\n");
+            let file = cli.config_path();
+            spoil(&file);
+            std::fs::read(&file).is_err().then_some((name, cli))
+        })
+        .collect()
+}
+
 #[test]
-fn an_unreadable_file_fails_only_in_strict_mode() {
+fn a_config_file_that_cannot_be_read_always_stops_the_run() {
+    for (case, cli) in unreadable_configs() {
+        for args in [&["--dry-run"][..], &["--dry-run", "--strict-config"]] {
+            let output = cli.run(args);
+            let shown = text(&output);
+            assert_eq!(output.status.code(), Some(65), "{case} {args:?}: {shown}");
+            assert!(
+                shown.contains("Failed to read config file"),
+                "{case}: {shown}"
+            );
+            assert!(shown.contains("config.toml"), "{case}: {shown}");
+            assert_eq!(
+                shown.contains("broken symbolic link"),
+                case.contains("broken link"),
+                "{case}: {shown}"
+            );
+            assert!(!shown.contains("Configuration valid"), "{case}: {shown}");
+        }
+    }
+}
+
+#[test]
+fn a_missing_config_file_is_not_a_problem() {
+    let cli = Cli::with_config("");
+    let file = cli.config_path();
+    std::fs::remove_file(&file).unwrap();
+    for args in [&["--dry-run"][..], &["--dry-run", "--strict-config"]] {
+        let output = cli.run(args);
+        let shown = text(&output);
+        assert!(output.status.success(), "{shown}");
+        assert!(!shown.contains("config"), "{shown}");
+    }
+}
+
+#[test]
+fn the_path_and_saved_results_are_shown_when_the_config_file_cannot_be_read() {
+    for (case, cli) in unreadable_configs() {
+        for (flag, expected) in [
+            ("--show-config-path", "config.toml"),
+            // Nothing is saved here. On macOS, saved results share the config folder, so they cannot
+            // be shown either while that folder has no access.
+            ("--history", "No test history found"),
+        ] {
+            let output = cli.run(&[flag]);
+            let shown = text(&output);
+            assert!(output.status.success(), "{case} {flag}: {shown}");
+            assert!(shown.contains(expected), "{case} {flag}: {shown}");
+        }
+    }
+}
+
+#[test]
+fn an_unparsable_file_without_a_tls_setting_fails_only_in_strict_mode() {
     let cli = Cli::with_config("this is not toml\n");
     assert!(cli.dry_run(&[]).contains("Failed to parse config"));
     let strict = cli.run(&["--dry-run", "--strict-config"]);

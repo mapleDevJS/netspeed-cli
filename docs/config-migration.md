@@ -2,6 +2,19 @@
 
 This document helps users migrate their `config.toml` when netspeed-cli introduces breaking changes.
 
+## v0.19.0 → Unreleased
+
+A config file that is there but cannot be read now stops the run with exit code 65, strict or not,
+because it may contain TLS settings (#363). This covers a file without read permission, a folder in its
+place, a broken symbolic link, and a config folder without access. If a run now stops, fix the access or
+remove the file. `--show-config-path` prints where it is. A missing file is still not a problem.
+
+On macOS, and on Linux unless `XDG_CONFIG_HOME` points elsewhere, a home folder without access also stops
+the run, because a config file could be in it. This can happen when a service or `sudo -u` keeps another
+user's `HOME`. Set `HOME` to a folder that the user can open.
+
+In Rust code, `config::resolve` returns a `Rejected` for such a file.
+
 ## v0.18.x → v0.19.0
 
 ### Settings that now take effect
@@ -15,7 +28,8 @@ Some keys were documented but ignored. Check your `config.toml` for values you h
 
 An explicit flag now beats the same setting in the file. Before, `--timeout 10`, `--theme dark` and
 `--csv-delimiter ,` lost to the file because they equal the defaults. Different settings can still
-interact: `duration` in the file wins over `--unlimited-bytes`, and `format = "compact"` ignores `--minimal`.
+interact: `duration` in the file wins over `--unlimited-bytes`, and `--minimal` changes the report
+only in the `detailed` format.
 
 ### Problems in the file
 
@@ -129,12 +143,11 @@ No breaking config changes in this release.
 
 ### Config File Location
 
-- **Linux/macOS**: `~/.config/netspeed-cli/config.toml`
-- **Windows**: `%APPDATA%\netspeed-cli\/config.toml`
+Run `netspeed-cli --show-config-path` to print it. It depends on the platform.
 
 ### Configuration Precedence
 
-CLI arguments always override config file values, which override built-in defaults:
+A CLI argument overrides the same setting in the config file, which overrides the built-in default:
 
 ```
 CLI args (highest priority)
