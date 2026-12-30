@@ -156,9 +156,11 @@ prints a warning and continues.
 | `just qa` | 3.8 GiB | 6 GiB |
 | `just qa-full`, `just ci-local` | 6.3 GiB, including the benchmark | 10 GiB |
 
-Measured on macOS arm64 with Rust 1.101 (2026-12-29); the space needed is about 1.6 times that. The
-check does not cover the disk that Docker uses for the Ubuntu jobs. A warm target directory needs
-less, so set `NETSPEED_MIN_FREE_GIB=<whole number>` to use another threshold for either gate, for
+Measured on macOS arm64 with Rust 1.101 (2026-12-29), the full gate through `just qa-full`; the space
+needed is about 1.6 times that. The check does not cover the disk that Docker uses for the Ubuntu
+jobs. It also reads only one volume: the benchmark always builds in the checkout's own `target/`, and
+so does packaging when only a Cargo configuration file sets the target directory. A warm target
+directory needs less, so set `NETSPEED_MIN_FREE_GIB=<whole number>` to use another threshold for either gate, for
 example `NETSPEED_MIN_FREE_GIB=2 just qa`. `0` never stops the gate.
 
 ### The benchmark comparison

@@ -102,7 +102,7 @@ class DiskSpaceTests(unittest.TestCase):
             'for last; do :; done\necho "$last" >> "$DF_LOG"\n'
             '[ -n "${STUB_FREE_KIB:-}" ] || { echo "df: cannot read" >&2; exit 1; }\n'
             'echo "Filesystem 1024-blocks Used Available Capacity Mounted on"\n'
-            'echo "${STUB_FILESYSTEM:-/dev/disk1} 999999999 1 $STUB_FREE_KIB 85% /"\n'
+            'echo "${STUB_FILESYSTEM:-/dev/disk1} ${STUB_TOTAL_KIB:-999999999} 1 $STUB_FREE_KIB 85% ${STUB_MOUNT:-/}"\n'
         )
         for name, body in stubs.items():
             (bin_dir / name).write_text(f"#!/bin/sh\n{body}")
@@ -191,9 +191,19 @@ class DiskSpaceTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("could not read the free disk space", result.stderr)
 
-    def test_a_file_system_name_with_spaces_is_read_correctly(self):
-        result = self.gate("qa", free_gib=1.5, STUB_FILESYSTEM="//nas/My 90% Share 7 7 7")
-        self.assertIn("1.5 GiB available", result.stderr)
+    def test_a_file_system_without_a_size_counts_as_unreadable(self):
+        # What macOS prints for an automount point: "map auto_home 0 0 0 100% /System/Volumes/Data/home".
+        result = self.gate("qa", free_gib=0, STUB_TOTAL_KIB="0", STUB_FILESYSTEM="map auto_home")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("could not read the free disk space", result.stderr)
+
+    def test_names_with_spaces_and_numbers_are_read_correctly(self):
+        for env in ({"STUB_FILESYSTEM": "//nas/My 90% Share 7 7 7"}, {"STUB_MOUNT": "/Volumes/Old 7 90% full"}):
+            with self.subTest(**env):
+                self.assertIn("1.5 GiB available", self.gate("qa", free_gib=1.5, **env).stderr)
+
+    def test_the_available_space_is_never_rounded_up_to_the_space_needed(self):
+        self.assertIn("5.9 GiB available, 6 GiB needed", self.gate("qa", free_gib=5.98).stderr)
 
     def test_checks_the_volume_of_the_target_directory(self):
         custom = self.root / "other volume"
@@ -202,6 +212,7 @@ class DiskSpaceTests(unittest.TestCase):
             ("default", {}, self.repo),
             ("environment", {"CARGO_TARGET_DIR": str(custom)}, custom),
             ("not created yet", {"CARGO_TARGET_DIR": str(custom / "a/b")}, custom),
+            ("leading dash", {"CARGO_TARGET_DIR": "-x/y"}, self.repo),
             ("relative", {"CARGO_TARGET_DIR": "../other volume/a"}, custom),
             ("Cargo configuration", {"STUB_TARGET_DIR": str(custom / "from-config")}, custom),
         ):
