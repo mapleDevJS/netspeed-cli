@@ -1377,6 +1377,18 @@ fn resolve_reports_a_given_file_that_is_missing() {
 }
 
 #[test]
+fn resolve_refuses_a_given_file_that_exists_but_cannot_be_read() {
+    // A folder in place of the file cannot be read on any platform. More cases, for Unix only,
+    // are in tests/config_file_cli_test.rs.
+    let dir = tempfile::tempdir().unwrap();
+    let file = ConfigFile::At(dir.path().to_path_buf());
+
+    let rejected = super::resolve(&parse(&[]), &file).unwrap_err();
+    assert!(rejected.report.errors[0].contains("Failed to read config file"));
+    assert!(rejected.error.to_string().contains("TLS settings"));
+}
+
+#[test]
 fn resolve_rejects_invalid_values_only_in_strict_mode() {
     let toml = "timeout = 500\nformat = \"json\"";
     let resolved = resolve_file(&[], toml).unwrap();

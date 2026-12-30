@@ -8,6 +8,7 @@
 
 use directories::ProjectDirs;
 use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use super::File;
@@ -235,8 +236,9 @@ pub(super) struct LoadedFile {
     pub file: File,
     /// One error per invalid value and one warning per unknown key.
     pub report: ValidationResult,
-    /// A TLS setting was invalid, or was lost because the file could not be parsed. The run
-    /// must stop, strict or not, rather than continue without a protection the user asked for.
+    /// A TLS setting was invalid, or was lost or may have been lost because the file could not be
+    /// parsed or read. The run must stop, strict or not, rather than continue without a
+    /// protection the user asked for.
     pub tls_setting_lost: bool,
 }
 
@@ -350,15 +352,33 @@ pub(super) fn read_config_file() -> LoadedFile {
     let Some((path, problem)) = standard_config_path() else {
         return empty;
     };
-    let mut loaded = if path.exists() {
-        read_config_file_at(&path)
-    } else {
+    let mut loaded = if is_absent(&path) {
         empty
+    } else {
+        read_config_file_at(&path)
     };
     if let Some(problem) = problem {
         loaded.report.warnings.insert(0, problem);
     }
     loaded
+}
+
+/// Whether there is certainly nothing at `path`.
+///
+/// `Path::exists` is also false for a broken symbolic link and for a folder without access, where
+/// a config file may well have been set up. Those count as present, so reading them fails visibly.
+#[must_use]
+fn is_absent(path: &Path) -> bool {
+    for part in path.ancestors() {
+        match fs::symlink_metadata(part) {
+            // The nearest part that is there: `path` itself, or a folder that lacks the next part.
+            // A folder that cannot be followed is a broken link.
+            Ok(_) => return part != path && fs::metadata(part).is_ok(),
+            Err(e) if matches!(e.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {}
+            Err(_) => return false,
+        }
+    }
+    true
 }
 
 /// Read the config file at `path`. A missing file is an error in the report.
@@ -368,6 +388,15 @@ pub(super) fn read_config_file_at(path: &Path) -> LoadedFile {
     match fs::read(path).map(String::from_utf8) {
         Ok(Ok(content)) => parse_config_file(&content),
         Ok(Err(e)) => LoadedFile::unparsable(&String::from_utf8_lossy(e.as_bytes()), problem(&e)),
-        Err(e) => LoadedFile::unusable(problem(&e)),
+        Err(e) if is_absent(path) => LoadedFile::unusable(problem(&e)),
+        // Nothing is known about the content, so it may have set a TLS key.
+        Err(e) => LoadedFile {
+            tls_setting_lost: true,
+            ..LoadedFile::unusable(if e.kind() == ErrorKind::NotFound {
+                problem(&"the path contains a broken symbolic link")
+            } else {
+                problem(&e)
+            })
+        },
     }
 }
