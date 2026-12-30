@@ -4,7 +4,10 @@
 # The reference is the argument, else NETSPEED_BENCH_REF (which also reaches a full
 # `just ci-local`), else the merge-base with origin/develop, so a PR is measured on what it
 # changes. When that is the candidate itself, or cannot be found, the reference is main.
-# Releases must set it to main: only that run catches small slowdowns that add up across PRs.
+# A branch cut from main uses the merge-base with origin/main instead, by the rule in push-scope.sh.
+# A commit already in origin/main keeps the merge-base with origin/develop, because it would
+# otherwise be compared with itself.
+# Releases must set the reference to main: only that run catches small slowdowns that add up across PRs.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 if [[ -n "${1:-}" ]]; then
@@ -24,6 +27,12 @@ elif [[ "$reference" == "$(git rev-parse HEAD)" ]]; then
   reason='main, because the candidate commit is already in origin/develop'
 else
   reason='merge-base with origin/develop'
+  main_base="$(git merge-base HEAD refs/remotes/origin/main 2>/dev/null || true)"
+  if [[ -n "$main_base" && "$main_base" != "$reference" && "$main_base" != "$(git rev-parse HEAD)" ]] &&
+    git merge-base --is-ancestor "$reference" "$main_base"; then
+    reference="$main_base"
+    reason='merge-base with origin/main, because the branch was cut from main'
+  fi
 fi
 reference_sha="$(git rev-parse --verify "$reference^{commit}")"
 echo "Benchmark reference: $reference_sha ($reason)"

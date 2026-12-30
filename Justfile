@@ -75,7 +75,7 @@ docs-check:
 	python3 -m unittest discover -s scripts -p 'test_*.py'
 	python3 scripts/check_doc_links.py docs/*.md CONTRIBUTING.md GLOSSARY.md SECURITY.md CHANGELOG.md
 
-# Compare a reference (default: the merge-base with origin/develop, else main) and the candidate on this machine.
+# Compare a reference (default: the merge-base with origin/develop, or origin/main if cut from it, else main) and the candidate on this machine.
 bench-compare reference="":
 	bash scripts/bench-compare.sh {{quote(reference)}}
 

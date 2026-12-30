@@ -13,8 +13,12 @@
 #            classified: the hook runs `just ci-local`
 # With --explain the output is "<scope><TAB><short reason>" instead. Without it the
 # output stays one bare word, because older installed hooks parse exactly that.
-# The base is the remote tip when the branch exists, else the merge-base with
-# origin/develop (then origin/main). NETSPEED_FULL_GATE=1 always prints full.
+# The base is the remote tip when the branch exists, else the merge-base with origin/develop. When
+# that is an ancestor of the merge-base with origin/main, the branch was cut from main and the later
+# one, closer to HEAD, is the base: develop lacks the release squash commit, so its merge-base is the
+# previous release. Ancestry, not a commit count, keeps develop as the base when main is merged into
+# it. bench-compare.sh follows the same rule, with the exceptions in its header.
+# NETSPEED_FULL_GATE=1 always prints full.
 # README.md is not on the docs allowlist: scripts/check_readme.py checks it against --help,
 # which the fast gate (`just qa`) runs as readme-check.
 set -euo pipefail
@@ -39,7 +43,11 @@ emit() {
 if [[ -n "$remote_sha" && ! "$remote_sha" =~ ^0+$ ]] && git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
   base="$remote_sha"
 else
-  base="$(git merge-base HEAD origin/develop 2>/dev/null || git merge-base HEAD origin/main 2>/dev/null || true)"
+  base="$(git merge-base HEAD refs/remotes/origin/develop 2>/dev/null || true)"
+  main_base="$(git merge-base HEAD refs/remotes/origin/main 2>/dev/null || true)"
+  if [[ -z "$base" ]] || { [[ -n "$main_base" ]] && git merge-base --is-ancestor "$base" "$main_base"; }; then
+    base="$main_base"
+  fi
 fi
 [[ -n "$base" ]] || emit full 'no push base (no remote tip, origin/develop or origin/main), so nothing can be skipped'
 

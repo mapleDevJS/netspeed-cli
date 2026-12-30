@@ -132,8 +132,10 @@ Files that define the gate itself (`ci.yml`, `tests.yml`, `ci-checks.sh`, `pre-p
 `bench-relevant.sh`, `install-hooks.sh`, `deny.toml`, `rust-toolchain.toml`, the `Justfile`) always take the full gate.
 
 `README.md` is not on the docs list because `scripts/check_readme.py` verifies it against
-the built `--help`; the fast gate runs that check. The base is the remote tip of the branch, or the
-merge-base with `origin/develop` for a new branch. Set `NETSPEED_FULL_GATE=1` to force `just ci-local`.
+the built `--help`; the fast gate runs that check. The base is the remote tip of the branch. For a new
+branch it is the merge-base with `origin/develop`, or with `origin/main` if the branch was cut from
+`main` (that merge-base is then a descendant of the one with `origin/develop`), so a hotfix is
+classified by its own changes. Set `NETSPEED_FULL_GATE=1` to force `just ci-local`.
 
 Before any check runs, the hook prints its route and why, for example
 `pre-push: scope=fast (changed files outside the docs and tooling allowlists: src/lib.rs)`.
@@ -149,6 +151,8 @@ prints which commit it chose and why. The first rule that applies wins:
 1. An explicit reference: `just bench-compare <ref>`, or `NETSPEED_BENCH_REF=<ref>`, which also works
    for a full `just ci-local`.
 2. The merge-base of the candidate and `origin/develop`, so a PR is measured only on what it changes.
+   A branch cut from `main` uses its merge-base with `origin/main`, as for the push base above. A
+   candidate already in `origin/main` does not: it would be compared with itself.
 3. Local `main`, when the candidate commit is already in `origin/develop`, or when `origin/develop`
    is missing or shares no history with the candidate. Keep local `main` current.
 

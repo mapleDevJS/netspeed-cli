@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fix the access or remove the file; `--show-config-path` prints where it is.** On macOS and
   Linux this can include running as a user who cannot open the home folder in `HOME`: set `HOME` to one
   they can open. A missing file is still not a problem (#363).
+- For contributors: a new branch cut from `main` now gets the gate and the benchmark reference that fit
+  its own changes. Both used the merge-base with `origin/develop`, so the whole last release counted as
+  changed until `main` was merged back (#359).
 
 ## [0.19.0] - 2026-12-29
 
