@@ -9,8 +9,9 @@ because it may contain TLS settings (#363). This covers a file without read perm
 place, a broken symbolic link, and a config folder without access. If a run now stops, fix the access or
 remove the file. `--show-config-path` prints where it is. A missing file is still not a problem.
 
-A home folder without access also stops the run, because a config file could be in it. This can happen
-when a service or `sudo -u` keeps another user's `HOME`. Set `HOME` to a folder that the user can open.
+On macOS, and on Linux unless `XDG_CONFIG_HOME` points elsewhere, a home folder without access also stops
+the run, because a config file could be in it. This can happen when a service or `sudo -u` keeps another
+user's `HOME`. Set `HOME` to a folder that the user can open.
 
 In Rust code, `config::resolve` returns a `Rejected` for such a file.
 

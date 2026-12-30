@@ -12,9 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A config file that is there but cannot be read now stops the run with exit code 65, strict or not,
   because it may contain TLS settings. Before, a normal run continued without them. A broken symbolic
   link or a config folder without access gave no message, even in strict mode. **If a run now stops,
-  fix the access or remove the file; `--show-config-path` prints where it is.** This includes running as
-  a user who cannot open the home folder in `HOME`: set `HOME` to one they can open. A missing file is
-  still not a problem (#363).
+  fix the access or remove the file; `--show-config-path` prints where it is.** On macOS and
+  Linux this can include running as a user who cannot open the home folder in `HOME`: set `HOME` to one
+  they can open. A missing file is still not a problem (#363).
 
 ## [0.19.0] - 2026-12-29
 

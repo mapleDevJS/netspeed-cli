@@ -299,9 +299,10 @@ in the file wins over `--unlimited-bytes`, and `--minimal` changes the report on
 An invalid value is reported and only that key is ignored; with `strict = true` or
 `--strict-config` the run fails instead. An invalid `tls_version` or `pin_certs` always stops
 the run. So does a file that cannot be parsed if it mentions either key outside a comment line.
-So does a file that is there but cannot be read, because the file may contain TLS settings: it has no read
-permission, is a broken symbolic link, or is in a folder without access. `--show-config-path` still works
-in these cases, and so does `--history` if the saved results can be read. A missing file is not a problem.
+So does a file that is there but cannot be read, because the file may contain TLS settings. Examples are a
+file without read permission, a folder in its place, a broken symbolic link, or a config folder without
+access. `--show-config-path` still works in these cases, and so does `--history` if the saved results can
+be read. A missing file is not a problem.
 An unknown key is reported and ignored in both modes.
 When the file selects `json` or `jsonl`, failures are also reported as JSON, except for
 command-line usage errors, which happen before the file is read, and a file that cannot be read or parsed.
