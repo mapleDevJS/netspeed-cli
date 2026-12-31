@@ -670,18 +670,20 @@ async fn send_upload_block(
     };
     // Server confirms with "OK <total> <timestamp>".
     let confirmation = async {
-        read_response_line(&mut reader)
+        let ack = read_response_line(&mut reader)
             .await
-            .map_err(|e| Error::UploadFailure(e.to_string()))
+            .map_err(|e| Error::UploadFailure(e.to_string()))?;
+        if ack.starts_with("OK") {
+            Ok(())
+        } else {
+            Err(Error::UploadFailure(format!(
+                "raw TCP upload: unexpected acknowledgement '{ack}' (expected OK)"
+            )))
+        }
     };
-    // Read while sending: a server that closed its side may leave the payload stuck, and the
-    // deadline would then pass for a normal end.
-    let ((), ack) = tokio::try_join!(send, confirmation)?;
-    if !ack.starts_with("OK") {
-        return Err(Error::UploadFailure(format!(
-            "raw TCP upload: unexpected acknowledgement '{ack}' (expected OK)"
-        )));
-    }
+    // Read while sending: a server that refused the upload or closed its side may leave the
+    // payload stuck, and the deadline would then pass for a normal end.
+    tokio::try_join!(send, confirmation)?;
     Ok(())
 }
 
@@ -1237,9 +1239,9 @@ mod tests {
         handle.abort();
     }
 
-    /// Raw server that moves some data on each connection, then ends its side normally and
-    /// neither reads on nor drops the socket.
-    async fn raw_server_that_closes_early() -> String {
+    /// Raw server that moves some data on each connection, then neither reads on nor drops the
+    /// socket. It sends `last_words` first, or ends its side normally if there are none.
+    async fn raw_server_that_gives_up(last_words: &'static str) -> String {
         use tokio::io::{AsyncBufReadExt as _, AsyncWriteExt as _};
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}/upload.php", listener.local_addr().unwrap());
@@ -1265,7 +1267,10 @@ mod tests {
                                 if command == Some("DOWNLOAD") {
                                     socket.write_all(&[0; 1000]).await?;
                                 }
-                                socket.shutdown().await?;
+                                if last_words.is_empty() {
+                                    socket.shutdown().await?;
+                                }
+                                socket.write_all(last_words.as_bytes()).await?;
                                 return std::future::pending::<std::io::Result<()>>().await;
                             }
                         }
@@ -1279,7 +1284,7 @@ mod tests {
     #[tokio::test]
     #[ignore = "requires local socket binding"]
     async fn socket_regression_raw_transfers_fail_when_the_server_closes_early() {
-        let server = test_server(raw_server_that_closes_early().await);
+        let server = test_server(raw_server_that_gives_up("").await);
         let mut config =
             TransferConfig::from_policy(2, TerminationPolicy::Duration(Duration::from_secs(5)));
         config.warmup_duration = Duration::ZERO;
@@ -1298,6 +1303,25 @@ mod tests {
         assert_eq!(
             upload.unwrap_err().to_string(),
             "Upload test failed: raw TCP transport: connection closed while reading response line"
+        );
+        assert!(started.elapsed() < Duration::from_secs(4), "noticed late");
+    }
+
+    #[tokio::test]
+    #[ignore = "requires local socket binding"]
+    async fn socket_regression_raw_upload_fails_when_the_server_refuses_it_midway() {
+        let server = test_server(raw_server_that_gives_up("ERROR busy\n").await);
+        let mut config =
+            TransferConfig::from_policy(2, TerminationPolicy::Duration(Duration::from_secs(5)));
+        config.warmup_duration = Duration::ZERO;
+
+        let started = std::time::Instant::now();
+        let upload = RawTcpTransport::new()
+            .upload(&server, &config, Arc::new(Tracker::hidden("test")), 50)
+            .await;
+        assert_eq!(
+            upload.unwrap_err().to_string(),
+            "Upload test failed: raw TCP upload: unexpected acknowledgement 'ERROR busy' (expected OK)"
         );
         assert!(started.elapsed() < Duration::from_secs(4), "noticed late");
     }
