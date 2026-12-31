@@ -76,7 +76,14 @@ tagging, or publishing.
 
 The first run opens `release/netspeed-cli-v<version>` against `main` with
 Cargo versions, changelog, completions, and man page updates. It stops without
-tagging or publishing. Check out the version PR head and run
+tagging or publishing.
+
+Which platforms run when: a pull request runs `tests.yml` on Ubuntu (x86-64 and arm64); a push to
+`develop` also runs the regular tests on Windows; macOS, the Windows release build and the full
+platform matrix run only in `ci.yml`, started by hand as described here. Before preparing a release,
+check that `Test (windows-latest)` passed on the `develop` commit being released.
+
+Check out the version PR head and run
 `NETSPEED_BENCH_REF=main just ci-local`.
 Dispatch the platform matrix explicitly with
 `gh workflow run ci.yml --ref release/netspeed-cli-v<version>` and verify the
