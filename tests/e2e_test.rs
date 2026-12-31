@@ -608,6 +608,129 @@ fn bench_server_resets_connections_after_the_given_amount() {
     }
 }
 
+/// Run one raw TCP phase against a server that resets connections one second into their data.
+///
+/// The rate keeps warm-up connections, which last at most 1 s, from using up the test data.
+fn raw_phase_with_resets(skip_other: &str, every: &str) -> std::process::Output {
+    let address = start_bench_server(&["--rate", "1M", "--reset-after", "1M", "--every", every]);
+    netspeed(
+        &format!("http://{address}"),
+        &[
+            "--protocol",
+            "raw",
+            skip_other,
+            "--duration",
+            "3s",
+            "--format",
+            "jsonl",
+        ],
+    )
+}
+
+/// Two of four streams broke, and the run still reports a result.
+fn assert_two_broken_streams(output: &std::process::Output, phase: &str) {
+    let (stdout, stderr) = (
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr),
+    );
+    assert_eq!(output.status.code(), Some(0), "{stdout}{stderr}");
+    let warnings: Vec<_> = stderr.lines().collect();
+    assert_eq!(warnings.len(), 2, "{stderr}");
+    for warning in warnings {
+        assert!(
+            warning.starts_with(&format!("Warning: {phase} stream ")),
+            "{stderr}"
+        );
+        // The system's own wording of the cause differs between platforms.
+        assert!(warning.contains("(os error "), "{stderr}");
+    }
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect(&stdout);
+    assert_eq!(report["phases"][phase]["reason"], "2 of 4 streams failed");
+    assert_eq!(report[format!("{phase}_confidence")], "low");
+}
+
+/// Every stream broke, so the run fails as it does over HTTP.
+fn assert_all_streams_broken(output: &std::process::Output, phase: &str) {
+    let (stdout, stderr) = (
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr),
+    );
+    assert_eq!(output.status.code(), Some(69), "{stdout}{stderr}");
+    assert_eq!(stderr.lines().count(), 4, "{stderr}");
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect(&stdout);
+    assert_eq!(report["error"]["code"], format!("{phase}_failed"));
+}
+
+#[test]
+#[ignore = "requires local socket binding"]
+fn raw_download_reports_the_streams_that_broke() {
+    assert_two_broken_streams(&raw_phase_with_resets("--no-upload", "2"), "download");
+}
+
+#[test]
+#[ignore = "requires local socket binding"]
+fn raw_upload_reports_the_streams_that_broke() {
+    assert_two_broken_streams(&raw_phase_with_resets("--no-download", "2"), "upload");
+}
+
+#[test]
+#[ignore = "requires local socket binding"]
+fn raw_download_fails_when_every_stream_broke() {
+    assert_all_streams_broken(&raw_phase_with_resets("--no-upload", "1"), "download");
+}
+
+#[test]
+#[ignore = "requires local socket binding"]
+fn raw_upload_fails_when_every_stream_broke() {
+    assert_all_streams_broken(&raw_phase_with_resets("--no-download", "1"), "upload");
+}
+
+#[test]
+#[ignore = "requires local socket binding"]
+fn raw_upload_without_any_confirmation_is_a_network_failure() {
+    // The first command carries 524,288 bytes, so the client is waiting for its confirmation.
+    for fault in ["--silent-after", "--reset-after"] {
+        let address = start_bench_server(&[fault, "524K"]);
+        let output = netspeed(
+            &format!("http://{address}"),
+            &[
+                "--protocol",
+                "raw",
+                "--no-download",
+                "--duration",
+                "1s",
+                "--format",
+                "jsonl",
+            ],
+        );
+        assert_all_streams_broken(&output, "upload");
+    }
+}
+
+#[test]
+#[ignore = "requires local socket binding"]
+fn raw_streams_that_reach_their_deadline_are_not_failures() {
+    // At this rate the deadline cuts off both a download command and an upload command.
+    let address = start_bench_server(&["--rate", "1M"]);
+    let output = netspeed(
+        &format!("http://{address}"),
+        &["--protocol", "raw", "--duration", "2s", "--format", "jsonl"],
+    );
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert_eq!(output.status.code(), Some(0), "{stdout}");
+    assert_eq!(String::from_utf8_lossy(&output.stderr), "");
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect(&stdout);
+    for phase in ["download", "upload"] {
+        assert_eq!(
+            report["phases"][phase],
+            serde_json::json!({"state": "completed"})
+        );
+        assert_eq!(report[format!("{phase}_confidence")], "high");
+        assert_eq!(report[format!("{phase}_termination_reason")], "duration");
+    }
+}
+
 #[test]
 #[ignore = "requires local socket binding"]
 fn bench_server_applies_faults_to_every_nth_connection_with_test_data() {

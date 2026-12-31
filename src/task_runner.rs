@@ -23,9 +23,9 @@ use std::sync::atomic::AtomicBool;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Confidence {
-    /// High confidence: sufficient samples and no artificial caps hit
+    /// High confidence: sufficient samples, no artificial caps hit and no failed streams
     High,
-    /// Low confidence: too few samples or measurement was capped
+    /// Low confidence: too few samples, measurement was capped or a stream failed
     Low,
 }
 
@@ -294,8 +294,12 @@ where
 
     // Calculate percentile-based metrics from speed samples. Warm-up bytes
     // are never recorded, so speed_samples contains measurement intervals only.
-    let (median_bps, p90_bps, sustained_bps, sample_count, confidence) =
+    let (median_bps, p90_bps, sustained_bps, sample_count, mut confidence) =
         calculate_percentile_metrics(&bw_result.speed_samples, bw_result.termination_reason);
+    // After a stream breaks, the samples no longer describe the configured number of streams.
+    if bw_result.failed_streams > 0 {
+        confidence = Confidence::Low;
+    }
 
     Ok(TestRunResult {
         avg_bps: bw_result.avg_bps,

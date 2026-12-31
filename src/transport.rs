@@ -484,38 +484,34 @@ impl Default for RawTcpTransport {
     }
 }
 
+/// Read one response line, waiting at most `timeout` for all of it.
+async fn read_line(stream: &mut tokio::net::TcpStream, timeout: Duration) -> Result<String, Error> {
+    tokio::time::timeout(timeout, read_response_line(stream))
+        .await
+        .map_err(|_| Error::context("raw TCP transport: timed out reading response line"))?
+}
+
 /// Read one `\n`-terminated line byte-by-byte (handshake/ack lines are short;
 /// buffered reads could over-consume bulk transfer bytes that follow).
-async fn read_line(stream: &mut tokio::net::TcpStream, timeout: Duration) -> Result<String, Error> {
-    let deadline = tokio::time::Instant::now() + timeout;
+async fn read_response_line(stream: &mut tokio::net::TcpStream) -> Result<String, Error> {
     let mut line = Vec::with_capacity(64);
     let mut byte = [0u8; 1];
     loop {
-        match tokio::time::timeout_at(deadline, stream.read(&mut byte)).await {
-            Ok(Ok(0)) => {
-                return Err(Error::context(
-                    "raw TCP transport: connection closed while reading response line",
-                ));
-            }
-            Ok(Ok(_)) => {
-                if byte[0] == b'\n' {
-                    break;
-                }
-                line.push(byte[0]);
-                if line.len() > 8192 {
-                    return Err(Error::context("raw TCP transport: response line too long"));
-                }
-            }
-            Ok(Err(e)) => {
-                return Err(Error::context(format!(
-                    "raw TCP transport: read error: {e}"
-                )));
-            }
-            Err(_) => {
-                return Err(Error::context(
-                    "raw TCP transport: timed out reading response line",
-                ));
-            }
+        let n = stream
+            .read(&mut byte)
+            .await
+            .map_err(|e| Error::context(format!("raw TCP transport: read error: {e}")))?;
+        if n == 0 {
+            return Err(Error::context(
+                "raw TCP transport: connection closed while reading response line",
+            ));
+        }
+        if byte[0] == b'\n' {
+            break;
+        }
+        line.push(byte[0]);
+        if line.len() > 8192 {
+            return Err(Error::context("raw TCP transport: response line too long"));
         }
     }
     Ok(String::from_utf8_lossy(&line)
@@ -575,56 +571,37 @@ where
 {
     let mut received: u64 = 0;
     let mut buf = vec![0u8; 256 * 1024];
-    while received < budget && tokio::time::Instant::now() < deadline {
-        let chunk = RAW_DOWNLOAD_CHUNK.min(budget - received);
-        match tokio::time::timeout_at(
-            deadline,
-            stream.write_all(format!("DOWNLOAD {chunk}\n").as_bytes()),
-        )
-        .await
-        {
-            Err(_) => break,
-            Ok(Err(e)) => {
-                if received == 0 {
-                    return Err(Error::DownloadFailure(format!(
-                        "raw TCP download write error: {e}"
-                    )));
+    let transfer = async {
+        while received < budget && tokio::time::Instant::now() < deadline {
+            let chunk = RAW_DOWNLOAD_CHUNK.min(budget - received);
+            stream
+                .write_all(format!("DOWNLOAD {chunk}\n").as_bytes())
+                .await
+                .map_err(|e| {
+                    Error::DownloadFailure(format!("raw TCP download write error: {e}"))
+                })?;
+            let mut remaining = chunk;
+            while remaining > 0 {
+                let want = buf.len().min(remaining as usize);
+                let n = stream.read(&mut buf[..want]).await.map_err(|e| {
+                    Error::DownloadFailure(format!("raw TCP download read error: {e}"))
+                })? as u64;
+                if n == 0 {
+                    return Err(Error::DownloadFailure(
+                        "raw TCP download: the server closed the connection early".into(),
+                    ));
                 }
-                break;
-            }
-            Ok(Ok(())) => {}
-        }
-        let mut remaining = chunk;
-        // A closed or broken connection ends the stream; looping again would
-        // spin on immediate EOF/errors until the deadline.
-        let mut stream_ended = false;
-        while remaining > 0 {
-            let want = buf.len().min(remaining as usize);
-            match tokio::time::timeout_at(deadline, stream.read(&mut buf[..want])).await {
-                Ok(Ok(0)) => {
-                    stream_ended = true;
-                    break;
-                }
-                Ok(Ok(n)) => {
-                    remaining -= n as u64;
-                    received += n as u64;
-                    state.record_bytes(n as u64, interval);
-                }
-                Ok(Err(e)) => {
-                    if received == 0 {
-                        return Err(Error::DownloadFailure(format!(
-                            "raw TCP download read error: {e}"
-                        )));
-                    }
-                    stream_ended = true;
-                    break;
-                }
-                Err(_) => break,
+                remaining -= n;
+                received += n;
+                state.record_bytes(n, interval);
             }
         }
-        if stream_ended {
-            break;
-        }
+        Ok(())
+    };
+    // Reaching the deadline is a normal end. Anything else that stops the transfer is a failure,
+    // even if data already arrived.
+    if let Ok(result) = tokio::time::timeout_at(deadline, transfer).await {
+        result?;
     }
     if received == 0 {
         return Err(Error::DownloadFailure(
@@ -660,19 +637,20 @@ fn next_upload_chunk(sent: u64, budget: u64) -> u64 {
     size.min(budget.saturating_sub(sent))
 }
 
+/// Send one `UPLOAD` command with its payload and wait for the server's confirmation.
+/// Callers bound it with the phase deadline.
 async fn send_upload_block(
     stream: &mut tokio::net::TcpStream,
-    deadline: tokio::time::Instant,
     payload_len: u64,
     state: Option<(&LoopState, u64)>,
-) -> Result<bool, Error> {
+) -> Result<(), Error> {
+    let write_error =
+        |e: std::io::Error| Error::UploadFailure(format!("raw TCP upload write error: {e}"));
     let (_total, command) = upload_declared_total(payload_len);
-    if tokio::time::timeout_at(deadline, stream.write_all(command.as_bytes()))
+    stream
+        .write_all(command.as_bytes())
         .await
-        .is_err()
-    {
-        return Ok(false);
-    }
+        .map_err(write_error)?;
     let payload = crate::upload::UPLOAD_PAYLOAD.clone();
     let mut sent: u64 = 0;
     while sent < payload_len {
@@ -680,31 +658,23 @@ async fn send_upload_block(
         let offset = (sent as usize) % payload.len();
         let take = slice_len.min(payload.len() - offset);
         let slice = payload.slice(offset..offset + take);
-        match tokio::time::timeout_at(deadline, stream.write_all(&slice)).await {
-            Ok(Ok(())) => {
-                sent += take as u64;
-                if let Some((state, interval)) = state {
-                    state.record_bytes(take as u64, interval);
-                }
-            }
-            _ => return Ok(false),
+        stream.write_all(&slice).await.map_err(write_error)?;
+        sent += take as u64;
+        if let Some((state, interval)) = state {
+            state.record_bytes(take as u64, interval);
         }
     }
-    if tokio::time::timeout_at(deadline, stream.write_all(b"\n"))
-        .await
-        .is_err()
-    {
-        return Ok(false);
-    }
+    stream.write_all(b"\n").await.map_err(write_error)?;
     // Server confirms with "OK <total> <timestamp>".
-    let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
-    let ack = read_line(stream, remaining).await?;
+    let ack = read_response_line(stream)
+        .await
+        .map_err(|e| Error::UploadFailure(e.to_string()))?;
     if !ack.starts_with("OK") {
         return Err(Error::UploadFailure(format!(
             "raw TCP upload: unexpected acknowledgement '{ack}' (expected OK)"
         )));
     }
-    Ok(true)
+    Ok(())
 }
 
 async fn warmup_upload(
@@ -715,8 +685,8 @@ async fn warmup_upload(
     let mut sent: u64 = 0;
     while sent < budget && tokio::time::Instant::now() < deadline {
         let chunk = next_upload_chunk(sent, budget);
-        match send_upload_block(stream, deadline, chunk, None).await {
-            Ok(true) => sent += chunk,
+        match tokio::time::timeout_at(deadline, send_upload_block(stream, chunk, None)).await {
+            Ok(Ok(())) => sent += chunk,
             _ => break,
         }
     }
@@ -733,16 +703,13 @@ async fn measurement_upload(
     let mut sent: u64 = 0;
     while sent < budget && tokio::time::Instant::now() < deadline {
         let chunk = next_upload_chunk(sent, budget);
-        match send_upload_block(stream, deadline, chunk, Some((state, interval))).await {
-            Ok(true) => sent += chunk,
-            Ok(false) => break,
-            Err(e) => {
-                if sent == 0 {
-                    return Err(e);
-                }
-                break;
-            }
+        let block = send_upload_block(stream, chunk, Some((state, interval)));
+        // As in `measurement_download`, only the deadline is a normal end.
+        match tokio::time::timeout_at(deadline, block).await {
+            Ok(result) => result?,
+            Err(_) => break,
         }
+        sent += chunk;
     }
     if sent == 0 {
         return Err(Error::UploadFailure(
@@ -1167,7 +1134,7 @@ mod tests {
 
     #[tokio::test]
     #[ignore = "requires local socket binding"]
-    async fn raw_download_and_upload_against_fake_server() {
+    async fn socket_regression_raw_transfers_reach_their_byte_limit_without_failures() {
         use crate::progress::Tracker;
         let (url, handle) = fake_raw_server().await;
         let server = test_server(url);
@@ -1183,6 +1150,7 @@ mod tests {
             .unwrap();
         assert_eq!(result.transport, "raw_tcp");
         assert_eq!(result.total_bytes, 200_000);
+        assert_eq!(result.failed_streams, 0);
         assert_eq!(result.termination_reason, TerminationReason::MaxBytes);
         assert!(result.avg_bps > 0.0);
 
@@ -1193,6 +1161,7 @@ mod tests {
             .unwrap();
         assert_eq!(result.transport, "raw_tcp");
         assert_eq!(result.total_bytes, 200_000);
+        assert_eq!(result.failed_streams, 0);
         assert!(result.avg_bps > 0.0);
         handle.abort();
     }
@@ -1261,7 +1230,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn raw_download_stops_when_peer_closes_after_partial_data() {
+    async fn raw_download_fails_promptly_when_peer_closes_after_partial_data() {
         use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
         let (mut client, mut peer) = tokio::io::duplex(4096);
         tokio::spawn(async move {
@@ -1276,10 +1245,11 @@ mod tests {
             Duration::from_secs(2),
             measurement_download(&mut client, deadline, 1_000_000, &state, 50),
         )
-        .await;
-        assert!(
-            matches!(outcome, Ok(Ok(()))),
-            "must end promptly on peer close, got {outcome:?}"
+        .await
+        .expect("must not spin until the deadline");
+        assert_eq!(
+            outcome.unwrap_err().to_string(),
+            "Download test failed: raw TCP download: the server closed the connection early"
         );
     }
 

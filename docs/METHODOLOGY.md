@@ -1,7 +1,8 @@
 # netspeed-cli measurement methodology
 
-**Measurement methodology version: 2.0.0.** Introduced in crate 0.16.0; it changes the
-sustained definition (see [Version history](#version-history)). Version 1.0.0 was introduced in crate 0.14.0.
+**Measurement methodology version: 2.1.0.** Introduced in the crate release after 0.19.0; it
+changes the confidence rule (see [Version history](#version-history)). Version 2.0.0 was introduced
+in crate 0.16.0 and version 1.0.0 in crate 0.14.0.
 This reference describes the implementation in the same tag or checkout as
 this file. Source links below are relative to that revision. For historical
 comparisons, see [the v0.14.1 source tree](https://github.com/mapleDevJS/netspeed-cli/tree/v0.14.1)
@@ -91,6 +92,7 @@ Each transfer phase has a warm-up followed by a measurement window.
 | HTTP upload | `POST` to `upload.php`. The payload starts at 200,000 bytes, doubles after a request that took under 200 ms, halves (minimum 1,024 bytes) after one that took over 400 ms, and never exceeds 2,000,000 bytes. Measurement continues from the size reached in warm-up. Bytes are counted in 16 KiB chunks as the HTTP client consumes the request body, not when the server acknowledges. Bytes of a request cut off at the deadline stay counted. Each stream must complete at least one request. Each stream's deadline starts when that stream starts. |
 | Raw download | **0.14.1:** `DOWNLOAD 1048576` commands (1 MiB, smaller at the end of a stream's budget). **Since 0.15.0:** 4 MiB per command. Bytes are counted as they are read from the socket. |
 | Raw upload | **0.14.1:** `UPLOAD` commands carrying 512 KiB each. **Since 0.15.0:** the first command on each stream carries 512 KiB and later ones 4 MiB. Bytes are counted as they are written, in 64 KiB slices. Each command then waits for the server's `OK`, so smaller commands leave a fast link idle between round trips. |
+| Failed stream | A stream whose transfer stops because of an error, or because the server closed the connection before the deadline or the stream's byte share. A stream cut off at the deadline has not failed, except when it received no data (download) or completed no request or command (upload). Bytes that a failed stream already moved stay counted. When every stream fails, the phase fails and reports no result. **Up to 0.19.0:** a raw TCP stream that broke after its first data was not reported as failed. |
 
 See the transfer implementations in [`download.rs`](../src/download.rs),
 [`upload.rs`](../src/upload.rs) and
@@ -128,8 +130,7 @@ What the reason tells you:
   256 MiB in five seconds (256 × 2^20 × 8 / 5 ≈ 429.5 Mbit/s), so at higher rates
   the cap shortens the window.
 - `duration` is the fallback. It is also reported when streams finish early for
-  another reason (the server closes the connection, or some streams fail after
-  transferring data), so it does **not** prove that the full window elapsed.
+  another reason (some streams fail after transferring data), so it does **not** prove that the full window elapsed.
   `phases.download.reason` / `phases.upload.reason` report failed streams.
 - With `--duration 120s` or `--unlimited-bytes`, the deadline equals the 120 s
   safety threshold, so a normal finish reports `safety_timeout`.
@@ -178,16 +179,16 @@ to 5,000 (a 120 s phase yields at most about 2,400 samples), the floating-point
 results equal the exact rational formulas above, so the formulas can be applied
 by hand.
 
-**Confidence** (`*_confidence`) is `high` if and only if `n ≥ 10` **and** the
-termination reason is not `max_bytes`. Otherwise it is `low`.
+**Confidence** (`*_confidence`) is `high` if and only if `n ≥ 10`, the
+termination reason is not `max_bytes` **and** no stream failed. Otherwise it is `low`.
+(Before version 2.1.0, failed streams did not lower it.)
 
 The flag answers two narrow questions: were there enough intervals for the trimmed
-percentile to mean something, and did the run use its full configured window
-rather than being cut short by the byte cap? It does **not** measure variance,
+percentile to mean something, and did the run use its full configured window with
+all its streams, rather than being cut short by the byte cap or a failure? It does **not** measure variance,
 stalls, server load, or agreement with other tools. A run with many stalls can be
-`high`. `high` can also accompany `safety_timeout`, and `duration` after an
-early stream end. Read `*_cv`, the gap between average and sustained, and
-`phases.*.reason` for those.
+`high`. `high` can also accompany `safety_timeout`. Read `*_cv` and the gap between
+average and sustained for stalls, and `phases.*.reason` for failed streams.
 
 Throughput values in JSON and JSONL are in bit/s.
 
@@ -241,7 +242,7 @@ Results:
 | Untrimmed P90 | Sorted index 10 | 150 Mbit/s |
 | Sustained | Slice index 3 of `[80 … 150]` (sorted index 7) | 120 Mbit/s |
 | Peak | `max(200, 95.83)` | 200 Mbit/s |
-| Confidence | `n = 12 ≥ 10` and the reason is `duration` | `high` |
+| Confidence | `n = 12 ≥ 10`, the reason is `duration` and no stream failed | `high` |
 
 The JSON result contains:
 
@@ -596,6 +597,7 @@ Evidence and limits are in [`benchmarks/RESULTS.md`](../benchmarks/RESULTS.md).
 |---|---|---|
 | 1.0.0 | 0.14.0 | First versioned statement of the existing definitions and first release to emit `methodology_version`. |
 | 2.0.0 | 0.16.0 | Sustained is the median of the trimmed band, not its 90th percentile ([#135](https://github.com/mapleDevJS/netspeed-cli/issues/135)). Average, median, untrimmed P90, peak, confidence, grades and every field name are unchanged. |
+| 2.1.0 | The release after 0.19.0 | A phase with a failed stream has `low` confidence, over HTTP and raw TCP ([#356](https://github.com/mapleDevJS/netspeed-cli/issues/356)). How speeds, latency and grades are calculated is unchanged, so they stay comparable with 2.0.0. |
 
 The raw TCP command-size changes listed above leave the version at 1.0.0 because they
 are transfer details, not definitions; see [Comparing runs](#comparing-runs).
