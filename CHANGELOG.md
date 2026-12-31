@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - For contributors: `bench_server` can limit the rate of each connection (`--rate`), go silent
   (`--silent-after`) or reset the connection (`--reset-after`) after a given amount of test data, on all
   connections or on every Nth (`--every`). Without options it answers as before (#427).
+- For contributors: `tests.yml` now also runs the regular tests, socket tests and release build on Linux
+  arm64 (`ubuntu-24.04-arm`) for every pull request (#381).
 
 ### Changed
 

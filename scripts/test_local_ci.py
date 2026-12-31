@@ -40,6 +40,18 @@ class WorkflowTriggerPolicyTests(unittest.TestCase):
         # `quality` includes lint, documentation, packaging, all script tests and cargo deny.
         self.assertEqual(sorted(ran), ["build", "msrv", "publish", "quality", "socket", "test", "workflows"])
 
+    def test_pull_requests_run_the_tests_on_linux_arm64(self):
+        """Linux arm64 is released, and no other automatic check runs the tests on it (#381)."""
+        workflow = (HOOK.parent.parent / ".github" / "workflows" / "tests.yml").read_text()
+        job = re.search(r"^  test:\n(.*?)(?=^ {0,2}\S|\Z)", workflow, re.MULTILINE | re.DOTALL).group(1)
+        self.assertIn("    name: Test (${{ matrix.os }})\n", job)
+        self.assertIn("    runs-on: ${{ matrix.os }}\n", job)
+        self.assertIn("      fail-fast: false\n", job)
+        self.assertIn("        os: [ubuntu-latest, ubuntu-24.04-arm]\n", job)
+        self.assertNotRegex(job, r"(?m)^\s+(?:- )?(?:if|exclude|continue-on-error):")
+        ran = re.findall(r"^\s+run: bash scripts/ci-checks\.sh (\w+)$", job, re.MULTILINE)
+        self.assertEqual(ran, ["test", "socket", "build"])
+
 
 class LocalCiHookTests(unittest.TestCase):
     def setUp(self):

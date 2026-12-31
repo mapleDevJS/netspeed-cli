@@ -156,8 +156,10 @@ never downgraded: anything the hook cannot classify runs `just ci-local`.
 | Probe loopback rehearsal | No | No | Ubuntu |
 
 On macOS or Windows, `tests.yml` is therefore the only Ubuntu run before a merge, and a failure that
-happens only on Linux appears after the push instead of before it. Hosted Ubuntu is x86-64: no
-automatic check runs the tests on Linux arm64.
+happens only on Linux appears after the push instead of before it. `tests.yml` also runs the regular
+tests, socket tests and release build natively on Linux arm64 (`ubuntu-24.04-arm`); its other checks
+run on x86-64 only. No automatic check tests the musl builds or the released binaries, which
+`release.yml` cross-compiles.
 
 ### The disk space check
 
