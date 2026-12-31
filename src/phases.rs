@@ -631,10 +631,11 @@ pub(crate) fn run_download<'a>(
                 )));
             }
         }
-        let transfer_config = crate::transport::TransferConfig::from_policy(
+        let mut transfer_config = crate::transport::TransferConfig::from_policy(
             crate::test_config::TestConfig::stream_count_for(single),
             orch.config().termination_policy(),
         );
+        transfer_config.stall_timeout = std::time::Duration::from_secs(orch.config().timeout());
         let sample_interval_ms = crate::test_config::TestConfig::default().sample_interval_ms;
 
         match crate::task_runner::run_bandwidth_test_presented(

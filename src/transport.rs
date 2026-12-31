@@ -22,6 +22,8 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 pub const DEFAULT_MEASUREMENT_BYTES: u64 = 256 * 1024 * 1024;
 /// Default warm-up byte budget per phase (16 MiB).
 pub const DEFAULT_WARMUP_BYTES: u64 = 16 * 1024 * 1024;
+/// Stall limit for HTTP downloads when the caller sets none; the `--timeout` default.
+pub const DEFAULT_STALL_TIMEOUT: Duration = Duration::from_secs(10);
 /// Hard safety timeout for `--unlimited-bytes` phases.
 pub const UNLIMITED_SAFETY_TIMEOUT: Duration = Duration::from_secs(120);
 /// Maximum wall-clock measurement time, including duration-based runs.
@@ -120,6 +122,8 @@ pub struct TransferConfig {
     pub upload_initial_payload: usize,
     /// Maximum upload payload size for HTTP uploads.
     pub upload_max_payload: usize,
+    /// Longest wait for data from the server before an HTTP download stream fails.
+    pub stall_timeout: Duration,
 }
 
 impl TransferConfig {
@@ -135,6 +139,7 @@ impl TransferConfig {
             termination_policy,
             upload_initial_payload: crate::test_config::TestConfig::default().upload_payload_bytes,
             upload_max_payload: crate::upload::UPLOAD_PAYLOAD.len(),
+            stall_timeout: DEFAULT_STALL_TIMEOUT,
         }
     }
 

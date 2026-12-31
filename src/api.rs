@@ -32,7 +32,8 @@ pub struct TestOptions {
     pub server_id: Option<String>,
     /// Optional local source IP address to bind network connections to.
     pub source_ip: Option<String>,
-    /// Per-request HTTP timeout in seconds, from 1 through 300.
+    /// HTTP timeout in seconds, from 1 through 300. Limits each request; in the download test,
+    /// only how long the server may send nothing.
     pub timeout_secs: u64,
     /// Transfer protocol: HTTP (default), raw TCP on port 8080, or auto
     /// (raw first, HTTP fallback). Raw is recommended for gigabit+.

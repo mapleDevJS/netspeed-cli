@@ -17,7 +17,8 @@ bytes = false                # Display values in bytes instead of bits
 # csv_delimiter = ','         # CSV column separator (comma, semicolon, pipe, or tab)
 # csv_header = false          # Include column names in CSV output
 
-# Timeout in seconds (1-300)
+# HTTP timeout in seconds (1-300). Limits each request; in the download test, only how long
+# the server may send nothing
 timeout = 10
 
 # Transfer protocol: "http" (default), "raw"/"tcp" (port 8080), or "auto"

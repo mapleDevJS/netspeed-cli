@@ -40,7 +40,7 @@ pub enum Error {
     #[error("Upload test failed: {0}")]
     UploadTest(#[source] reqwest::Error),
 
-    /// Download test failed for a non-HTTP reason
+    /// Download test failed without an HTTP client error, for example because it stalled
     #[error("Download test failed: {0}")]
     DownloadFailure(String),
 

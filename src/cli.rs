@@ -186,7 +186,7 @@ pub struct Args {
     pub source: Option<String>,
 
     /// HTTP timeout in seconds [default: 10]
-    #[arg(long, value_parser = validate_timeout)]
+    #[arg(long, value_parser = validate_timeout, long_help = "HTTP timeout in seconds [default: 10]\nLimits each HTTP request, from connecting to the last byte. In the download test it limits only how long the server may send nothing, so it does not cut off a slow download that keeps receiving data.")]
     pub timeout: Option<u64>,
 
     /// Generate shell completion script

@@ -15,6 +15,18 @@ user's `HOME`. Set `HOME` to a folder that the user can open.
 
 In Rust code, `config::resolve` returns a `Rejected` for such a file.
 
+If you use the unsupported modules `download` or `transport` directly, `download::DownloadConfig` and
+`transport::TransferConfig` have a new field, `stall_timeout` (#399). It limits how long an HTTP download
+waits for data. The total timeout of the `reqwest::Client` you pass no longer applies to download
+requests, so set `stall_timeout` if you need a limit other than 10 seconds:
+
+```rust
+let config = DownloadConfig {
+    stall_timeout: Duration::from_secs(60),
+    ..DownloadConfig::default()
+};
+```
+
 ## v0.18.x → v0.19.0
 
 ### Settings that now take effect
