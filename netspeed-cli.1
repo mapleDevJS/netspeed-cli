@@ -173,6 +173,7 @@ Useful on multi\-homed systems to select a specific interface.
 .TP
 \fB\-\-timeout\fR \fI<TIMEOUT>\fR
 HTTP timeout in seconds [default: 10]
+Limits each HTTP request, from connecting to the last byte. In the download test it limits only how long the server may send nothing, so it does not cut off a slow download that keeps receiving data.
 .TP
 \fB\-\-generate\-completion\fR \fI<GENERATE_COMPLETION>\fR
 Generate shell completion script

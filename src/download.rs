@@ -60,6 +60,8 @@ pub struct DownloadConfig {
     pub duration: Duration,
     pub warmup_bytes: u64,
     pub measurement_bytes: u64,
+    /// See [`TransferConfig::stall_timeout`].
+    pub stall_timeout: Duration,
 }
 
 impl Default for DownloadConfig {
@@ -69,6 +71,7 @@ impl Default for DownloadConfig {
             duration: Duration::from_secs(5),
             warmup_bytes: 16 * 1024 * 1024,
             measurement_bytes: 256 * 1024 * 1024,
+            stall_timeout: crate::transport::DEFAULT_STALL_TIMEOUT,
         }
     }
 }
@@ -84,7 +87,7 @@ pub async fn run_with_config(
     progress: Arc<Tracker>,
     config: &DownloadConfig,
 ) -> Result<crate::bandwidth_loop::BandwidthResult, Error> {
-    let transfer = TransferConfig::with_limits(
+    let mut transfer = TransferConfig::with_limits(
         TestConfig::stream_count_for(single),
         crate::transport::TerminationPolicy::MaxBytes(config.measurement_bytes),
         config.duration,
@@ -92,6 +95,7 @@ pub async fn run_with_config(
         config.warmup,
         config.warmup_bytes,
     );
+    transfer.stall_timeout = config.stall_timeout;
     run_with_transport(
         client,
         server,
@@ -130,6 +134,7 @@ pub async fn run_with_transport(
             i,
             warmup_deadline,
             config.warmup_bytes / streams as u64,
+            config.stall_timeout,
             None,
         )
     }))
@@ -145,8 +150,18 @@ pub async fn run_with_transport(
             let client = client.clone();
             let url = server.url.clone();
             let budget = config.measurement_bytes / streams as u64;
+            let stall_timeout = config.stall_timeout;
             tokio::spawn(async move {
-                download_stream(&client, &url, i, deadline, budget, Some((state, interval))).await
+                download_stream(
+                    &client,
+                    &url,
+                    i,
+                    deadline,
+                    budget,
+                    stall_timeout,
+                    Some((state, interval)),
+                )
+                .await
             })
         },
     )
@@ -163,21 +178,36 @@ async fn download_stream(
     mut index: usize,
     deadline: tokio::time::Instant,
     budget: u64,
+    stall_timeout: Duration,
     recording: Option<(Arc<crate::bandwidth_loop::LoopState>, u64)>,
 ) -> Result<(), Error> {
+    let stalled = |_| {
+        Error::DownloadFailure(format!(
+            "no data from the server for {} s; --timeout sets this limit",
+            stall_timeout.as_secs_f64()
+        ))
+    };
     let mut received = 0;
     while received < budget && tokio::time::Instant::now() < deadline {
         let request = async {
             let response = client
                 .get(build_test_url(url, index))
-                .send()
+                // The client's total timeout would cut off a file that is still arriving.
+                // The phase deadline and the stall timeout bound this request instead.
+                .timeout(Duration::MAX)
+                .send();
+            let response = tokio::time::timeout(stall_timeout, response)
                 .await
+                .map_err(stalled)?
                 .map_err(Error::DownloadTest)?
                 .error_for_status()
                 .map_err(Error::DownloadTest)?;
             let mut stream = response.bytes_stream();
             let before = received;
-            while let Some(chunk) = stream.next().await {
+            while let Some(chunk) = tokio::time::timeout(stall_timeout, stream.next())
+                .await
+                .map_err(stalled)?
+            {
                 let chunk = chunk.map_err(Error::DownloadTest)?;
                 let counted = (chunk.len() as u64).min(budget - received);
                 received += counted;
@@ -268,6 +298,7 @@ mod tests {
             duration: Duration::from_secs(1),
             warmup_bytes: 1024,
             measurement_bytes: 4096,
+            ..DownloadConfig::default()
         };
         let result = run_with_config(
             &Client::new(),
@@ -316,6 +347,7 @@ mod tests {
             duration: Duration::from_millis(100),
             warmup_bytes: 0,
             measurement_bytes: 1_000_000,
+            ..DownloadConfig::default()
         };
         let started = std::time::Instant::now();
         let result = run_with_config(
@@ -364,6 +396,93 @@ mod tests {
             .await,
             Err(Error::DownloadFailure(_))
         ));
+    }
+
+    /// Serve every request a large file at 1 KB per 100 ms, and go silent with the
+    /// connection still open after `chunks` pieces.
+    async fn slow_server(chunks: usize) -> String {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let uri = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            while let Ok((mut socket, _)) = listener.accept().await {
+                tokio::spawn(async move {
+                    let mut request = Vec::new();
+                    while !request.ends_with(b"\r\n\r\n") {
+                        request.push(socket.read_u8().await?);
+                    }
+                    socket
+                        .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 8000000\r\n\r\n")
+                        .await?;
+                    for _ in 0..chunks {
+                        socket.write_all(&[0; 1000]).await?;
+                        tokio::time::sleep(Duration::from_millis(100)).await;
+                    }
+                    std::future::pending::<std::io::Result<()>>().await
+                });
+            }
+        });
+        uri
+    }
+
+    fn client_with_one_second_timeout() -> Client {
+        crate::http::create_client(&crate::http::Settings {
+            timeout_secs: 1,
+            ..Default::default()
+        })
+        .unwrap()
+    }
+
+    #[tokio::test]
+    #[ignore = "requires local socket binding"]
+    async fn socket_regression_slow_download_outlasts_the_request_timeout() {
+        let config = DownloadConfig {
+            warmup: Duration::ZERO,
+            duration: Duration::from_millis(2500),
+            stall_timeout: Duration::from_secs(1),
+            ..DownloadConfig::default()
+        };
+        let result = run_with_config(
+            &client_with_one_second_timeout(),
+            &local_server(&slow_server(usize::MAX).await),
+            false,
+            hidden_tracker(),
+            &config,
+        )
+        .await
+        .unwrap();
+        assert_eq!(result.failed_streams, 0);
+        assert!(
+            result.duration_secs >= 2.4,
+            "ended after {}s",
+            result.duration_secs
+        );
+    }
+
+    #[tokio::test]
+    #[ignore = "requires local socket binding"]
+    async fn socket_regression_stalled_download_fails_after_the_request_timeout() {
+        let config = DownloadConfig {
+            warmup: Duration::ZERO,
+            duration: Duration::from_secs(10),
+            stall_timeout: Duration::from_secs(1),
+            ..DownloadConfig::default()
+        };
+        let started = std::time::Instant::now();
+        let error = run_with_config(
+            &client_with_one_second_timeout(),
+            &local_server(&slow_server(3).await),
+            false,
+            hidden_tracker(),
+            &config,
+        )
+        .await
+        .unwrap_err();
+        assert!(started.elapsed() < Duration::from_secs(5));
+        assert_eq!(
+            error.to_string(),
+            "Download test failed: no data from the server for 1 s; --timeout sets this limit"
+        );
     }
 
     #[test]

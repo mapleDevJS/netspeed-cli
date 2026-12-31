@@ -62,7 +62,7 @@ impl TestSelection {
 pub struct NetworkConfig {
     /// Source IP address to bind to
     pub source: Option<String>,
-    /// HTTP request timeout in seconds
+    /// HTTP timeout in seconds: per request, or per wait for data in the download test
     pub timeout: u64,
     /// Path to custom CA certificate for TLS
     pub ca_cert: Option<String>,

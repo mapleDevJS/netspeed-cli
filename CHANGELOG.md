@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Breaking for Rust code that uses unsupported modules:** `download::DownloadConfig` and
+  `transport::TransferConfig` have a new field, `stall_timeout`, which replaces the client's total timeout
+  for HTTP downloads. `api` is unchanged. See
+  [the migration guide](docs/config-migration.md#v0190--unreleased) (#399).
 - For contributors: `just qa`, `just qa-full` and `just ci-local` now stop before their first stage when
   the volume with the Cargo target directory has too little free space, instead of failing minutes later.
   `NETSPEED_MIN_FREE_GIB` overrides the threshold (#347).
@@ -23,6 +27,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A long HTTP download test, such as `--duration 20s`, no longer fails on a slow link while data is still
+  arriving. `--timeout` (default 10 seconds) limited the whole download of each test file; in the download
+  test it now limits only how long the server may send nothing. A download that stalls that long still
+  fails, and the error now says that the server sent no data (#399).
 - A config file that is there but cannot be read now stops the run with exit code 65, strict or not,
   because it may contain TLS settings. Before, a normal run continued without them. A broken symbolic
   link or a config folder without access gave no message, even in strict mode. **If a run now stops,

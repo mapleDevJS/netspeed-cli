@@ -262,7 +262,7 @@ stop instructions, and failure behavior. The default mode is unchanged.
 | `--duration DURATION` | Run each measurement phase for a fixed time (for example `10s`, `30s`), instead of the default 256 MiB byte cap; capped at 120 seconds |
 | `--unlimited-bytes` | Remove the 256 MiB byte cap; a 120-second safety timeout still applies |
 | `--source IP` | Bind to source IP address |
-| `--timeout SEC` | HTTP timeout in seconds (default: 10, range: 1-300) |
+| `--timeout SEC` | HTTP timeout in seconds (default: 10, range: 1-300). Limits each HTTP request; in the download test, only how long the server may send nothing |
 | `--theme THEME` | Color theme: `dark`, `light`, `high-contrast`, `monochrome` (default: `dark`) |
 | `--profile PROFILE` | User profile: `power-user`, `gamer`, `streamer`, `remote-worker`, `casual` (default: `power-user`) |
 | `--no-emoji` | Disable emoji indicators in output; `--no-emoji=false` overrides `no_emoji` in the config file |
