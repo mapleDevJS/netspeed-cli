@@ -37,7 +37,8 @@ manual workflow and the other `workflow_dispatch` workflows do not, so requiring
 ## Suggested changes (owner decision, not applied)
 
 1. Add `Test (ubuntu-latest)` and `Quality (ubuntu-latest)` as required checks on `main` and `develop`,
-   so a failing run blocks the merge instead of only showing red.
+   so a failing run blocks the merge instead of only showing red. `Test (ubuntu-24.04-arm)` can be
+   required the same way; until it is, a failure on arm64 does not block the merge.
 2. Add `license/cla` as a required check on `main` too, as step 4 of the CLA section
    below already says.
 3. Turn on **Automatically delete head branches** (Settings → General) so merged

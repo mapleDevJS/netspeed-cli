@@ -145,9 +145,9 @@ never downgraded: anything the hook cannot classify runs `just ci-local`.
 
 | Suite | Native, `just ci-local` | Ubuntu, `tests.yml` on every PR | Manual `ci.yml` |
 |---|---|---|---|
-| Regular tests, both crates | Yes, and `netspeed-cli` again under coverage | Yes | Ubuntu, macOS, Windows |
-| Socket tests, both crates | Yes, and most of `netspeed-cli` again under coverage | Yes | Ubuntu |
-| Release build | Yes | Yes | Ubuntu, macOS, Windows |
+| Regular tests, both crates | Yes, and `netspeed-cli` again under coverage | Yes, x86-64 and arm64 | Ubuntu, macOS, Windows |
+| Socket tests, both crates | Yes, and most of `netspeed-cli` again under coverage | Yes, x86-64 and arm64 | Ubuntu |
+| Release build | Yes | Yes, x86-64 and arm64 | Ubuntu, macOS, Windows |
 | Formatting, clippy, docs with warnings as errors, packaging, generated docs, README check, script tests, `cargo deny` | Yes | Yes | Ubuntu |
 | Workflow lint, publication dry run, minimum Rust version (1.86) | Yes | Yes | Ubuntu |
 | Relative documentation links | Only `just docs-check` and `just tooling-check` | Yes | No |
@@ -159,7 +159,7 @@ On macOS or Windows, `tests.yml` is therefore the only Ubuntu run before a merge
 happens only on Linux appears after the push instead of before it. `tests.yml` also runs the regular
 tests, socket tests and release build natively on Linux arm64 (`ubuntu-24.04-arm`); its other checks
 run on x86-64 only. No automatic check tests the musl builds or the released binaries, which
-`release.yml` cross-compiles.
+`release.yml` builds separately.
 
 ### The disk space check
 

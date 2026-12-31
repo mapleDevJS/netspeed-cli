@@ -48,7 +48,7 @@ class WorkflowTriggerPolicyTests(unittest.TestCase):
         self.assertIn("    runs-on: ${{ matrix.os }}\n", job)
         self.assertIn("      fail-fast: false\n", job)
         self.assertIn("        os: [ubuntu-latest, ubuntu-24.04-arm]\n", job)
-        self.assertNotRegex(job, r"(?m)^\s+(?:- )?(?:if|exclude|continue-on-error):")
+        self.assertNotRegex(job, r"(?m)^\s+(?:- )?(?:if|needs|exclude|continue-on-error):")
         ran = re.findall(r"^\s+run: bash scripts/ci-checks\.sh (\w+)$", job, re.MULTILINE)
         self.assertEqual(ran, ["test", "socket", "build"])
 
