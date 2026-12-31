@@ -23,7 +23,7 @@ Rust CLI for testing internet bandwidth via speedtest.net. Published via Homebre
 
 1. **Start from verified state.** Read the live issue and the smallest relevant set of repo docs. Check the intended base branch, worktree status, linked PRs and dependencies. Use a dedicated branch or worktree; preserve unrelated local changes. If an existing PR covers the issue, do not open another or modify someone else's branch without assignment.
 2. **Work independently within scope.** Make the smallest complete change; update affected tests and docs together. Use the repo's current checks and record what ran. Resolve reversible blockers yourself. For CI, inspect checks for the exact PR head, fix regressions caused by the diff, and rerun the relevant checks. Do not weaken a gate, hide a failure, or rerun an unrelated failure as a substitute for diagnosis.
-3. **Hand off one draft.** Run `just ci-local` on the candidate commit before opening the PR. Settle open review questions first: any new commit needs a new run. If the assignment authorizes GitHub writes, push only the task branch and open or update one linked draft PR. Include issue and scope, base and candidate SHAs, commands and PASS / FAIL / NOT RUN evidence, documentation impact, and remaining risks or decisions. Keep unfinished work in draft and report any missing required evidence. Use the stricter issue-specific gate if it limits when a draft may be opened. Do not claim a human review.
+3. **Hand off one draft.** Run `just ci-local` on the candidate commit before opening the PR. Review first, gate last: start it only when the automated review of that exact commit, if one is due, has reported and nothing is left to fix. A fix makes a new candidate: review the fix, then run the gate. If the assignment authorizes GitHub writes, push only the task branch and open or update one linked draft PR. Include issue and scope, base and candidate SHAs, commands and PASS / FAIL / NOT RUN evidence, documentation impact, and remaining risks or decisions. Keep unfinished work in draft and report any missing required evidence. Use the stricter issue-specific gate if it limits when a draft may be opened. Do not claim a human review.
 4. **Escalate at the boundary.** Ask before expanding scope, acting without necessary access or authority, or overriding an existing decision. Never mark ready, merge, tag, publish a release, deploy, change permissions, or spend without explicit maintainer approval. A review-only request stays read-only. CI is evidence, not permission to merge.
 
 ## Linking issues and resolving them
@@ -34,7 +34,7 @@ Rust CLI for testing internet bandwidth via speedtest.net. Published via Homebre
 
 ## Documentation impact
 
-When behavior changes, update its documentation in the same PR. Check README/help for public options and defaults, methodology and examples for measurement or output changes, and CHANGELOG for user-visible changes. Explain any unaffected documentation in the PR rather than editing it just to satisfy a check.
+When behavior changes, update its documentation in the same PR. Check README/help for public options and defaults, methodology and examples for measurement or output changes, and CHANGELOG for user-visible changes. For an incompatible change to a public Rust item, unsupported modules included, add guidance to `docs/config-migration.md`, as the README and `RELEASE.md` promise. Explain any unaffected documentation in the PR rather than editing it just to satisfy a check.
 
 ## Commands
 
@@ -65,10 +65,6 @@ only your own unpublished commit, and leave published history alone.
 Keep genuine human co-authors, automation author identities, and required notices.
 Disclose substantial AI assistance in the PR verification record instead.
 Do not claim maintainer review or approval unless it happened.
-
-## graphify
-
-Graphify output under `graphify-out/` is generated locally and is not tracked. If `graphify-out/GRAPH_REPORT.md` exists, consult it for architecture questions; use the wiki index if present. If the graph is absent or stale, inspect `docs/architecture.md` and the source directly. After code changes, run `graphify update .` if Graphify is installed; otherwise note that the graph was not refreshed. Docs-only changes do not require a refresh.
 
 ## Agent skills
 
