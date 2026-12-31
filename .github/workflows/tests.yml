@@ -18,9 +18,14 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # Linux arm64 is released, so the tests run on it too; a failure on one architecture leaves the other running.
   test:
-    name: Test (ubuntu-latest)
-    runs-on: ubuntu-latest
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
