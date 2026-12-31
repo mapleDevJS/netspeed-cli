@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 # A newer push cancels an older run of the same branch or PR. Pushes to `develop` are the exception:
-# each commit keeps its own result, the only automatic Windows one (#367).
+# each push keeps its own result, the only automatic run of the Windows tests (#367).
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' && github.sha || github.ref }}
   cancel-in-progress: true

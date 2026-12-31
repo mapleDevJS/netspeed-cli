@@ -67,6 +67,8 @@ class WorkflowTriggerPolicyTests(unittest.TestCase):
             "github.event_name == 'workflow_dispatch' || "
             "(github.event_name == 'push' && github.ref == 'refs/heads/develop')"])
         self.assertNotRegex(job, r"(?m)^\s+(?:- )?(?:needs|continue-on-error):")
+        # Only the job itself is conditional: no step can be switched off.
+        self.assertNotRegex(job, r"(?m)^(?:      - |        )if:")
         self.assertIn('      NETSPEED_NO_FAIL_FAST: "1"\n', job)
         ran = re.findall(r"^\s+run: bash scripts/ci-checks\.sh (\w+)$", job, re.MULTILINE)
         self.assertEqual(ran, ["test"])

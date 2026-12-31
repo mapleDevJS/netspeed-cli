@@ -169,11 +169,12 @@ Which platforms run when:
 | Push to `develop` | The same, plus the regular tests on Windows (`Test (windows-latest)`) |
 | Push to `main` | `tests.yml` on Ubuntu x86-64 and arm64 |
 | Before a release | `ci.yml`, started by hand: Ubuntu, macOS and Windows |
+| Release tag | `release.yml` builds the released binaries, including macOS and Windows |
 
 The Windows job runs after the merge, so no pull request waits for it, and a failure shows on the
 `develop` commit. A newer push does not cancel the run of an older `develop` commit. It sets
-`NETSPEED_NO_FAIL_FAST=1`, so `scripts/ci-checks.sh test` runs every test binary of both crates before
-it fails. It runs no socket tests and no release build. To run it on a branch before merging, use
+`NETSPEED_NO_FAIL_FAST=1`, so a failing test does not stop `scripts/ci-checks.sh test` from running
+the other test binaries and the second crate. A compile error still stops all tests of its crate. It runs no socket tests and no release build. To run it on a branch before merging, use
 `gh workflow run tests.yml --ref <branch>`. In `ci.yml`, a failure on one platform no longer cancels
 the others.
 
