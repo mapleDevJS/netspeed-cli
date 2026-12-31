@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   run, workflow lint, all script tests, `cargo deny` and the minimum Rust version) now run in the hosted
   `tests.yml` on every pull request, so a Linux-only failure appears after a push. `just act-test` and
   `just act-quality` remain for debugging workflows. Run `just install-hooks` to update the pre-push hook (#186).
+- For contributors: the gate now runs ShellCheck on every script in `scripts/` and `benchmarks/`. A new
+  test fails when the gate runs a shell script whose changes would not get the full gate, unless the
+  script is a named exception (#378).
 
 ### Fixed
 

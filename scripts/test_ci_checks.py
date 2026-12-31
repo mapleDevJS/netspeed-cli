@@ -68,9 +68,8 @@ class PackagingTargetDirTests(unittest.TestCase):
 GIB_IN_KIB = 1024 * 1024
 
 
-@unittest.skipIf(os.name == "nt", "the stub tools are shell scripts")
-class DiskSpaceTests(unittest.TestCase):
-    """The multi-stage gates stop before their first stage when the disk is too full (#347)."""
+class StubGateTestCase(unittest.TestCase):
+    """A throwaway repository where every tool only logs its call."""
 
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -121,6 +120,33 @@ class DiskSpaceTests(unittest.TestCase):
 
     def assert_no_stage_ran(self):
         self.assertFalse(self.stages.exists(), self.stages.exists() and self.stages.read_text())
+
+
+@unittest.skipIf(os.name == "nt", "the stub tools are shell scripts")
+class ShellcheckCoverageTests(StubGateTestCase):
+    """A new script is shellchecked without being added to a list (#378)."""
+
+    def test_every_script_in_both_folders_is_checked(self):
+        for name in ("scripts/added-later.sh", "benchmarks/added-later.sh"):
+            (self.repo / name).parent.mkdir(exist_ok=True)
+            (self.repo / name).write_text("exit 0\n")
+        result = self.gate("workflows")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = [line.split() for line in self.stages.read_text().splitlines() if line.startswith("shellcheck ")]
+        self.assertEqual([sorted(call[1:]) for call in calls], [[
+            "benchmarks/added-later.sh",
+            "scripts/added-later.sh",
+            "scripts/bench-compare.sh",
+            "scripts/check-generated-docs.sh",
+            "scripts/ci-checks.sh",
+            "scripts/stage-timer.sh",
+            "scripts/with-test-home.sh",
+        ]])
+
+
+@unittest.skipIf(os.name == "nt", "the stub tools are shell scripts")
+class DiskSpaceTests(StubGateTestCase):
+    """The multi-stage gates stop before their first stage when the disk is too full (#347)."""
 
     def test_too_little_space_stops_before_any_stage(self):
         for gate in ("qa", "full"):
@@ -221,6 +247,12 @@ class DiskSpaceTests(unittest.TestCase):
                 self.gate("qa", free_gib=1, **env)
                 checked = self.df_log.read_text().splitlines()
                 self.assertEqual([(self.repo / path).resolve() for path in checked], [expected])
+
+    def test_a_full_volume_is_not_mistaken_for_an_unreadable_one(self):
+        result = self.gate("qa", free_gib=0)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("0.0 GiB available, 6 GiB needed", result.stderr)
+        self.assert_no_stage_ran()
 
     def test_single_stage_commands_do_not_check(self):
         for stage in ("test", "socket", "lint", "quality", "workflows", "msrv", "build", "coverage", "publish"):

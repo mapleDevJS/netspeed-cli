@@ -126,6 +126,8 @@ a test its own folder whenever it saves results.
 Files that define the gate itself (`ci.yml`, `tests.yml`, `ci-checks.sh`, `pre-push.sh`,
 `push-scope.sh`, `stage-timer.sh`, `with-test-home.sh`, `check-local-ci-tools.sh`, `bench-compare.sh`,
 `bench-relevant.sh`, `install-hooks.sh`, `deny.toml`, `rust-toolchain.toml`, the `Justfile`) always take the full gate.
+A script test fails when the gate runs a shell script that is neither in `gate_re` in `push-scope.sh`
+nor a named exception in `scripts/test_gate_scope.py`.
 
 `README.md` is not on the docs list because `scripts/check_readme.py` verifies it against
 the built `--help`; the fast gate runs that check. The base is the remote tip of the branch. For a new
@@ -170,13 +172,23 @@ prints a warning and continues.
 | `just qa` | 3.8 GiB | 6 GiB |
 | `just qa-full`, `just ci-local` | 6.3 GiB, including the benchmark | 10 GiB |
 
-Measured on macOS arm64 with Rust 1.101 (2026-12-29), the full gate through `just qa-full`; the space
-needed is about 1.6 times that. The check reads only one volume: the benchmark always builds in the checkout's own `target/`, and
-so does packaging when only a Cargo configuration file sets the target directory. A warm target
-directory needs less, so set `NETSPEED_MIN_FREE_GIB=<whole number>` to use another threshold for either gate, for
-example `NETSPEED_MIN_FREE_GIB=2 just qa`. `0` never stops the gate.
+Both gates were measured on macOS arm64 with Rust 1.101 (2026-12-29), each starting without any build
+output. The full gate was measured by running `just qa-full` with the benchmark forced. The space
+needed is about 1.6 times the measured value.
+
+The check reads only the volume of the target directory that Cargo reports. Two stages can build
+elsewhere. The benchmark always uses the checkout's own `target/`. Packaging follows only
+`CARGO_TARGET_DIR`, so it also uses the checkout's `target/` when the target directory is set by
+`CARGO_BUILD_TARGET_DIR` or a Cargo configuration file.
+
+A warm target directory needs less, so set `NETSPEED_MIN_FREE_GIB=<whole number>` to use another
+threshold for either gate, for example `NETSPEED_MIN_FREE_GIB=2 just qa`. `0` never stops the gate.
 
 ### The benchmark comparison
+
+Run nothing else on the machine during a comparison: no builds, tests or other heavy programs. The
+reference and the candidate are measured one after the other, so load during only one of them can look
+like a regression or hide a real one.
 
 The full gate measures the candidate against one reference commit (`scripts/bench-compare.sh`) and
 prints which commit it chose and why. The first rule that applies wins:

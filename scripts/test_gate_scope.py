@@ -4,6 +4,7 @@ Each test builds a throwaway git repository, so nothing touches this checkout.
 """
 
 import os
+import re
 import subprocess
 import tempfile
 import unittest
@@ -317,6 +318,105 @@ class PushScopeTest(unittest.TestCase):
                 repo.write("docs/guide.md", "guide v2\n")
                 repo.commit("docs")
                 self.assertEqual(repo.run(PUSH_SCOPE, "").stdout, "docs\n")
+
+
+# Scripts that the gate runs, but whose changes do not need the full gate. Give the reason for each.
+NOT_GATE_DEFINING = {
+    "scripts/check-generated-docs.sh": "a push that changes it gets `just qa`, which runs all of it",
+}
+
+
+def scripts_the_gate_runs(root=SCRIPTS.parent):
+    """Follow script names and `just` recipes from ci-checks.sh, `just ci-local` and the pre-push hook.
+
+    This reads the text, so a script that is only named in a message counts too, and a name put
+    together at run time is not found.
+    """
+    recipes = {
+        name: f"{dependencies}\n{body}"
+        for name, dependencies, body in re.findall(
+            r"^@?([\w-]+)(?!.*:=).*?:(.*)\n((?:[ \t]+.*\n|\n)*)", (root / "Justfile").read_text(), re.M
+        )
+    }
+    found, seen = set(), set()
+    todo = ["scripts/ci-checks.sh", "scripts/pre-push.sh", "ci-local"]
+    while todo:
+        name = todo.pop()
+        if name in seen:
+            continue
+        seen.add(name)
+        if name in recipes:
+            text = recipes[name]
+            todo += [word for word in re.findall(r"[\w-]+", text.split("\n", 1)[0]) if word in recipes]
+        else:
+            found.add(name)
+            text = (root / name).read_text()
+        lines = [line for line in text.splitlines() if not line.lstrip().startswith("#")]
+        for line in lines:
+            for script in re.findall(r"[\w.-]+\.sh\b", line):
+                todo += [f"{folder}/{script}" for folder in ("scripts", "benchmarks")
+                         if (root / folder / script).is_file()]
+            # Messages recommend recipes that the gate does not run, such as `just install-hooks`.
+            commands = re.sub(r"""\becho ("[^"]*"|'[^']*')""", "", line)
+            todo += [recipe for recipe in re.findall(r"\bjust ([\w-]+)", commands) if recipe in recipes]
+    return found
+
+
+class GateScriptsTakeTheFullGateTest(unittest.TestCase):
+    """`gate_re` in push-scope.sh is a hand-written list; a new gate script must not be missed (#378)."""
+
+    def scripts_run_by(self, justfile, ci_checks="exit 0\n"):
+        """Scan a stand-in checkout that also has scripts/new.sh, and leave out the entry points."""
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "scripts").mkdir()
+            (root / "Justfile").write_text(justfile)
+            for name, text in (("ci-checks.sh", ci_checks), ("pre-push.sh", "just ci-local\n"), ("new.sh", "exit 0\n")):
+                (root / "scripts" / name).write_text(text)
+            return scripts_the_gate_runs(root) - {"scripts/ci-checks.sh", "scripts/pre-push.sh"}
+
+    def test_scripts_are_found_through_every_form_of_recipe(self):
+        body = "\tbash scripts/new.sh\n"
+        for justfile in (
+            f"ci-local:\n{body}",
+            f'ci-local mode="":\n{body}',
+            f"ci-local:\n\tjust new\n\nnew:\n{body}",
+            f'ci-local:\n\tjust new\n\nnew mode="":\n{body}',
+            f"ci-local:\n\t@just new\n\n@new:\n{body}",
+            f"ci-local: new\n\nnew:\n{body}",
+            f'ci-local: (new "x")\n\nnew mode:\n{body}',
+        ):
+            with self.subTest(justfile=justfile):
+                self.assertEqual(self.scripts_run_by(justfile), {"scripts/new.sh"})
+
+    def test_a_recipe_that_a_message_recommends_is_not_run(self):
+        new = "\n\nnew:\n\tbash scripts/new.sh\n"
+        self.assertEqual(self.scripts_run_by(f'ci-local:\n\t@echo "Next: just new"{new}'), set())
+        failure = "true || { echo 'Try: just new'; exit 1; }\n"
+        self.assertEqual(self.scripts_run_by(f"ci-local:\n\ttrue{new}", failure), set())
+
+    def test_scripts_are_found_through_every_entry_point(self):
+        self.assertLessEqual({
+            "scripts/with-test-home.sh",  # ci-checks.sh
+            "scripts/bench-relevant.sh",  # ci-checks.sh -> bench-compare.sh
+            "scripts/check-local-ci-tools.sh",  # just ci-local
+            "scripts/push-scope.sh",  # pre-push hook
+        }, scripts_the_gate_runs())
+
+    def test_every_script_the_gate_runs_is_gate_defining_or_a_named_exception(self):
+        not_full = set()
+        for name in sorted(scripts_the_gate_runs()):
+            repo = TempRepo()
+            self.addCleanup(repo.close)
+            repo.write(name, "x\n")
+            repo.commit(name)
+            if repo.run(PUSH_SCOPE, "").stdout.strip() != "full":
+                not_full.add(name)
+        self.assertEqual(
+            not_full, set(NOT_GATE_DEFINING),
+            "Add the script to gate_re in scripts/push-scope.sh and to the list in CONTRIBUTING.md, "
+            "or to NOT_GATE_DEFINING with a reason. Remove exceptions that no longer apply.",
+        )
 
 
 class PushScopeExplainTest(unittest.TestCase):
