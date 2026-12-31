@@ -291,6 +291,60 @@ fn failed_stream_reports_its_cause_on_stderr_without_a_live_display() {
     serde_json::from_slice::<serde_json::Value>(&output.stdout).expect("stdout is only JSON");
 }
 
+/// Answer every request, but go silent partway through each download with the connection open.
+fn serve_with_stalling_downloads() -> String {
+    use std::io::{Read, Write};
+
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    std::thread::spawn(move || {
+        for mut stream in listener.incoming().flatten() {
+            std::thread::spawn(move || {
+                let mut request = [0u8; 2048];
+                let count = stream.read(&mut request).unwrap_or(0);
+                if String::from_utf8_lossy(&request[..count]).contains("random") {
+                    let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 8000000\r\n\r\n");
+                    let _ = stream.write_all(&[0; 1000]);
+                    // Returns when the client hangs up.
+                    let _ = stream.read(&mut request);
+                } else {
+                    let _ = stream.write_all(
+                        b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nOK",
+                    );
+                }
+            });
+        }
+    });
+    url
+}
+
+#[test]
+#[ignore = "requires local socket binding"]
+fn timeout_flag_limits_how_long_a_download_may_stall() {
+    // The phase ends before the default limit of 10 s, so only the flag can cause this error.
+    // 2 s is longer than the warm-up, so the stall is always in a measured stream.
+    let output = netspeed(
+        &serve_with_stalling_downloads(),
+        &[
+            "--no-upload",
+            "--timeout",
+            "2",
+            "--duration",
+            "5s",
+            "--format",
+            "json",
+        ],
+    );
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert_eq!(output.status.code(), Some(69), "{stdout}");
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect(&stdout);
+    assert_eq!(
+        report["error"]["message"],
+        "Download test failed: no data from the server for 2 s; --timeout sets this limit"
+    );
+}
+
 #[tokio::test]
 #[ignore = "requires local socket binding"]
 async fn http_fallback_warns_on_stderr_and_keeps_csv_clean() {
