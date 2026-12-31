@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - For contributors: `just qa`, `just qa-full` and `just ci-local` now stop before their first stage when
   the volume with the Cargo target directory has too little free space, instead of failing minutes later.
   `NETSPEED_MIN_FREE_GIB` overrides the threshold (#347).
+- For contributors: `just ci-local` no longer needs Docker or `act`. The Ubuntu checks that only its
+  Docker jobs ran before a merge (socket tests, release build, documentation, packaging, publication dry
+  run, workflow lint, all script tests, `cargo deny` and the minimum Rust version) now run in the hosted
+  `tests.yml` on every pull request, so a Linux-only failure appears after a push. `just act-test` and
+  `just act-quality` remain for debugging workflows. Run `just install-hooks` to update the pre-push hook (#186).
 
 ### Fixed
 

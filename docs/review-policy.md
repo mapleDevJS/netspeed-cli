@@ -34,12 +34,13 @@ Before merging into `main` or `develop`, a change touching any of these gets the
 | Release PRs | `develop` → `main`, version PRs, formula PRs |
 
 Documentation-only edits outside the security-policy row, typo fixes, test-only changes
-and changelog entries need only `just ci-local`.
+and changelog entries need only `just ci-local` and the hosted `Tests` workflow.
 
 ## Compensating controls
 
 1. `just ci-local` passes on the exact candidate commit (already required; recorded in the PR
-   verification record).
+   verification record), and so does the hosted `Tests` workflow on the PR head. `just ci-local`
+   covers only the machine it runs on, so the hosted run is the Ubuntu evidence.
 2. CodeQL default setup passes on the PR (see [static-analysis.md](static-analysis.md)).
 3. An automated review runs on the PR head commit, using a tool and prompt that are not
    the ones that wrote the change when practical. The PR description records the tool,
@@ -55,7 +56,8 @@ Findings are triaged by the maintainer; an automated tool cannot waive its own f
 When a fix cannot wait (an actively exploited vulnerability, a release that harms users, a
 leaked credential), the maintainer may merge after `just ci-local` alone, writing
 `Emergency merge: <reason>` in the PR. The automated review then runs on the merged
-commit within **7 days**, and any finding is fixed in a normal PR. Convenience and
+commit within **7 days**, and any finding is fixed in a normal PR. `just ci-local` gives no
+Ubuntu evidence on another system, so check the hosted `Tests` run too once it finishes. Convenience and
 deadlines are not emergencies.
 
 ## Repository ruleset

@@ -9,8 +9,8 @@ covers pull requests and pushes. Adding a second CodeQL scanner would duplicate 
 |---|---|---|---|
 | CodeQL, **GitHub default setup** | GitHub-managed (`dynamic/github-code-scanning/codeql`) | PRs, pushes to `main` and `develop` | Enabled in repository settings, not in YAML. Runs have `event: dynamic`. |
 | CodeQL, `.github/workflows/codeql.yml` ("Manual CodeQL") | Actions | `workflow_dispatch` only | Fallback. Cannot upload results while default setup is on (GitHub allows one setup at a time). |
-| `cargo clippy -D warnings` | `tests.yml` lint job; `just lint`, `just qa`, `just ci-local` (and `ci.yml` on demand) | PRs, pushes to `main` and `develop`; local / pre-push hook | Linter. |
-| `cargo audit`, `cargo deny` | `just qa`; `security-audit.yml` | Local / manual | Dependency advisories, licenses, sources. |
+| `cargo clippy -D warnings` | `tests.yml` quality job; `just lint`, `just qa`, `just ci-local` (and `ci.yml` on demand) | PRs, pushes to `main` and `develop`; local / pre-push hook | Linter. |
+| `cargo audit`, `cargo deny` | `just qa`, `tests.yml` quality job (`cargo deny`); `security-audit.yml` | PRs, pushes to `main` and `develop`; local; manual | Dependency advisories, licenses, sources. |
 | OpenSSF Scorecard | `security-scorecard.yml` | Manual; `publish_results: false` | JSON artifact and job summary with a `min_score` threshold; not uploaded to code scanning. |
 | detect-secrets | `.pre-commit-config.yaml`, `.secrets.baseline` | Local pre-commit | Secret scanning, not SAST. |
 

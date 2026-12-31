@@ -43,6 +43,9 @@ compares a branch only with the point where it left `develop` or `main`. Do not 
 PR merges, `main` is still the last release, so this is the run that catches small slowdowns that
 added up across PRs. Keep local `main` current.
 
+`just ci-local` checks only your own system. Before merging the release PR and the version PR, confirm
+that the hosted `Tests` workflow passed on the PR head: it is the Ubuntu run.
+
 Open and merge the release PR:
 
 ```bash
@@ -176,7 +179,7 @@ crates.io and the Homebrew audit. If `publish-crates-io` fails:
 ## Release Readiness
 
 The `Release Readiness` workflow runs the complete gate on manual dispatch.
-There are no scheduled or PR-triggered repository workflows. Run
+No repository workflow is scheduled, and only `tests.yml` runs on PRs. Run
 `NETSPEED_BENCH_REF=main just ci-local` before pushing and `just release-sync` to check published channel drift. Hosted
 default CodeQL is configured separately. Manual readiness checks include:
 

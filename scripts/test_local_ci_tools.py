@@ -17,7 +17,7 @@ class LocalCiToolsTests(unittest.TestCase):
             tools.mkdir()
             profdata = root / "lib/rustlib/test-host/bin/llvm-profdata"
             profdata.parent.mkdir(parents=True)
-            scripts = dict.fromkeys(("just", "actionlint", "shellcheck", "docker", "act"), "exit 0")
+            scripts = dict.fromkeys(("just", "actionlint", "shellcheck"), "exit 0")  # No docker or act: the gate does not use them (#186).
             scripts["cargo"] = f'[ "$1" = llvm-cov ] && echo "cargo-llvm-cov {llvm_cov_version}"; exit 0'
             scripts["rustup"] = (
                 f'case "$*" in *sysroot*) echo "{root}" ;; *-vV*) echo "host: test-host" ;; esac'

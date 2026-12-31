@@ -71,7 +71,7 @@ This compares:
 - Tap `netspeed-cli.rb`.
 
 Run `just release-sync` locally to check channel drift. `Release Readiness` is
-manual-only; repository workflows have no scheduled or PR triggers. Run
+manual-only; no repository workflow is scheduled, and only `tests.yml` runs on PRs. Run
 `NETSPEED_BENCH_REF=main just ci-local` before pushing; tag publishing retains its release validation.
 
 ## Recovery

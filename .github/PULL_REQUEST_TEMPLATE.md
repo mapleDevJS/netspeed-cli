@@ -59,7 +59,7 @@ Describe the tests you ran to verify your changes:
 - Native/platform checks: PASS / FAIL / NOT RUN (include evidence or reason):
 - Accessibility or participant checks, if applicable: PASS / FAIL / NOT RUN:
 
-The hosted Ubuntu test and GitHub-managed CodeQL checks are separate from the
+The hosted Ubuntu checks (`Tests` workflow) and GitHub-managed CodeQL checks are separate from the
 local gate. Link only checks that actually ran on the candidate commit; missing
 evidence is unverified. AI attribution is not a review or an approval.
 

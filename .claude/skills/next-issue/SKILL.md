@@ -56,7 +56,7 @@ Done at the first issue that meets all four, or when the list is exhausted. When
 - **Selected**: number, title, and one line on why it is actionable.
 - **Skipped**: every earlier issue, each with its reason and evidence (PR number, blocker, or quoted condition).
 - **Recommended model** from the issue. If it says "Maintainer to confirm", say to keep the current model.
-- **Needs**: anything the maintainer should have ready, such as Docker for `just ci-local`.
+- **Needs**: anything the maintainer should have ready, such as a Windows machine or a second device on the network.
 
 If nothing is actionable, give the skipped list and stop. In check mode, stop here.
 
