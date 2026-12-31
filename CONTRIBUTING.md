@@ -143,6 +143,26 @@ The reason distinguishes a forced full gate (`NETSPEED_FULL_GATE=1`), a missing 
 gate-defining files (named), and the `empty`, `docs`, `tooling` and `fast` routes. A full route is
 never downgraded: anything the hook cannot classify runs `just ci-local`.
 
+### The disk space check
+
+Before their first stage, `just qa`, `just qa-full` and `just ci-local` check the free space on the
+volume that holds the Cargo target directory, including a custom one. With too little, they stop and
+print the space available, the space needed and how to free some. The check never deletes anything,
+and single-stage commands such as `just lint` skip it. If the free space cannot be read, the gate
+prints a warning and continues.
+
+| Gate | Added by a cold run | Free space needed |
+|---|---|---|
+| `just qa` | 3.8 GiB | 6 GiB |
+| `just qa-full`, `just ci-local` | 6.3 GiB, including the benchmark | 10 GiB |
+
+Measured on macOS arm64 with Rust 1.101 (2026-12-29), the full gate through `just qa-full`; the space
+needed is about 1.6 times that. The check does not cover the disk that Docker uses for the Ubuntu
+jobs. It also reads only one volume: the benchmark always builds in the checkout's own `target/`, and
+so does packaging when only a Cargo configuration file sets the target directory. A warm target
+directory needs less, so set `NETSPEED_MIN_FREE_GIB=<whole number>` to use another threshold for either gate, for
+example `NETSPEED_MIN_FREE_GIB=2 just qa`. `0` never stops the gate.
+
 ### The benchmark comparison
 
 The full gate measures the candidate against one reference commit (`scripts/bench-compare.sh`) and

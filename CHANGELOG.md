@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- For contributors: `just qa`, `just qa-full` and `just ci-local` now stop before their first stage when
+  the volume with the Cargo target directory has too little free space, instead of failing minutes later.
+  `NETSPEED_MIN_FREE_GIB` overrides the threshold (#347).
+
 ### Fixed
 
 - A config file that is there but cannot be read now stops the run with exit code 65, strict or not,

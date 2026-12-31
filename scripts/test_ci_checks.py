@@ -2,6 +2,7 @@
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -62,6 +63,171 @@ class PackagingTargetDirTests(unittest.TestCase):
         self.assertEqual(self.packaging_calls("publish", CARGO_TARGET_DIR="/custom"), [
             ("/custom/package-check", "publish --dry-run --locked"),
         ])
+
+
+GIB_IN_KIB = 1024 * 1024
+
+
+@unittest.skipIf(os.name == "nt", "the stub tools are shell scripts")
+class DiskSpaceTests(unittest.TestCase):
+    """The multi-stage gates stop before their first stage when the disk is too full (#347)."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve()
+        self.stages = self.root / "stages.log"
+        self.df_log = self.root / "df.log"
+        self.repo = self.root / "repo"
+        scripts = self.repo / "scripts"
+        scripts.mkdir(parents=True)
+        for name in ("ci-checks.sh", "stage-timer.sh"):
+            shutil.copy(SCRIPTS / name, scripts / name)
+        (scripts / "with-test-home.sh").write_text('exec "$@"\n')
+        for name in ("check-generated-docs.sh", "bench-compare.sh"):
+            (scripts / name).write_text(f'echo "{name}" >> "$STAGE_LOG"\n')
+        bin_dir = self.root / "bin"
+        bin_dir.mkdir()
+        # Finding the target directory is part of the check, so `cargo metadata` is not a stage.
+        stubs = {
+            "cargo": 'if [ "$1" = metadata ]; then\n'
+                     '  [ -n "${STUB_TARGET_DIR:-}" ] || exit 101\n'
+                     '  printf \'{"target_directory":"%s"}\' "$STUB_TARGET_DIR"; exit 0\nfi\n',
+            "python3": f'if [ "$1" = -c ]; then exec "{sys.executable}" "$@"; fi\n',
+            "actionlint": "", "shellcheck": "", "rustup": "",
+        }
+        for name, body in stubs.items():
+            stubs[name] = f'{body}echo "{name} $*" >> "$STAGE_LOG"\n'
+        stubs["df"] = (
+            'for last; do :; done\necho "$last" >> "$DF_LOG"\n'
+            '[ -n "${STUB_FREE_KIB:-}" ] || { echo "df: cannot read" >&2; exit 1; }\n'
+            'echo "Filesystem 1024-blocks Used Available Capacity Mounted on"\n'
+            'echo "${STUB_FILESYSTEM:-/dev/disk1} ${STUB_TOTAL_KIB:-999999999} 1 $STUB_FREE_KIB 85% ${STUB_MOUNT:-/}"\n'
+        )
+        for name, body in stubs.items():
+            (bin_dir / name).write_text(f"#!/bin/sh\n{body}")
+            (bin_dir / name).chmod(0o755)
+        dropped = ("GIT_", "NETSPEED_", "CARGO_TARGET_DIR")
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith(dropped)}
+        self.env.update(PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+                        STAGE_LOG=str(self.stages), DF_LOG=str(self.df_log))
+        subprocess.run(["git", "init", "-q", str(self.repo)], env=self.env, check=True)
+
+    def gate(self, gate, free_gib=None, **env):
+        if free_gib is not None:
+            env["STUB_FREE_KIB"] = str(int(free_gib * GIB_IN_KIB))
+        return subprocess.run(["bash", "scripts/ci-checks.sh", gate], cwd=self.repo,
+                              env={**self.env, **env}, capture_output=True, text=True)
+
+    def assert_no_stage_ran(self):
+        self.assertFalse(self.stages.exists(), self.stages.exists() and self.stages.read_text())
+
+    def test_too_little_space_stops_before_any_stage(self):
+        for gate in ("qa", "full"):
+            with self.subTest(gate=gate):
+                result = self.gate(gate, free_gib=1.5)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertRegex(result.stderr, r"1\.5 GiB available")
+                self.assertRegex(result.stderr, r"\d+ GiB needed")
+                self.assertIn("cargo clean", result.stderr)
+                self.assert_no_stage_ran()
+
+    def test_enough_space_runs_every_stage_without_a_message(self):
+        for gate, last_stage in (("qa", "cargo test --locked --doc"), ("full", "bench-compare.sh")):
+            with self.subTest(gate=gate):
+                self.stages.unlink(missing_ok=True)
+                result = self.gate(gate, free_gib=5000)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(self.stages.read_text().splitlines()[-1], last_stage)
+                self.assertNotIn("disk space", result.stderr)
+
+    def test_the_full_gate_needs_more_space_than_qa(self):
+        for gate, needed in (("qa", 6), ("full", 10)):
+            with self.subTest(gate=gate):
+                self.stages.unlink(missing_ok=True)
+                result = self.gate(gate, free_gib=needed - 0.1)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn(f"{needed} GiB needed", result.stderr)
+                self.assert_no_stage_ran()
+                self.assertEqual(self.gate(gate, free_gib=needed).returncode, 0)
+
+    def test_the_override_replaces_the_threshold_of_every_gate(self):
+        for gate in ("qa", "full"):
+            with self.subTest(gate=gate, override="lower"):
+                self.stages.unlink(missing_ok=True)
+                result = self.gate(gate, free_gib=1.5, NETSPEED_MIN_FREE_GIB="1")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("actionlint", self.stages.read_text())
+                self.assertNotIn("Not enough disk space", result.stderr)
+            with self.subTest(gate=gate, override="higher"):
+                self.stages.unlink()
+                result = self.gate(gate, free_gib=5000, NETSPEED_MIN_FREE_GIB="6000")
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn("6000 GiB needed", result.stderr)
+                self.assert_no_stage_ran()
+
+    def test_an_override_that_is_not_a_whole_number_is_an_error(self):
+        for value in ("5.5", "10GB", "-1", "x[$(touch pwned)]"):
+            with self.subTest(value=value):
+                result = self.gate("qa", free_gib=5000, NETSPEED_MIN_FREE_GIB=value)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn("NETSPEED_MIN_FREE_GIB", result.stderr)
+                self.assert_no_stage_ran()
+
+    def test_an_override_with_a_leading_zero_is_decimal(self):
+        self.assertIn("8 GiB needed", self.gate("qa", 1, NETSPEED_MIN_FREE_GIB="08").stderr)
+
+    def test_unreadable_free_space_warns_once_and_continues(self):
+        for gate in ("qa", "full"):
+            with self.subTest(gate=gate):
+                self.stages.unlink(missing_ok=True)
+                result = self.gate(gate)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stderr.count("could not read the free disk space"), 1)
+                self.assertIn("actionlint", self.stages.read_text())
+
+    def test_unexpected_df_output_counts_as_unreadable(self):
+        result = self.gate("qa", STUB_FREE_KIB="unknown")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("could not read the free disk space", result.stderr)
+
+    def test_a_file_system_without_a_size_counts_as_unreadable(self):
+        # What macOS prints for an automount point: "map auto_home 0 0 0 100% /System/Volumes/Data/home".
+        result = self.gate("qa", free_gib=0, STUB_TOTAL_KIB="0", STUB_FILESYSTEM="map auto_home")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("could not read the free disk space", result.stderr)
+
+    def test_names_with_spaces_and_numbers_are_read_correctly(self):
+        for env in ({"STUB_FILESYSTEM": "//nas/My 90% Share 7 7 7"}, {"STUB_MOUNT": "/Volumes/Old 7 90% full"}):
+            with self.subTest(**env):
+                self.assertIn("1.5 GiB available", self.gate("qa", free_gib=1.5, **env).stderr)
+
+    def test_the_available_space_is_never_rounded_up_to_the_space_needed(self):
+        self.assertIn("5.9 GiB available, 6 GiB needed", self.gate("qa", free_gib=5.98).stderr)
+
+    def test_checks_the_volume_of_the_target_directory(self):
+        custom = self.root / "other volume"
+        custom.mkdir()
+        for name, env, expected in (
+            ("default", {}, self.repo),
+            ("environment", {"CARGO_TARGET_DIR": str(custom)}, custom),
+            ("not created yet", {"CARGO_TARGET_DIR": str(custom / "a/b")}, custom),
+            ("leading dash", {"CARGO_TARGET_DIR": "-x/y"}, self.repo),
+            ("relative", {"CARGO_TARGET_DIR": "../other volume/a"}, custom),
+            ("Cargo configuration", {"STUB_TARGET_DIR": str(custom / "from-config")}, custom),
+        ):
+            with self.subTest(name):
+                self.df_log.unlink(missing_ok=True)
+                self.gate("qa", free_gib=1, **env)
+                checked = self.df_log.read_text().splitlines()
+                self.assertEqual([(self.repo / path).resolve() for path in checked], [expected])
+
+    def test_single_stage_commands_do_not_check(self):
+        for stage in ("test", "socket", "lint", "quality", "workflows", "msrv", "build", "coverage", "publish"):
+            with self.subTest(stage=stage):
+                result = self.gate(stage, free_gib=0)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertFalse(self.df_log.exists())
 
 
 if __name__ == "__main__":
