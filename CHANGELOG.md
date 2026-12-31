@@ -33,6 +33,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- With `--protocol raw`, a connection that breaks or that the server closes during the test is now
+  reported as a failed stream, as over HTTP: a warning with the cause, `N of M streams failed` in
+  `phases.download.reason` or `phases.upload.reason`, and exit code 69 when every stream fails. Before,
+  the shortened test looked like a normal result. A raw upload whose first data the server never confirms
+  now also exits with 69 instead of 65 (#356).
+- **Methodology 2.1.0:** a download or upload with a failed stream now has `low` confidence, over HTTP
+  too. It could be `high` before. How speeds and grades are calculated is unchanged, so results stay
+  comparable with 2.0.0 (#356).
 - A long HTTP download test, such as `--duration 20s`, no longer fails on a slow link while data is still
   arriving. `--timeout` (default 10 seconds) limited the whole download of each test file; in the download
   test it now limits only how long the server may send nothing. A download that stalls that long still

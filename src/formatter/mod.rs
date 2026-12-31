@@ -988,7 +988,7 @@ mod tests {
     fn csv_fixture_preserves_fields_units_and_legacy_header_behavior() {
         let result = make_test_result();
         let header = "server_id,sponsor,server_name,timestamp,distance,ping,jitter,packet_loss,download,download_peak,upload,upload_peak,ip_address,methodology_version\n";
-        let row = "1,Test ISP,Test,2026-01-01T00:00:00Z,10.0,15.0,1.5,0.0,100000000.0,120000000.0,50000000.0,60000000.0,192.168.1.100,2.0.0\n";
+        let row = "1,Test ISP,Test,2026-01-01T00:00:00Z,10.0,15.0,1.5,0.0,100000000.0,120000000.0,50000000.0,60000000.0,192.168.1.100,2.1.0\n";
         for explicit_header in [false, true] {
             let mut output = Vec::new();
             write_csv(&result, ',', explicit_header, &mut output).unwrap();

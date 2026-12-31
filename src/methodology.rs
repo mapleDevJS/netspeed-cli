@@ -21,7 +21,7 @@
 //! change in both that document's history table and `CHANGELOG.md`.
 
 /// Current measurement methodology version.
-pub const METHODOLOGY_VERSION: &str = "2.0.0";
+pub const METHODOLOGY_VERSION: &str = "2.1.0";
 
 /// Methodology version of results that carry no recorded version.
 ///
