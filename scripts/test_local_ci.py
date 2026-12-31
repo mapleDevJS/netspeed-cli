@@ -11,6 +11,12 @@ import unittest
 HOOK = Path(__file__).with_name("pre-push.sh").resolve()
 
 
+def workflow_job(name, job):
+    """The body of one job in a workflow file."""
+    workflow = (HOOK.parent.parent / ".github" / "workflows" / name).read_text()
+    return re.search(rf"^  {job}:\n(.*?)(?=^ {{0,2}}\S|\Z)", workflow, re.MULTILINE | re.DOTALL).group(1)
+
+
 class WorkflowTriggerPolicyTests(unittest.TestCase):
     def test_only_release_tags_and_the_light_test_workflow_start_automatically(self):
         workflows = HOOK.parent.parent / ".github" / "workflows"
@@ -36,14 +42,14 @@ class WorkflowTriggerPolicyTests(unittest.TestCase):
     def test_pull_requests_run_every_ubuntu_check_the_local_gate_leaves_out(self):
         """`just ci-local` runs on the developer's own system only, so these must run hosted (#186)."""
         workflow = (HOOK.parent.parent / ".github" / "workflows" / "tests.yml").read_text()
+        workflow = workflow.replace(workflow_job("tests.yml", "windows"), "")
         ran = re.findall(r"^\s+(?:run: )?bash scripts/ci-checks\.sh (\w+)$", workflow, re.MULTILINE)
         # `quality` includes lint, documentation, packaging, all script tests and cargo deny.
         self.assertEqual(sorted(ran), ["build", "msrv", "publish", "quality", "socket", "test", "workflows"])
 
     def test_pull_requests_run_the_tests_on_linux_arm64(self):
         """Linux arm64 is released, and no other automatic check runs the tests on it (#381)."""
-        workflow = (HOOK.parent.parent / ".github" / "workflows" / "tests.yml").read_text()
-        job = re.search(r"^  test:\n(.*?)(?=^ {0,2}\S|\Z)", workflow, re.MULTILINE | re.DOTALL).group(1)
+        job = workflow_job("tests.yml", "test")
         self.assertIn("    name: Test (${{ matrix.os }})\n", job)
         self.assertIn("    runs-on: ${{ matrix.os }}\n", job)
         self.assertIn("      fail-fast: false\n", job)
@@ -51,6 +57,33 @@ class WorkflowTriggerPolicyTests(unittest.TestCase):
         self.assertNotRegex(job, r"(?m)^\s+(?:- )?(?:if|needs|exclude|continue-on-error):")
         ran = re.findall(r"^\s+run: bash scripts/ci-checks\.sh (\w+)$", job, re.MULTILINE)
         self.assertEqual(ran, ["test", "socket", "build"])
+
+
+    def test_pushes_to_develop_run_the_tests_on_windows_and_pull_requests_do_not(self):
+        """A test that cannot pass on Windows is found on `develop`, not at the release (#367)."""
+        job = workflow_job("tests.yml", "windows")
+        self.assertIn("    runs-on: windows-latest\n", job)
+        self.assertEqual(re.findall(r"^    if: (.+)$", job, re.MULTILINE), [
+            "github.event_name == 'workflow_dispatch' || "
+            "(github.event_name == 'push' && github.ref == 'refs/heads/develop')"])
+        self.assertNotRegex(job, r"(?m)^\s+(?:- )?(?:needs|continue-on-error):")
+        # Only the job itself is conditional: no step can be switched off.
+        self.assertNotRegex(job, r"(?m)^(?:      - |        )if:")
+        self.assertIn('      NETSPEED_NO_FAIL_FAST: "1"\n', job)
+        ran = re.findall(r"^\s+run: bash scripts/ci-checks\.sh (\w+)$", job, re.MULTILINE)
+        self.assertEqual(ran, ["test"])
+
+    def test_a_newer_push_to_develop_does_not_cancel_an_older_commit(self):
+        """Each commit on `develop` keeps its own result (#367)."""
+        workflow = (HOOK.parent.parent / ".github" / "workflows" / "tests.yml").read_text()
+        self.assertIn(
+            "  group: ${{ github.workflow }}-${{ github.event_name == 'push' && "
+            "github.ref == 'refs/heads/develop' && github.sha || github.ref }}\n", workflow)
+
+    def test_one_platform_failing_in_ci_does_not_cancel_the_others(self):
+        job = workflow_job("ci.yml", "test")
+        self.assertIn("      fail-fast: false\n", job)
+        self.assertIn("        os: [ubuntu-latest, macos-latest, windows-latest]\n", job)
 
 
 class LocalCiHookTests(unittest.TestCase):

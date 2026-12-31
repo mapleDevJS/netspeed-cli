@@ -56,6 +56,11 @@ gh pr create --base main --head develop \
 
 ### 2. Start the Release Workflow
 
+Before preparing a release, check that `Test (windows-latest)` passed on the `develop` commit being
+released. A push to `develop` runs the regular tests on Windows, which pull requests do not; macOS and
+the full platform matrix are tested by `ci.yml`, started by hand in step 3
+([which platforms run when](CONTRIBUTING.md#which-checks-cover-what)).
+
 Run the canonical release workflow from `main`:
 
 ```bash

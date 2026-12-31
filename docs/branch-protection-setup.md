@@ -31,6 +31,7 @@ manual workflow and the other `workflow_dispatch` workflows do not, so requiring
 | Check | Comes from | Runs on |
 |---|---|---|
 | `Test (ubuntu-latest)`, `Test (ubuntu-24.04-arm)`, `Quality (ubuntu-latest)` | `.github/workflows/tests.yml` | Pushes and PRs to `develop` and `main` |
+| `Test (windows-latest)`: do not require it | `.github/workflows/tests.yml` | Pushes to `develop` and manual dispatch; skipped on PRs |
 | `license/cla` | CLA Assistant app | Every PR |
 | `Analyze (rust)`, `Analyze (actions)`, `Analyze (python)`, `Analyze (ruby)` | CodeQL default setup | Every PR |
 

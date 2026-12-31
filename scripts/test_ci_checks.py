@@ -262,5 +262,34 @@ class DiskSpaceTests(StubGateTestCase):
                 self.assertFalse(self.df_log.exists())
 
 
+@unittest.skipIf(os.name == "nt", "the stub tools are shell scripts")
+class NoFailFastTests(StubGateTestCase):
+    """The hosted Windows run has to show every failure at once (#367)."""
+
+    def failing_test_stage(self, **env):
+        """Run `test` with a cargo whose every test run fails, and return the cargo calls."""
+        (self.root / "bin" / "cargo").write_text('#!/bin/sh\necho "cargo $*" >> "$STAGE_LOG"\nexit 101\n')
+        result = self.gate("test", **env)
+        self.assertEqual(result.returncode, 101, result.stderr)
+        return self.stages.read_text().splitlines()
+
+    def test_every_test_binary_of_both_crates_runs_after_a_failure(self):
+        self.assertEqual(self.failing_test_stage(NETSPEED_NO_FAIL_FAST="1"), [
+            "cargo test --locked --verbose --no-fail-fast",
+            "cargo test --locked -p netspeed-probe --verbose --no-fail-fast",
+        ])
+
+    def test_a_failure_in_one_crate_fails_the_stage(self):
+        for failing, pattern in (("netspeed-cli", '*netspeed-probe*) exit 0 ;; *) exit 101'),
+                                 ("netspeed-probe", '*netspeed-probe*) exit 101 ;; *) exit 0')):
+            with self.subTest(failing=failing):
+                (self.root / "bin" / "cargo").write_text(f'#!/bin/sh\ncase "$*" in {pattern} ;; esac\n')
+                result = self.gate("test", NETSPEED_NO_FAIL_FAST="1")
+                self.assertEqual(result.returncode, 101, result.stderr)
+
+    def test_without_the_setting_the_first_failure_stops_the_stage(self):
+        self.assertEqual(self.failing_test_stage(), ["cargo test --locked --verbose"])
+
+
 if __name__ == "__main__":
     unittest.main()

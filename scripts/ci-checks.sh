@@ -59,8 +59,19 @@ fi
 package_target_dir="${CARGO_TARGET_DIR:-target}/package-check"
 case "${1:-qa}" in
   test)
-    t test bash scripts/with-test-home.sh cargo test --locked --verbose
-    t test-probe bash scripts/with-test-home.sh cargo test --locked -p netspeed-probe --verbose
+    # NETSPEED_NO_FAIL_FAST=1 runs every test binary of both crates and then fails, so one hosted
+    # run shows every failure (#367).
+    fail_fast_args=()
+    if [[ "${NETSPEED_NO_FAIL_FAST:-0}" == 1 ]]; then
+      fail_fast_args=(--no-fail-fast)
+    fi
+    status=0
+    t test bash scripts/with-test-home.sh cargo test --locked --verbose \
+      ${fail_fast_args[@]+"${fail_fast_args[@]}"} || status=$?
+    [[ "$status" == 0 || ${#fail_fast_args[@]} -gt 0 ]] || exit "$status"
+    t test-probe bash scripts/with-test-home.sh cargo test --locked -p netspeed-probe --verbose \
+      ${fail_fast_args[@]+"${fail_fast_args[@]}"} || status=$?
+    exit "$status"
     ;;
   socket)
     t socket-lib bash scripts/with-test-home.sh cargo test --locked --lib socket_regression -- --ignored

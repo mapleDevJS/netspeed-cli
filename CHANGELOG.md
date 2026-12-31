@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   connections or on every Nth (`--every`). Without options it answers as before (#427).
 - For contributors: `tests.yml` now also runs the regular tests, socket tests and release build on Linux
   arm64 (`ubuntu-24.04-arm`) for every pull request (#381).
+- For contributors: `tests.yml` now runs the regular tests on Windows for every push to `develop`, and
+  a failing test does not stop the other test binaries. Pull requests do not wait for it. In `ci.yml`, a failure on one
+  platform no longer cancels the others (#367).
 
 ### Changed
 

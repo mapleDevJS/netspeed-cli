@@ -49,7 +49,7 @@ just install-hooks   # Install the Git hooks
 netspeed-cli         # Run speed test
 ```
 
-On a PR, the only repo workflow that runs is `tests.yml`: every native check on Ubuntu except coverage and benchmarks, plus the tests and release build on Linux arm64. It is the only Ubuntu evidence, because `just ci-local` covers your own system; confirm it passed on the exact head. CodeQL and the CLA check run from GitHub settings. `ci.yml` (macOS, Windows, the full quality gate, benchmarks) is started manually, so record its checks as NOT RUN unless a run exists for the exact head.
+On a PR, the only repo workflow that runs is `tests.yml`: every native check on Ubuntu except coverage and benchmarks, plus the tests and release build on Linux arm64. It is the only Ubuntu evidence, because `just ci-local` covers your own system; confirm it passed on the exact head. A push to `develop` also runs `tests.yml`, which then adds the regular tests on Windows; a PR does not run them, so record Windows as NOT RUN unless a run exists for the exact head, and check the result on the `develop` commit after a merge. CodeQL and the CLA check run from GitHub settings. `ci.yml` (macOS, Windows, the full quality gate, benchmarks) is started manually, before a release at the latest, so record its checks as NOT RUN unless a run exists for the exact head.
 
 ## Git Hooks
 

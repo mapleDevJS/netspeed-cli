@@ -114,7 +114,8 @@ The hook picks the gate from what the push changed (`scripts/push-scope.sh`):
 The fast gate is what must hold for every push to `develop`: formatting, clippy, docs, package and
 generated-doc checks, README check, script tests, `cargo deny`, regular and socket tests, a release
 build and the MSRV check. Hosted `tests.yml` repeats them on Ubuntu, with the publication dry run, for
-pull requests and for pushes to `develop` and `main`.
+pull requests and for pushes to `develop` and `main`. A push to `develop` also runs the regular tests
+on Windows, described [below](#which-checks-cover-what).
 Coverage (83% lines), the local publication dry run and the benchmark comparison are not run on push; run `just ci-local` on the candidate commit before opening or merging
 a PR (the verification record in [review-policy](docs/review-policy.md)) and before a release.
 Settle open review questions first: any new commit needs a new run.
@@ -158,7 +159,26 @@ never downgraded: anything the hook cannot classify runs `just ci-local`.
 On macOS or Windows, `tests.yml` is therefore the only Ubuntu run before a merge, and a failure that
 happens only on Linux appears after the push instead of before it. `tests.yml` also runs the regular
 tests, socket tests and release build natively on Linux arm64 (`ubuntu-24.04-arm`); its other checks
-run on x86-64 only. No automatic check tests the musl builds or the released binaries, which
+run on x86-64 only.
+
+Which platforms run when:
+
+| When | Hosted runs |
+|---|---|
+| Pull request into `develop` or `main` | `tests.yml` on Ubuntu x86-64 and arm64 |
+| Push to `develop` | The same, plus the regular tests on Windows (`Test (windows-latest)`) |
+| Push to `main` | `tests.yml` on Ubuntu x86-64 and arm64 |
+| Before a release | `ci.yml`, started by hand: Ubuntu, macOS and Windows |
+| Release tag | `release.yml` builds the released binaries, including macOS and Windows |
+
+The Windows job runs after the merge, so no pull request waits for it, and a failure shows on the
+`develop` commit. A newer push does not cancel the run of an older `develop` commit. It sets
+`NETSPEED_NO_FAIL_FAST=1`, so a failing test does not stop `scripts/ci-checks.sh test` from running
+the other test binaries and the second crate. A compile error still stops all tests of its crate. It runs no socket tests and no release build. To run it on a branch before merging, use
+`gh workflow run tests.yml --ref <branch>`. In `ci.yml`, a failure on one platform no longer cancels
+the others.
+
+No automatic check tests the musl builds or the released binaries, which
 `release.yml` builds separately.
 
 ### The disk space check
@@ -277,7 +297,8 @@ checking x86 Linux on Apple Silicon. Containers approximate GitHub runners;
 local success does not replace exact-commit GitHub release validation.
 
 The checked-in `tests.yml` workflow targets pushes and PRs for `develop` and
-`main` and runs the Ubuntu checks [listed above](#which-checks-cover-what). Confirm that a check actually ran
+`main` and runs the Ubuntu checks [listed above](#which-checks-cover-what), plus the Windows tests on
+pushes to `develop`. Confirm that a check actually ran
 on the PR before recording it as passed. It does not replace the full local
 gate, managed CodeQL, or the manually dispatched release matrix. Dependency
 updates are managed by Dependabot. Use `just release-sync` to check release
@@ -286,8 +307,9 @@ channel drift.
 Release publishing retains its manual preparation and tag-triggered publication,
 including successful exact-commit validation. `ci.yml` is available for explicit
 manual platform checks and `act`; it never runs automatically. The local gate
-covers the native host only; Windows requires a Windows machine or an
-explicit manual matrix run. Local success does not establish Windows acceptance.
+covers the native host only; Windows is tested automatically only after a push to `develop`, and before
+that needs a Windows machine or an explicit manual run. Local success does not establish Windows
+acceptance.
 
 Hooks remain bypassable and require the developer machine to be available.
 Default-setup CodeQL is still enabled in GitHub settings and can trigger
