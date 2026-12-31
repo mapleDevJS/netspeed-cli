@@ -294,12 +294,12 @@ where
 
     // Calculate percentile-based metrics from speed samples. Warm-up bytes
     // are never recorded, so speed_samples contains measurement intervals only.
-    let (median_bps, p90_bps, sustained_bps, sample_count, mut confidence) =
-        calculate_percentile_metrics(&bw_result.speed_samples, bw_result.termination_reason);
-    // After a stream breaks, the samples no longer describe the configured number of streams.
-    if bw_result.failed_streams > 0 {
-        confidence = Confidence::Low;
-    }
+    let (median_bps, p90_bps, sustained_bps, sample_count, confidence) =
+        calculate_percentile_metrics(
+            &bw_result.speed_samples,
+            bw_result.termination_reason,
+            bw_result.failed_streams,
+        );
 
     Ok(TestRunResult {
         avg_bps: bw_result.avg_bps,
@@ -334,10 +334,12 @@ where
 ///    tail and reads well above what the phase delivered (issue #135).
 /// 4. Fewer than 5 samples cannot support trimming: sustained falls back to
 ///    the median and confidence is Low. Confidence is also Low when the byte
-///    cap ended the phase (`MaxBytes`) or fewer than 10 samples are available.
+///    cap ended the phase (`MaxBytes`), fewer than 10 samples are available, or
+///    a stream failed: the samples then cover fewer streams than configured.
 fn calculate_percentile_metrics(
     samples: &[f64],
     termination_reason: TerminationReason,
+    failed_streams: usize,
 ) -> (f64, f64, f64, usize, Confidence) {
     let sample_count = samples.len();
     if sample_count == 0 {
@@ -362,7 +364,10 @@ fn calculate_percentile_metrics(
         median_bps
     };
 
-    let confidence = if sample_count >= 10 && termination_reason != TerminationReason::MaxBytes {
+    let confidence = if sample_count >= 10
+        && termination_reason != TerminationReason::MaxBytes
+        && failed_streams == 0
+    {
         Confidence::High
     } else {
         Confidence::Low
@@ -542,7 +547,7 @@ mod tests {
     #[test]
     fn percentile_metrics_empty_samples() {
         let (median, p90, sustained, count, confidence) =
-            calculate_percentile_metrics(&[], TerminationReason::Duration);
+            calculate_percentile_metrics(&[], TerminationReason::Duration, 0);
         assert_eq!((median, p90, sustained, count), (0.0, 0.0, 0.0, 0));
         assert_eq!(confidence, Confidence::Low);
     }
@@ -552,6 +557,7 @@ mod tests {
         let (median, p90, sustained, count, confidence) = calculate_percentile_metrics(
             &[0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
             TerminationReason::Duration,
+            0,
         );
         assert_eq!((median, p90, sustained), (0.0, 0.0, 0.0));
         assert_eq!(count, 6);
@@ -562,7 +568,7 @@ mod tests {
     fn percentile_metrics_fewer_than_five_falls_back_to_median() {
         let samples = [10.0, 20.0, 30.0, 40.0];
         let (median, _p90, sustained, count, confidence) =
-            calculate_percentile_metrics(&samples, TerminationReason::Duration);
+            calculate_percentile_metrics(&samples, TerminationReason::Duration, 0);
         assert_eq!(median, 30.0);
         assert_eq!(sustained, median);
         assert_eq!(count, 4);
@@ -573,7 +579,7 @@ mod tests {
     fn percentile_metrics_capped_run_has_low_confidence() {
         let samples: Vec<f64> = (0..20).map(|i| 100.0 + i as f64).collect();
         let (_median, _p90, _sustained, count, confidence) =
-            calculate_percentile_metrics(&samples, TerminationReason::MaxBytes);
+            calculate_percentile_metrics(&samples, TerminationReason::MaxBytes, 0);
         assert_eq!(count, 20);
         assert_eq!(confidence, Confidence::Low);
     }
@@ -588,7 +594,7 @@ mod tests {
         let mut samples: Vec<f64> = (1..=10).map(|i| i as f64 * 10.0).collect();
         samples[9] = 10_000.0; // burst spike in top band
         let (median, p90, sustained, _count, confidence) =
-            calculate_percentile_metrics(&samples, TerminationReason::Duration);
+            calculate_percentile_metrics(&samples, TerminationReason::Duration, 0);
         assert_eq!(median, 60.0);
         assert_eq!(p90, 90.0);
         assert_eq!(sustained, 70.0);
@@ -603,7 +609,7 @@ mod tests {
             0.0, 20.0, 40.0, 60.0, 80.0, 100.0, 110.0, 120.0, 130.0, 140.0, 150.0, 200.0,
         ];
         let (median, p90, sustained, count, confidence) =
-            calculate_percentile_metrics(&samples, TerminationReason::Duration);
+            calculate_percentile_metrics(&samples, TerminationReason::Duration, 0);
         assert_eq!((median, p90, sustained, count), (110.0, 150.0, 120.0, 12));
         assert_eq!(confidence, Confidence::High);
     }
@@ -617,7 +623,7 @@ mod tests {
             .map(|i| if i % 5 == 4 { 3_000.0 } else { 1_000.0 })
             .collect();
         let (_median, p90, sustained, _count, _confidence) =
-            calculate_percentile_metrics(&samples, TerminationReason::Duration);
+            calculate_percentile_metrics(&samples, TerminationReason::Duration, 0);
         assert_eq!(p90, 3_000.0);
         assert_eq!(sustained, 1_000.0);
     }
@@ -626,7 +632,7 @@ mod tests {
     fn percentile_metrics_sustained_tracks_a_steady_series() {
         let steady: Vec<f64> = (0..40).map(|i| 1_000.0 + f64::from(i % 5)).collect();
         let (_median, _p90, sustained, _count, _confidence) =
-            calculate_percentile_metrics(&steady, TerminationReason::Duration);
+            calculate_percentile_metrics(&steady, TerminationReason::Duration, 0);
         assert!(
             (1_000.0..=1_004.0).contains(&sustained),
             "sustained={sustained}"
@@ -639,7 +645,7 @@ mod tests {
             0.0, 0.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0,
         ];
         let (median, p90, sustained, count, _confidence) =
-            calculate_percentile_metrics(&samples, TerminationReason::Duration);
+            calculate_percentile_metrics(&samples, TerminationReason::Duration, 0);
         assert_eq!(count, 10);
         assert_eq!(median, 100.0);
         assert_eq!(p90, 100.0);
