@@ -33,6 +33,13 @@ class WorkflowTriggerPolicyTests(unittest.TestCase):
                     self.assertNotIn("pull_request_target", block)
                     self.assertNotIn("schedule", block)
 
+    def test_pull_requests_run_every_ubuntu_check_the_local_gate_leaves_out(self):
+        """`just ci-local` runs on the developer's own system only, so these must run hosted (#186)."""
+        workflow = (HOOK.parent.parent / ".github" / "workflows" / "tests.yml").read_text()
+        ran = re.findall(r"^\s+(?:run: )?bash scripts/ci-checks\.sh (\w+)$", workflow, re.MULTILINE)
+        # `quality` includes lint, documentation, packaging, all script tests and cargo deny.
+        self.assertEqual(sorted(ran), ["build", "msrv", "publish", "quality", "socket", "test", "workflows"])
+
 
 class LocalCiHookTests(unittest.TestCase):
     def setUp(self):

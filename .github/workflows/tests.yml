@@ -29,16 +29,14 @@ jobs:
         uses: Swatinem/rust-cache@770a4141d216c808f6a0edd5ce7e70f2a7731e2f # v2
       - name: Run tests
         run: bash scripts/ci-checks.sh test
-      - name: Check documentation against the CLI
-        run: |
-          cargo build --locked
-          python3 scripts/check_readme.py --skip-crate
-          python3 -m unittest discover -s scripts -p 'test_check_readme.py'
-          python3 -m unittest discover -s scripts -p 'test_release*.py'
-          python3 scripts/check_doc_links.py docs/*.md CONTRIBUTING.md GLOSSARY.md SECURITY.md CHANGELOG.md
+      - name: Run socket integration tests
+        run: bash scripts/ci-checks.sh socket
+      - name: Build release
+        run: bash scripts/ci-checks.sh build
 
-  lint:
-    name: Lint (ubuntu-latest)
+  # The only Ubuntu run of these checks before a merge: `just ci-local` covers the developer's own system.
+  quality:
+    name: Quality (ubuntu-latest)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -48,5 +46,21 @@ jobs:
           components: clippy, rustfmt
       - name: Cache dependencies
         uses: Swatinem/rust-cache@770a4141d216c808f6a0edd5ce7e70f2a7731e2f # v2
-      - name: Check formatting and run clippy
-        run: bash scripts/ci-checks.sh lint
+      - name: Install quality tools
+        uses: taiki-e/install-action@bad5eddc21a2ff90971c4477b7ff723d0d0b0db6
+        with:
+          tool: cargo-deny,shellcheck
+      - name: Install workflow linter
+        run: bash scripts/install-actionlint.sh
+      - name: Validate workflows
+        run: bash scripts/ci-checks.sh workflows
+      - name: Run shared quality checks
+        run: bash scripts/ci-checks.sh quality
+      - name: Check relative documentation links
+        run: python3 scripts/check_doc_links.py docs/*.md CONTRIBUTING.md GLOSSARY.md SECURITY.md CHANGELOG.md
+      - name: Check crates.io publication package
+        run: bash scripts/ci-checks.sh publish
+      - name: Check minimum supported Rust version
+        run: |
+          rustup toolchain install 1.86 --profile minimal
+          bash scripts/ci-checks.sh msrv
