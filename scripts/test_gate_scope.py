@@ -166,6 +166,13 @@ class PushScopeTest(unittest.TestCase):
         self.repo.commit("scorecard workflow")
         self.assertEqual(self.scope(), "tooling")
 
+    def test_scripts_no_local_gate_runs_are_tooling(self):
+        # The local gates only lint and unit-test them (#186).
+        for name in ("act-local.sh", "install-actionlint.sh"):
+            self.repo.write(f"scripts/{name}", "x\n")
+        self.repo.commit("runner scripts")
+        self.assertEqual(self.scope(), "tooling")
+
     def test_tooling_plus_docs_is_tooling(self):
         self.repo.write("scripts/prepare-release.py", "print(1)\n")
         self.repo.write("docs/guide.md", "guide v2\n")
@@ -195,7 +202,6 @@ class PushScopeTest(unittest.TestCase):
             "scripts/ci-checks.sh",
             "scripts/pre-push.sh",
             "scripts/push-scope.sh",
-            "scripts/act-local.sh",
             "scripts/bench-compare.sh",
             "scripts/install-hooks.sh",
             "scripts/with-test-home.sh",

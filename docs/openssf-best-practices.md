@@ -65,7 +65,7 @@ needs a check I could not make; **Owner** = attestation only the maintainer can 
 |---|---|---|
 | `build`, `build_common_tools`, `build_floss_tools` | Met | `cargo build`, `Justfile`; Cargo is FLOSS |
 | `test`, `test_invocation` | Met | `cargo test`, `just qa`; about 1,200 `#[test]` attributes in `src/` and `tests/` (counted with `rg`) |
-| `test_most`, `test_continuous_integration` | Met (suggested) | Coverage gate of 83% lines in `scripts/ci-checks.sh`; `just ci-local`; since #173, `tests.yml` runs `cargo test` on Ubuntu for every push and pull request to `develop` and `main`. The full gate stays local (`just ci-local`) and `ci.yml` stays manual |
+| `test_most`, `test_continuous_integration` | Met (suggested) | Coverage gate of 83% lines in `scripts/ci-checks.sh`; `just ci-local`; since #173, `tests.yml` runs `cargo test` on Ubuntu for every push and pull request to `develop` and `main`, and since #186 the other Ubuntu checks too. Coverage and benchmarks stay local (`just ci-local`) and `ci.yml` stays manual |
 | `test_policy`, `tests_documented_added` | Met after this change | `CONTRIBUTING.md` now states tests are required with new functionality; the PR template already has the checkbox |
 | `tests_are_added` | **Verify** | Spot-check recent feature PRs (v0.15.0 dashboard change) for tests |
 | `warnings`, `warnings_fixed`, `warnings_strict` | Met | `cargo clippy --all-targets --all-features -- -D warnings`, `clippy.toml` |

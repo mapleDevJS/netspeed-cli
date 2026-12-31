@@ -55,21 +55,7 @@ jobs:
         with:
           tool: cargo-deny,shellcheck
       - name: Install workflow linter
-        run: |
-          set -euo pipefail
-          case "$(uname -m)" in
-            x86_64) arch=amd64 ;;
-            aarch64) arch=arm64 ;;
-            *) echo 'Unsupported Linux architecture' >&2; exit 1 ;;
-          esac
-          install_dir="$(mktemp -d)"
-          asset="actionlint_1.7.12_linux_${arch}.tar.gz"
-          release_url=https://github.com/rhysd/actionlint/releases/download/v1.7.12
-          curl -fsSL --retry 3 "$release_url/$asset" -o "$install_dir/$asset"
-          curl -fsSL --retry 3 "$release_url/actionlint_1.7.12_checksums.txt" -o "$install_dir/checksums.txt"
-          (cd "$install_dir" && sha256sum --ignore-missing -c checksums.txt)
-          tar -xzf "$install_dir/$asset" -C "$install_dir" actionlint
-          echo "$install_dir" >> "$GITHUB_PATH"
+        run: bash scripts/install-actionlint.sh
       - name: Validate workflows
         run: bash scripts/ci-checks.sh workflows
       - name: Run shared quality checks

@@ -23,7 +23,7 @@ test-socket:
 	cargo test --test probe_client_test -- --ignored --nocapture
 	cargo test -p netspeed-probe -- --ignored --nocapture
 
-# Run linter checks (formatting + clippy), the same stage as the PR lint job
+# Run linter checks (formatting + clippy), part of the PR quality job
 lint:
 	bash scripts/ci-checks.sh lint
 
@@ -55,16 +55,10 @@ qa:
 qa-full:
 	NETSPEED_ALLOW_DIRTY=1 bash scripts/ci-checks.sh full
 
-# Complete native and Linux checks. The pre-push hook runs it for gate-defining changes or NETSPEED_FULL_GATE=1; run it before merging.
+# Tool check, then the complete native gate; the hosted tests.yml covers Ubuntu. The pre-push hook runs it for gate-defining changes or NETSPEED_FULL_GATE=1; run it before opening a PR.
 ci-local:
-	#!/usr/bin/env bash
-	set -euo pipefail
-	export NETSPEED_TIMINGS_FILE="$(mktemp "${TMPDIR:-/tmp}/netspeed-timings.XXXXXX")"
-	trap 'bash scripts/stage-timer.sh report; rm -f "$NETSPEED_TIMINGS_FILE"' EXIT
 	bash scripts/check-local-ci-tools.sh
 	just qa-full
-	bash scripts/stage-timer.sh run act-test just act-test
-	bash scripts/stage-timer.sh run act-quality just act-quality
 
 # Light gate for pushes that only touch release/security tooling: lint, script tests, links.
 tooling-check: docs-check
@@ -83,11 +77,11 @@ bench-compare reference="":
 workflow-lint:
 	bash scripts/ci-checks.sh workflows
 
-# Execute only the Ubuntu test job. No release workflows or credentials.
+# On demand, not part of any gate: execute only the Ubuntu test job. No release workflows or credentials.
 act-test:
 	bash scripts/act-local.sh workflow_dispatch -W .github/workflows/ci.yml -j test --matrix os:ubuntu-latest -P ubuntu-latest=catthehacker/ubuntu:act-latest
 
-# Execute the Ubuntu quality job (requires Docker and network).
+# On demand, not part of any gate: execute the Ubuntu quality job (requires Docker and network).
 act-quality:
 	bash scripts/act-local.sh workflow_dispatch -W .github/workflows/ci.yml -j quality --env NETSPEED_ALLOW_DIRTY=1 -P ubuntu-latest=catthehacker/ubuntu:act-latest
 

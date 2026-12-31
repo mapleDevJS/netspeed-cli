@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fail before expensive checks when the local CI prerequisites are unavailable.
 set -euo pipefail
-for tool in just cargo rustup actionlint shellcheck python3 docker act; do
+for tool in just cargo rustup actionlint shellcheck python3; do
   if ! command -v "$tool" >/dev/null; then
     echo "Missing $tool; see CONTRIBUTING.md for local CI setup." >&2
     exit 1
@@ -21,9 +21,5 @@ llvm_root="$(rustup run stable rustc --print sysroot)"
 host="$(rustup run stable rustc -vV | sed -n 's/^host: //p')"
 if [[ ! -x "$llvm_root/lib/rustlib/$host/bin/llvm-profdata" ]]; then
   echo 'Install coverage tools: rustup component add llvm-tools-preview --toolchain stable' >&2
-  exit 1
-fi
-if ! docker info >/dev/null 2>&1; then
-  echo 'Start Docker (for example, colima start) before running just ci-local.' >&2
   exit 1
 fi

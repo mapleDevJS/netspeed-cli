@@ -63,8 +63,8 @@ cargo test --locked
 
 Run `cargo fmt --check` before opening a Rust PR. For socket integration tests,
 use `just test-socket`. A smoke test on your machine is useful, but does not
-replace the verification below. Docker and `act` are for full-gate validation,
-not prerequisites for cloning or building the project.
+replace the verification below. No gate needs Docker or `act`; they are only for
+[debugging workflows](#running-the-ubuntu-jobs-locally).
 
 ### Full local verification
 
@@ -76,9 +76,6 @@ brew install python just actionlint shellcheck
 cargo install cargo-deny cargo-llvm-cov --locked
 rustup toolchain install 1.86 --profile minimal
 rustup component add llvm-tools-preview --toolchain stable
-# Install and start a Docker engine, plus act, for Ubuntu checks.
-brew install act colima docker
-colima start
 just install-hooks
 just ci-local
 ```
@@ -97,8 +94,8 @@ threshold, and a benchmark comparison against the commit your branch started fro
 an immutable reference and the candidate serially on the same machine; no GitHub
 API is needed. Regressions fail the gate.
 
-`just ci-local` runs `qa-full` followed by the Ubuntu test and quality jobs through
-Docker. The installed pre-push hook selects a gate by change scope, requires a clean
+`just ci-local` checks that the needed tools are installed, then runs `qa-full`. It covers your own
+system only; [hosted checks cover Ubuntu](#which-checks-cover-what). The installed pre-push hook selects a gate by change scope, requires a clean
 candidate, rejects pushes of a different checked-out commit, and checks that the
 candidate did not change during validation. Set it up from a trusted checkout
 with `just install-hooks`.
@@ -110,16 +107,15 @@ The hook picks the gate from what the push changed (`scripts/push-scope.sh`):
 | No tree change against the push base (for example a merge of `main` into `develop` that only adds a squash commit) | None: there is nothing new to validate |
 | Only `docs/*.md`, `CONTRIBUTING.md`, `GLOSSARY.md`, `SECURITY.md` and `CHANGELOG.md` | `just docs-check` (script tests and a relative-link check) |
 | Only the files above plus release and security tooling (`release*.yml`, `security-*.yml`, `codeql.yml`,
-  `dependabot.yml`, issue and PR templates, release scripts, `check_doc_links.py`, `scripts/test_*.py`) | `just tooling-check` (docs check, actionlint and shellcheck) |
+  `dependabot.yml`, issue and PR templates, release scripts, `act-local.sh`, `install-actionlint.sh`, `check_doc_links.py`, `scripts/test_*.py`) | `just tooling-check` (docs check, actionlint and shellcheck) |
 | Any other change (source, tests, `Cargo.*`, `README.md`, other config) | `just qa`, the native fast gate |
 | Files that define the gate itself (see below), or anything the script cannot classify | `just ci-local` |
 
 The fast gate is what must hold for every push to `develop`: formatting, clippy, docs, package and
 generated-doc checks, README check, script tests, `cargo deny`, regular and socket tests, a release
-build and the MSRV check. Hosted `tests.yml` also runs `cargo test`, formatting and clippy on pull requests
-and on pushes to `develop` and `main`.
-Coverage (83% lines), the publication dry run, the benchmark comparison and the Docker `act`
-jobs are not run on push; run `just ci-local` on the candidate commit before opening or merging
+build and the MSRV check. Hosted `tests.yml` repeats them on Ubuntu, with the publication dry run, for
+pull requests and for pushes to `develop` and `main`.
+Coverage (83% lines), the local publication dry run and the benchmark comparison are not run on push; run `just ci-local` on the candidate commit before opening or merging
 a PR (the verification record in [review-policy](docs/review-policy.md)) and before a release.
 Settle open review questions first: any new commit needs a new run.
 
@@ -128,7 +124,7 @@ folder and fails if a test saves history there. A plain `cargo test` has no such
 a test its own folder whenever it saves results.
 
 Files that define the gate itself (`ci.yml`, `tests.yml`, `ci-checks.sh`, `pre-push.sh`,
-`push-scope.sh`, `act-local.sh`, `stage-timer.sh`, `with-test-home.sh`, `check-local-ci-tools.sh`, `bench-compare.sh`,
+`push-scope.sh`, `stage-timer.sh`, `with-test-home.sh`, `check-local-ci-tools.sh`, `bench-compare.sh`,
 `bench-relevant.sh`, `install-hooks.sh`, `deny.toml`, `rust-toolchain.toml`, the `Justfile`) always take the full gate.
 
 `README.md` is not on the docs list because `scripts/check_readme.py` verifies it against
@@ -142,6 +138,24 @@ Before any check runs, the hook prints its route and why, for example
 The reason distinguishes a forced full gate (`NETSPEED_FULL_GATE=1`), a missing or failing classifier,
 gate-defining files (named), and the `empty`, `docs`, `tooling` and `fast` routes. A full route is
 never downgraded: anything the hook cannot classify runs `just ci-local`.
+
+### Which checks cover what
+
+| Suite | Native, `just ci-local` | Ubuntu, `tests.yml` on every PR | Manual `ci.yml` |
+|---|---|---|---|
+| Regular tests, both crates | Yes, and `netspeed-cli` again under coverage | Yes | Ubuntu, macOS, Windows |
+| Socket tests, both crates | Yes, and most of `netspeed-cli` again under coverage | Yes | Ubuntu |
+| Release build | Yes | Yes | Ubuntu, macOS, Windows |
+| Formatting, clippy, docs with warnings as errors, packaging, generated docs, README check, script tests, `cargo deny` | Yes | Yes | Ubuntu |
+| Workflow lint, publication dry run, minimum Rust version (1.86) | Yes | Yes | Ubuntu |
+| Relative documentation links | Only `just docs-check` and `just tooling-check` | Yes | No |
+| Coverage threshold (83% lines) | Yes | No | Ubuntu |
+| Benchmark comparison | Yes, when relevant files differ | No | Ubuntu |
+| Probe loopback rehearsal | No | No | Ubuntu |
+
+On macOS or Windows, `tests.yml` is therefore the only Ubuntu run before a merge, and a failure that
+happens only on Linux appears after the push instead of before it. Hosted Ubuntu is x86-64: no
+automatic check runs the tests on Linux arm64.
 
 ### The disk space check
 
@@ -157,8 +171,7 @@ prints a warning and continues.
 | `just qa-full`, `just ci-local` | 6.3 GiB, including the benchmark | 10 GiB |
 
 Measured on macOS arm64 with Rust 1.101 (2026-12-29), the full gate through `just qa-full`; the space
-needed is about 1.6 times that. The check does not cover the disk that Docker uses for the Ubuntu
-jobs. It also reads only one volume: the benchmark always builds in the checkout's own `target/`, and
+needed is about 1.6 times that. The check reads only one volume: the benchmark always builds in the checkout's own `target/`, and
 so does packaging when only a Cargo configuration file sets the target directory. A warm target
 directory needs less, so set `NETSPEED_MIN_FREE_GIB=<whole number>` to use another threshold for either gate, for
 example `NETSPEED_MIN_FREE_GIB=2 just qa`. `0` never stops the gate.
@@ -217,19 +230,21 @@ Measured on one idle machine with warm caches (2026-12-17, sum of stage times):
 |---|---|
 | Native checks (fmt, clippy, doc, package, tests, coverage, publish dry run, script tests) | 135 |
 | Benchmark comparison (only when benchmark-relevant files differ) | 591 |
-| Docker `act-test` | 136 |
-| Docker `act-quality` | 112 |
 
 The fast gate (`just qa`) is the native checks without coverage or the publish dry run, so it
 costs well under the full gate's time; run `just qa` and read its timing table for your machine.
-A full gate with a benchmark is about 16 minutes; without one, about 6.5 minutes. The
-benchmark run was measured against an out-of-date local `main`, so treat it as approximate.
-Tests run natively, again under coverage and again in Docker, but a native suite costs about
-20 seconds, so the repeats are not the main cost. The benchmark and Docker jobs are.
+Without a benchmark, the full gate took 179 seconds on 2026-12-30, down from 503 with the Docker jobs
+that it included until #186. A benchmark adds about 10 minutes, but that run was measured against an out-of-date local `main`, so treat it as approximate.
+Tests run natively and again under coverage, but a native suite costs about 20 seconds, so the
+repeat is not the main cost. The benchmark is.
 
-For workflow debugging with Docker running:
+### Running the Ubuntu jobs locally
+
+No gate runs these. To debug a workflow, or to test on Linux arm64 from Apple Silicon, start Docker first:
 
 ```bash
+brew install act colima docker
+colima start
 just workflow-lint
 just act-test
 just act-quality
@@ -248,7 +263,7 @@ checking x86 Linux on Apple Silicon. Containers approximate GitHub runners;
 local success does not replace exact-commit GitHub release validation.
 
 The checked-in `tests.yml` workflow targets pushes and PRs for `develop` and
-`main` and runs locked Cargo tests, formatting and clippy on Ubuntu. Confirm that a check actually ran
+`main` and runs the Ubuntu checks [listed above](#which-checks-cover-what). Confirm that a check actually ran
 on the PR before recording it as passed. It does not replace the full local
 gate, managed CodeQL, or the manually dispatched release matrix. Dependency
 updates are managed by Dependabot. Use `just release-sync` to check release
@@ -257,7 +272,7 @@ channel drift.
 Release publishing retains its manual preparation and tag-triggered publication,
 including successful exact-commit validation. `ci.yml` is available for explicit
 manual platform checks and `act`; it never runs automatically. The local gate
-covers the native host plus Linux; Windows requires a Windows machine or an
+covers the native host only; Windows requires a Windows machine or an
 explicit manual matrix run. Local success does not establish Windows acceptance.
 
 Hooks remain bypassable and require the developer machine to be available.
@@ -275,7 +290,7 @@ Full local checks need network access for tools, dependencies, and advisories.
 2. **Create a branch** from `develop` (or `main` for hotfixes)
 3. **Make your changes** with tests
 4. **Run verification**: `just ci-local`
-5. **Submit a PR** against `develop` (or `main` for hotfixes)
+5. **Submit a PR** against `develop` (or `main` for hotfixes) and check that its hosted Ubuntu checks pass
 
 ### Documentation in the same PR
 
@@ -301,8 +316,8 @@ second reviewer exists. Static-analysis coverage is described in
 ### Pull request verification record
 
 Before requesting review, record the exact candidate SHA, commands run,
-and links to the checks that completed. Include the hosted Ubuntu test result
-when it ran; a green test alone does not satisfy the
+and links to the checks that completed. Include the results of the hosted
+Ubuntu checks (`Test` and `Quality`) for that SHA; they alone do not satisfy the
 [review policy](docs/review-policy.md) for sensitive changes. For an applicable
 full local check, record the `just ci-local` result. Use PASS, FAIL, or NOT RUN
 for platform-specific checks. A Mac run does not establish native Windows
@@ -340,7 +355,7 @@ for the complete release workflow.
 
 `./scripts/release.sh <version>` is a non-mutating compatibility wrapper that
 prints the canonical workflow command. Hosted validation and maintenance are
-manual-only outside tag publication and the light `tests.yml` run. Dependency updates are managed by Dependabot.
+manual-only outside tag publication and the `tests.yml` run. Dependency updates are managed by Dependabot.
 
 ## Source file headers
 

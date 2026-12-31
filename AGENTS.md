@@ -41,19 +41,19 @@ When behavior changes, update its documentation in the same PR. Check README/hel
 ```bash
 cargo build          # Build
 bash scripts/ci-checks.sh test  # Regular tests, including netspeed-probe (`just test` skips it)
-just lint            # Format + clippy for the whole workspace (the PR lint job)
+just lint            # Format + clippy for the whole workspace (part of the PR quality job)
 just qa              # Native QA: fmt + clippy + tests + docs + package + deny
-just ci-local        # Native full QA + local Ubuntu workflow jobs; required before opening a PR
+just ci-local        # Tool check + native full QA; required before opening a PR
 just hooks-status    # Check that the Git hooks are installed and current
 just install-hooks   # Install the Git hooks
 netspeed-cli         # Run speed test
 ```
 
-On a PR, the only repo workflow that runs is `tests.yml`: Ubuntu tests, fmt, clippy, and the README check without the crate. CodeQL and the CLA check run from GitHub settings. `ci.yml` (macOS, Windows, the full quality gate, benchmarks) is started manually, so record its checks as NOT RUN unless a run exists for the exact head.
+On a PR, the only repo workflow that runs is `tests.yml`: every native check on Ubuntu except coverage and benchmarks. It is the only Ubuntu evidence, because `just ci-local` covers your own system; confirm it passed on the exact head. CodeQL and the CLA check run from GitHub settings. `ci.yml` (macOS, Windows, the full quality gate, benchmarks) is started manually, so record its checks as NOT RUN unless a run exists for the exact head.
 
 ## Git Hooks
 
-Before your first commit in a clone, run `just hooks-status`. If a hook is missing or stale, run `just install-hooks`; it writes `.git/config`, so ask the maintainer to run it if your sandbox blocks that. Without the hooks a push runs no gate and gives no warning. The pre-push hook requires a clean candidate and selects the local gate by change scope; follow the [current contribution instructions](CONTRIBUTING.md#testing-guidelines) and do not bypass the hook to skip checks. Local Linux and native checks do not establish Windows acceptance.
+Before your first commit in a clone, run `just hooks-status`. If a hook is missing or stale, run `just install-hooks`; it writes `.git/config`, so ask the maintainer to run it if your sandbox blocks that. Without the hooks a push runs no gate and gives no warning. The pre-push hook requires a clean candidate and selects the local gate by change scope; follow the [current contribution instructions](CONTRIBUTING.md#testing-guidelines) and do not bypass the hook to skip checks. Native checks do not establish acceptance on another system, including Windows.
 
 ## Commit and PR attribution
 

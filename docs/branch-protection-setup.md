@@ -30,14 +30,14 @@ manual workflow and the other `workflow_dispatch` workflows do not, so requiring
 
 | Check | Comes from | Runs on |
 |---|---|---|
-| `Test (ubuntu-latest)`, `Lint (ubuntu-latest)` | `.github/workflows/tests.yml` | Pushes and PRs to `develop` and `main` |
+| `Test (ubuntu-latest)`, `Quality (ubuntu-latest)` | `.github/workflows/tests.yml` | Pushes and PRs to `develop` and `main` |
 | `license/cla` | CLA Assistant app | Every PR |
 | `Analyze (rust)`, `Analyze (actions)`, `Analyze (python)`, `Analyze (ruby)` | CodeQL default setup | Every PR |
 
 ## Suggested changes (owner decision, not applied)
 
-1. Add `Test (ubuntu-latest)` as a required check on `main` and `develop`, so a
-   failing test run blocks the merge instead of only showing red.
+1. Add `Test (ubuntu-latest)` and `Quality (ubuntu-latest)` as required checks on `main` and `develop`,
+   so a failing run blocks the merge instead of only showing red.
 2. Add `license/cla` as a required check on `main` too, as step 4 of the CLA section
    below already says.
 3. Turn on **Automatically delete head branches** (Settings → General) so merged

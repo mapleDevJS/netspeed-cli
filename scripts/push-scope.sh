@@ -7,8 +7,8 @@
 #   tooling  only documentation plus release/security tooling that the full gate would merely
 #            lint and unit-test (see the allowlist below) changed
 #   fast     a code or config change that leaves the gate itself alone: the hook runs the native
-#            `just qa` gate (about a minute and a half) and leaves coverage, the publish dry run,
-#            the benchmark comparison and the Docker jobs to `just ci-local` before merge
+#            `just qa` gate (about a minute and a half) and leaves coverage, the publish dry run
+#            and the benchmark comparison to `just ci-local` before merge
 #   full     changed files that define the gate itself (see gate_re), or anything that cannot be
 #            classified: the hook runs `just ci-local`
 # With --explain the output is "<scope><TAB><short reason>" instead. Without it the
@@ -58,11 +58,11 @@ changed="$(git diff --name-only "$base" HEAD)" || emit full 'could not list the 
 [[ -n "$changed" ]] || emit full 'could not list the changed files'
 docs_re='^(docs/[^/]+\.md|CONTRIBUTING\.md|GLOSSARY\.md|SECURITY\.md|CHANGELOG\.md)$'
 # Files the full gate cannot exercise beyond actionlint, shellcheck and the script unit
-# tests. ci.yml, ci-checks.sh, pre-push.sh, act-local.sh, the Justfile and README.md are
+# tests. ci.yml, tests.yml, ci-checks.sh, pre-push.sh, the Justfile and README.md are
 # deliberately absent: they change what the gate itself does.
 tooling_re='^(\.github/workflows/(security-scorecard|security-audit|codeql|release|release-readiness)\.yml'
 tooling_re+='|\.github/(dependabot\.yml|PULL_REQUEST_TEMPLATE\.md|ISSUE_TEMPLATE/[^/]+)'
-tooling_re+='|scripts/(prepare-release\.py|validate-release\.py|verify-release-validation\.py|release\.sh'
+tooling_re+='|scripts/(act-local\.sh|install-actionlint\.sh|prepare-release\.py|validate-release\.py|verify-release-validation\.py|release\.sh'
 tooling_re+='|release-checks\.sh|render-homebrew-formula\.sh|check-release-sync\.sh|check_doc_links\.py|test_[a-z_]+\.py))$'
 
 if ! grep -qvE "$docs_re" <<<"$changed"; then
@@ -71,10 +71,10 @@ elif ! grep -qvE "$docs_re|$tooling_re" <<<"$changed"; then
   emit tooling 'only documentation and allowlisted release/security tooling changed'
 fi
 
-# Files that change what the gate does (or the Docker jobs only the full gate runs) are validated
-# by the full gate itself, because the fast gate would not exercise them.
+# Files that change what the local gate does, or which of its stages run hosted, are validated by the
+# full gate itself, because the fast gate would not exercise all of them.
 gate_re='^(\.github/workflows/(ci|tests)\.yml|Justfile|rust-toolchain\.toml|deny\.toml'
-gate_re+='|scripts/(ci-checks|pre-push|push-scope|act-local|stage-timer|with-test-home|check-local-ci-tools|bench-compare|bench-relevant|install-hooks)\.sh)$'
+gate_re+='|scripts/(ci-checks|pre-push|push-scope|stage-timer|with-test-home|check-local-ci-tools|bench-compare|bench-relevant|install-hooks)\.sh)$'
 gate_files="$(grep -E "$gate_re" <<<"$changed" || true)"
 if [[ -n "$gate_files" ]]; then
   shown="$(head -n 3 <<<"$gate_files" | paste -sd ',' - | sed 's/,/, /g')"
