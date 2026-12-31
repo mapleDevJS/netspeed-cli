@@ -49,12 +49,30 @@ iperf3 host. For benchmarks it has a hidden `--server-url` option that skips
 discovery and measures one explicit server (it also skips the client-IP lookup, so no
 third-party requests are made). This repository ships a small speedtest-compatible
 server for that purpose, `examples/bench_server.rs`. It serves HTTP and the raw TCP
-socket protocol on one port, with the standard library only.
+socket protocol on one port.
 
 `bench_server` is a **benchmark fixture**: no TLS, no authentication, one thread per
 connection. It is not a production server and a result obtained against it says
 nothing about speedtest.net servers. What it validates is netspeed-cli's *client-side*
 measurement and transport against a known-good reference on a known link.
+
+It can also misbehave on purpose, to show how netspeed-cli reports a slow or broken server.
+Never use these options for a benchmark:
+
+```sh
+# Each connection gets 1 MB/s:
+cargo run --example bench_server -- --rate 1M
+# Go silent after 1 MB of test data on a connection, and leave the connection open:
+cargo run --example bench_server -- --silent-after 1M
+# Reset every second connection that carries test data after 1 MB:
+cargo run --example bench_server -- --reset-after 1M --every 2
+```
+
+netspeed-cli opens separate connections for the warm-up when it uses raw TCP, so `--every`
+counts those too. The server counts what it has sent or read, so socket buffers can put a client a
+little ahead of the limit during uploads. A reset discards data that is still on its way, so on a
+slow link a download can end well before the limit. To see an HTTP download fail with
+`--silent-after`, give the test a `--duration` longer than `--timeout` (10 seconds by default).
 
 ## Requirements
 
