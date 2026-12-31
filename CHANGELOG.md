@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- For contributors: `bench_server` can limit the rate of each connection (`--rate`), go silent
+  (`--silent-after`) or reset the connection (`--reset-after`) after a given amount of test data, on all
+  connections or on every Nth (`--every`). Without options it answers as before (#427).
+
 ### Changed
 
 - **Breaking for Rust code that uses unsupported modules:** `download::DownloadConfig` and

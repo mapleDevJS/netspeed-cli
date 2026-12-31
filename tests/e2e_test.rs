@@ -16,6 +16,11 @@ use std::sync::Arc;
 use wiremock::matchers::{method, path_regex};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
+// Compiled in, because `cargo test --test e2e_test` does not build examples.
+#[allow(dead_code)]
+#[path = "../examples/bench_server.rs"]
+mod bench_server;
+
 /// Build a mock speedtest.net server that responds to all endpoints.
 async fn create_mock_speedtest_server() -> MockServer {
     let mock = MockServer::start().await;
@@ -380,4 +385,264 @@ async fn http_fallback_warns_on_stderr_and_keeps_csv_clean() {
     // The field names, then one result.
     assert_eq!(rows.len(), 2, "{stdout}");
     assert_eq!((&rows[0][0], &rows[1][0]), ("server_id", "explicit"));
+}
+
+/// Start `bench_server` with these command-line options and return its address.
+fn start_bench_server(options: &[&str]) -> std::net::SocketAddr {
+    use clap::Parser;
+
+    let options =
+        bench_server::Options::try_parse_from([&["bench_server"], options].concat()).unwrap();
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    std::thread::spawn(move || bench_server::serve(&listener, options));
+    address
+}
+
+/// Send `request` on a new connection and read until `length` bytes arrived or reading failed.
+fn exchange(
+    address: std::net::SocketAddr,
+    request: &[u8],
+    length: usize,
+) -> (Vec<u8>, std::io::Result<()>) {
+    use std::io::{Read, Write};
+
+    let mut stream = std::net::TcpStream::connect(address).unwrap();
+    stream
+        .set_read_timeout(Some(std::time::Duration::from_secs(2)))
+        .unwrap();
+    stream.write_all(request).unwrap();
+    let mut response = vec![0; length];
+    let mut received = 0;
+    while received < length {
+        match stream.read(&mut response[received..]) {
+            Ok(0) => {
+                response.truncate(received);
+                return (response, Err(std::io::ErrorKind::UnexpectedEof.into()));
+            }
+            Ok(count) => received += count,
+            Err(error) => {
+                response.truncate(received);
+                return (response, Err(error));
+            }
+        }
+    }
+    (response, Ok(()))
+}
+
+/// A raw TCP upload of `total` bytes, which count the command itself.
+fn raw_upload(total: usize) -> Vec<u8> {
+    let mut request = format!("HI\nUPLOAD {total} 0\n").into_bytes();
+    request.resize("HI\n".len() + total, b'x');
+    request
+}
+
+const RAW_HELLO: &str = "HELLO 2.5 (netspeed-cli bench_server)\n";
+
+#[test]
+#[ignore = "requires local socket binding"]
+fn bench_server_without_options_answers_as_the_published_benchmarks_expect() {
+    let address = start_bench_server(&[]);
+
+    let expected = "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 10\r\n\
+                    Cache-Control: no-store\r\nConnection: keep-alive\r\n\r\ntest=test\n";
+    let (response, end) = exchange(
+        address,
+        b"GET /latency.txt HTTP/1.1\r\n\r\n",
+        expected.len(),
+    );
+    end.unwrap();
+    assert_eq!(String::from_utf8_lossy(&response), expected);
+
+    let header = "HTTP/1.1 200 OK\r\nContent-Type: image/jpeg\r\nContent-Length: 8000000\r\n\
+                  Cache-Control: no-store\r\nConnection: keep-alive\r\n\r\n";
+    let (response, end) = exchange(
+        address,
+        b"GET /random2000x2000.jpg HTTP/1.1\r\n\r\n",
+        header.len() + 8_000_000,
+    );
+    end.unwrap();
+    assert!(response.starts_with(header.as_bytes()));
+
+    // The reply counts the whole command: "DOWNLOAD ", filler and a final newline.
+    let (response, end) = exchange(
+        address,
+        b"HI\nDOWNLOAD 3000000\n",
+        RAW_HELLO.len() + 3_000_000,
+    );
+    end.unwrap();
+    assert!(response.starts_with(format!("{RAW_HELLO}DOWNLOAD ").as_bytes()));
+    assert!(response.ends_with(b"\n"));
+
+    let expected = format!("{RAW_HELLO}OK 20 ");
+    let (response, end) = exchange(address, b"HI\nUPLOAD 20 0\n1234567\n", expected.len());
+    end.unwrap();
+    assert_eq!(String::from_utf8_lossy(&response), expected);
+}
+
+#[test]
+#[ignore = "requires local socket binding"]
+fn bench_server_rate_limits_each_connection_in_both_directions() {
+    let address = start_bench_server(&["--rate", "1M"]);
+
+    // 500 kB at 1 MB/s takes half a second. The last slice may arrive one pause early.
+    let started = std::time::Instant::now();
+    let (_, end) = exchange(address, b"HI\nDOWNLOAD 500000\n", RAW_HELLO.len() + 500_000);
+    end.unwrap();
+    let elapsed = started.elapsed().as_secs_f64();
+    assert!((0.4..10.0).contains(&elapsed), "download took {elapsed} s");
+
+    let upload = raw_upload(500_000);
+    let started = std::time::Instant::now();
+    let (_, end) = exchange(address, &upload, RAW_HELLO.len() + "OK 500000 ".len());
+    end.unwrap();
+    let elapsed = started.elapsed().as_secs_f64();
+    assert!((0.4..10.0).contains(&elapsed), "upload took {elapsed} s");
+}
+
+#[test]
+#[ignore = "requires local socket binding"]
+fn http_download_on_a_slow_link_outlasts_the_timeout() {
+    // The smallest test file takes 8 s at this rate, far longer than --timeout.
+    let address = start_bench_server(&["--rate", "1M"]);
+
+    let output = netspeed(
+        &format!("http://{address}"),
+        &[
+            "--no-upload",
+            "--timeout",
+            "1",
+            "--duration",
+            "3s",
+            "--format",
+            "json",
+        ],
+    );
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert_eq!(output.status.code(), Some(0), "{stdout}");
+    assert_eq!(String::from_utf8_lossy(&output.stderr), "");
+}
+
+#[test]
+#[ignore = "requires local socket binding"]
+fn bench_server_goes_silent_and_the_download_reports_missing_data() {
+    let address = start_bench_server(&["--silent-after", "1M"]);
+
+    let output = netspeed(
+        &format!("http://{address}"),
+        &[
+            "--no-upload",
+            "--timeout",
+            "2",
+            "--duration",
+            "5s",
+            "--format",
+            "json",
+        ],
+    );
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert_eq!(output.status.code(), Some(69), "{stdout}");
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect(&stdout);
+    assert_eq!(
+        report["error"]["message"],
+        "Download test failed: no data from the server for 2 s; --timeout sets this limit"
+    );
+}
+
+#[test]
+#[ignore = "requires local socket binding"]
+fn bench_server_goes_silent_with_the_connection_open_over_raw_tcp() {
+    let address = start_bench_server(&["--silent-after", "100K"]);
+    let timed_out = |end: std::io::Result<()>| {
+        // Unix and Windows name a read timeout differently. A closed connection is neither.
+        let kind = end.unwrap_err().kind();
+        assert!(
+            matches!(
+                kind,
+                std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+            ),
+            "{kind:?}"
+        );
+    };
+
+    let (response, end) = exchange(address, b"HI\nDOWNLOAD 500000\n", 500_000);
+    timed_out(end);
+    assert_eq!(
+        response.len(),
+        RAW_HELLO.len() + "DOWNLOAD ".len() + 100_000
+    );
+
+    let upload = raw_upload(120_000);
+    let (response, end) = exchange(address, &upload, 100);
+    timed_out(end);
+    assert_eq!(String::from_utf8_lossy(&response), RAW_HELLO);
+}
+
+#[test]
+#[ignore = "requires local socket binding"]
+fn bench_server_resets_connections_after_the_given_amount() {
+    let address = start_bench_server(&["--reset-after", "100K"]);
+    let raw_upload = raw_upload(120_000);
+    let mut http_upload = b"POST /upload.php HTTP/1.1\r\nContent-Length: 120000\r\n\r\n".to_vec();
+    http_upload.resize(http_upload.len() + 120_000, b'x');
+
+    for request in [
+        b"HI\nDOWNLOAD 500000\n".as_slice(),
+        b"GET /random2000x2000.jpg HTTP/1.1\r\n\r\n",
+        &raw_upload,
+        &http_upload,
+    ] {
+        let (response, end) = exchange(address, request, 500_000);
+        let name = String::from_utf8_lossy(&request[..18]);
+        // A closed connection would be `UnexpectedEof`.
+        assert_eq!(
+            end.unwrap_err().kind(),
+            std::io::ErrorKind::ConnectionReset,
+            "{name}"
+        );
+        let is_download = request.len() < 100;
+        assert_eq!(response.len() > 100_000, is_download, "{name}");
+        assert!(response.len() < 101_000, "{name}: {}", response.len());
+    }
+}
+
+#[test]
+#[ignore = "requires local socket binding"]
+fn bench_server_applies_faults_to_every_nth_connection_with_test_data() {
+    let address = start_bench_server(&["--reset-after", "100K", "--every", "2"]);
+
+    let survived: Vec<bool> = (0..4)
+        .map(|_| {
+            // Connections without test data, such as latency probes, do not count.
+            exchange(address, b"HI\nPING 1\n", RAW_HELLO.len())
+                .1
+                .unwrap();
+            let length = RAW_HELLO.len() + 500_000;
+            exchange(address, b"HI\nDOWNLOAD 500000\n", length)
+                .1
+                .is_ok()
+        })
+        .collect();
+    assert_eq!(survived, [true, false, true, false]);
+}
+
+#[test]
+fn bench_server_help_shows_an_example_of_each_option() {
+    use clap::CommandFactory;
+
+    let help = bench_server::Options::command()
+        .render_long_help()
+        .to_string();
+    // Join wrapped lines.
+    let help = help.split_whitespace().collect::<Vec<_>>().join(" ");
+    for example in [
+        "e.g. --rate 1M",
+        "e.g. --silent-after 1M",
+        "e.g. --reset-after 1M",
+        "e.g. --reset-after 1M --every 2",
+    ] {
+        assert!(help.contains(example), "{example} is missing in: {help}");
+    }
 }
