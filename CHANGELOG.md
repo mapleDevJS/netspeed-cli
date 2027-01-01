@@ -22,6 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Human-readable reports that showed the "is rated …" interpretation now say what the result means in
+  plain words, for example "Fast and steady. Latency rises during uploads, so calls may lag while
+  files upload." Fixed rules choose the words from the measured values and the profile; see
+  [the methodology](docs/METHODOLOGY.md#plain-sentence-summary). Machine-readable output is unchanged
+  (#321).
 - Plain `netspeed-cli` now prints a card report: latency, download and upload cards with a grade each,
   the overall grade and profile, then latency under load, throughput over time and data used. This is
   the restyled `dashboard` format. `--format detailed` prints the previous default report, which also

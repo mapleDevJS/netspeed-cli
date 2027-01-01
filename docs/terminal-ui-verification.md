@@ -214,10 +214,10 @@ contract tests assert every JSON field and value, JSONL single-line output, and
 exact CSV header and row bytes, including the existing header behavior. Formatter
 and integration tests passed.
 
-The interpretation tests cover every profile, observed packet loss, degraded load
-latency, invalid and partial results, deterministic repeated output, and unchanged
-serialized input values. The conclusions use existing grades and prioritize the
-weakest available observation, with profile priorities breaking ties.
+The summary tests in [`verdict.rs`](../src/formatter/verdict.rs) cover every profile,
+good and poor results, packet loss, latency under load, skipped and missing phases,
+Probe runs and invalid values. The wording rules are in the
+[methodology](METHODOLOGY.md#plain-sentence-summary).
 
 A deterministic bandwidth replay compared hidden and live publication paths. Both
 produced the same statistical samples, peak, and byte count, including stalls.

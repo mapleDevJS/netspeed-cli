@@ -288,6 +288,7 @@ pub mod dashboard;
 pub mod ratings;
 pub mod scenarios;
 pub mod sections;
+mod verdict;
 
 // Re-export commonly used functions for backward compatibility
 pub use ratings::{
@@ -512,110 +513,8 @@ pub fn format_compact(
     print_interpretation(result, profile, nc, theme);
 }
 
-pub(crate) fn profile_interpretation(result: &TestResult, profile: UserProfile) -> Option<String> {
-    let valid = |value: Option<f64>| value.filter(|v| v.is_finite() && *v >= 0.0);
-    let ping = valid(result.ping);
-    let jitter = valid(result.jitter);
-    let download = valid(result.download);
-    let upload = valid(result.upload);
-    if matches!(profile, UserProfile::Streamer) && download.is_none() && upload.is_none() {
-        return None;
-    }
-    if ping.is_none() && jitter.is_none() && download.is_none() && upload.is_none() {
-        return None;
-    }
-    let mut observations = Vec::new();
-    let mut add = |value: Option<f64>,
-                   grade: fn(f64, UserProfile) -> grades::LetterGrade,
-                   label: &str,
-                   priority: usize| {
-        if let Some(value) = value {
-            let grade = grade(value, profile);
-            observations.push((
-                grade.score(),
-                priority,
-                format!("{label} is rated {}", grade.description()),
-            ));
-        }
-    };
-    let priorities = match profile {
-        UserProfile::Gamer => [0, 1, 6, 5],
-        UserProfile::Streamer => [5, 4, 0, 1],
-        UserProfile::RemoteWorker => [0, 1, 6, 2],
-        UserProfile::PowerUser | UserProfile::Casual => [2, 3, 0, 1],
-    };
-    add(ping, grades::grade_ping, "latency", priorities[0]);
-    add(jitter, grades::grade_jitter, "jitter", priorities[1]);
-    add(
-        download.map(|bps| bps / 1_000_000.0),
-        grades::grade_download,
-        "download capacity",
-        priorities[2],
-    );
-    add(
-        upload.map(|bps| bps / 1_000_000.0),
-        grades::grade_upload,
-        "upload capacity",
-        priorities[3],
-    );
-    for (label, load, cv) in [
-        (
-            "download",
-            valid(result.latency_download),
-            valid(result.download_cv),
-        ),
-        (
-            "upload",
-            valid(result.latency_upload),
-            valid(result.upload_cv),
-        ),
-    ] {
-        if let (Some(load), Some(idle)) = (load, ping) {
-            let grade = grades::grade_bufferbloat((load - idle).max(0.0));
-            observations.push((
-                grade.score(),
-                2,
-                format!(
-                    "{label} latency under load is rated {}",
-                    grade.description()
-                ),
-            ));
-        }
-        if let Some(cv) = cv {
-            let grade = grades::grade_stability(cv * 100.0);
-            observations.push((
-                grade.score(),
-                3,
-                format!("{label} consistency is rated {}", grade.description()),
-            ));
-        }
-    }
-    observations.sort_by(|left, right| left.0.total_cmp(&right.0).then(left.1.cmp(&right.1)));
-    let audience = match profile {
-        _ if result.probe.is_some() => "Path to this Probe",
-        UserProfile::Gamer => "Gaming profile",
-        UserProfile::Streamer => "Streaming profile",
-        UserProfile::RemoteWorker => "Remote-work profile",
-        UserProfile::PowerUser => "Power-user profile",
-        UserProfile::Casual => "Connection summary",
-    };
-    if let Some(loss) = valid(result.packet_loss).filter(|loss| *loss > 0.0 && *loss <= 100.0) {
-        return Some(format!(
-            "{audience}: the test observed {loss:.1}% packet loss. {}.",
-            observations.first()?.2
-        ));
-    }
-    let weakest = observations.first()?;
-    let strongest = observations.last()?;
-    if strongest.0 > weakest.0 && strongest.2 != weakest.2 {
-        Some(format!("{audience}: {}. {}.", weakest.2, strongest.2))
-    } else {
-        Some(format!("{audience}: {}.", weakest.2))
-    }
-}
-
 fn print_interpretation(result: &TestResult, profile: UserProfile, nc: bool, theme: Theme) {
-    if let Some(text) = profile_interpretation(result, profile) {
+    if let Some(text) = verdict::verdict(result, profile) {
         let title = if nc {
             "Interpretation".to_string()
         } else {
@@ -1464,25 +1363,6 @@ mod tests {
     }
 
     #[test]
-    fn probe_interpretation_describes_only_the_path_to_the_probe() {
-        let mut result = make_test_result();
-        result.probe = Some(crate::types::ProbeTarget {
-            url: "http://127.0.0.1:8787".to_string(),
-            version: "0.1.0".to_string(),
-            api_version: 1,
-        });
-        for profile in [
-            UserProfile::Gamer,
-            UserProfile::PowerUser,
-            UserProfile::Casual,
-        ] {
-            let text = profile_interpretation(&result, profile).unwrap();
-            assert!(text.starts_with("Path to this Probe:"), "{text}");
-            assert!(!text.contains("profile"), "{text}");
-        }
-    }
-
-    #[test]
     fn probe_header_is_titled_path_rating() {
         let mut result = make_test_result();
         assert_eq!(dashboard::header_title(&result), "NETSPEED");
@@ -1502,61 +1382,5 @@ mod tests {
         let header = dashboard::boxed_header_titled(&grade, "PATH RATING", true, Theme::Dark, 80);
         assert!(header.contains("PATH RATING"));
         assert!(!header.contains("NETSPEED"));
-    }
-
-    #[test]
-    fn profile_interpretations_use_profile_relevant_measured_values() {
-        let result = make_test_result();
-        for (profile, expected) in [
-            (UserProfile::Gamer, "Gaming profile"),
-            (UserProfile::Streamer, "Streaming profile"),
-            (UserProfile::RemoteWorker, "Remote-work profile"),
-            (UserProfile::PowerUser, "Power-user profile"),
-            (UserProfile::Casual, "Connection summary"),
-        ] {
-            let interpretation = profile_interpretation(&result, profile).unwrap();
-            assert!(interpretation.contains(expected));
-            assert!(interpretation.len() < 240);
-        }
-    }
-
-    #[test]
-    fn profile_interpretation_handles_partial_and_invalid_results() {
-        let mut result = make_test_result();
-        result.ping = Some(18.0);
-        result.jitter = None;
-        result.download = None;
-        result.upload = None;
-        let gaming = profile_interpretation(&result, UserProfile::Gamer).unwrap();
-        assert!(gaming.contains("latency"));
-        assert!(!gaming.contains("jitter"));
-        assert!(profile_interpretation(&result, UserProfile::Streamer).is_none());
-
-        result.ping = Some(f64::NAN);
-        assert!(profile_interpretation(&result, UserProfile::PowerUser).is_none());
-    }
-
-    #[test]
-    fn interpretations_prioritize_observed_loss_and_degraded_load_for_every_profile() {
-        let mut result = make_test_result();
-        result.packet_loss = Some(4.0);
-        result.latency_upload = Some(900.0);
-        result.upload_cv = Some(0.8);
-        let original = serde_json::to_value(&result).unwrap();
-        for profile in [
-            UserProfile::Gamer,
-            UserProfile::Streamer,
-            UserProfile::RemoteWorker,
-            UserProfile::PowerUser,
-            UserProfile::Casual,
-        ] {
-            let text = profile_interpretation(&result, profile).unwrap();
-            assert!(text.contains("4.0% packet loss"));
-            assert_eq!(text, profile_interpretation(&result, profile).unwrap());
-            assert_eq!(original, serde_json::to_value(&result).unwrap());
-        }
-        result.packet_loss = Some(0.0);
-        let text = profile_interpretation(&result, UserProfile::RemoteWorker).unwrap();
-        assert!(text.contains("latency under load") || text.contains("consistency"));
     }
 }

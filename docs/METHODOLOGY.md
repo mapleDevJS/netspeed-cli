@@ -334,7 +334,7 @@ the grade on a card still comes from the average (see
   event loop. On very fast links the client can add its own scheduling delay to
   these samples.
 
-Bufferbloat grade thresholds, used in the interpretation text (added milliseconds):
+Bufferbloat grade thresholds, used in the [plain-sentence summary](#plain-sentence-summary) (added milliseconds):
 
 | Added latency | Grade |
 |---|---|
@@ -392,8 +392,42 @@ from the table): A+ at >= 2E; A at >= E; B at >= 0.75E; C at >= 0.4E; D at >= 0.
 otherwise F.
 
 **Stability** (coefficient of variation, as a percentage): A+ under 3, A under 5,
-B under 8, C under 15, D under 25, otherwise F. The interpretation text grades
+B under 8, C under 15, D under 25, otherwise F. The plain-sentence summary grades
 `*_cv × 100` (sample standard deviation).
+
+### Plain-sentence summary
+
+Below the overall grade, human-readable reports say what the result means, for example "Fast and
+steady. Latency rises during uploads, so calls may lag while files upload." Fixed rules choose the
+words from the values measured in that run and the active profile
+([`verdict.rs`](../src/formatter/verdict.rs)). The same result and profile always give the same
+words. JSON, JSONL and CSV do not include them.
+
+Each per-metric grade above falls in one of three levels: **good** (A+ to B), **fair** (B- to C-)
+or **poor** (D and F). Skipped phases are ignored.
+
+**Speed** is "fast", "moderately fast" or "slow" for a good, fair or poor download or upload grade.
+If the two differ, both are named. If only one was measured, only that one is named.
+
+**Steadiness.** The result is "unsteady" if any latency probe failed, jitter is not good, or the
+variation of either transfer is poor. It is "steady" if none of these holds and jitter was
+measured. Otherwise nothing is said.
+
+**Consequence.** At most one is added, the first that applies:
+
+1. Some latency probes failed.
+2. Latency under load is not good in either direction (30 ms or more added).
+3. Idle latency is not good.
+4. Jitter is not good.
+5. Download speed is poor.
+6. Upload speed is poor.
+7. Throughput variation is poor.
+
+The activity named depends on the profile. The wording says what may happen. It does not give a
+cause or promise performance.
+
+If neither download nor upload was measured, the report says that too little was measured. If
+latency and jitter are also missing, nothing is printed.
 
 ### Overall grade
 
@@ -487,8 +521,8 @@ The average, median, P90 and peak are unchanged.
   rating are computed exactly as for any server; they do not describe your internet
   connection, and loopback or LAN values should not be compared with speedtest.net results.
   Human output labels them accordingly: the header reads "PATH RATING" instead of "NETSPEED",
-  the rating line reads "Path rating:" instead of "Overall:", and the interpretation starts
-  with "Path to this Probe:" instead of a user-profile name. JSON field names, types and values
+  the rating line reads "Path rating:" instead of "Overall:", and the plain-sentence
+  summary starts with "Path to this Probe:". JSON field names, types and values
   (`overall_grade`, `download_grade`, `upload_grade`, `connection_rating`) are unchanged; the
   `probe` object marks these runs.
 - **Third-party servers.** Release 0.14.1 uses the Speedtest.net JSON feed
