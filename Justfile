@@ -57,6 +57,7 @@ qa-full:
 
 # Tool check, then the complete native gate; the hosted tests.yml covers Ubuntu. The pre-push hook runs it for gate-defining changes or NETSPEED_FULL_GATE=1; run it before opening a PR.
 ci-local:
+	bash scripts/gate-record.sh forget
 	bash scripts/check-local-ci-tools.sh
 	bash scripts/gate-record.sh run just qa-full
 

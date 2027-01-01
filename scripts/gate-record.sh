@@ -2,10 +2,11 @@
 # Remember that `just ci-local` passed on a commit, so the pre-push hook need not repeat it.
 # Usage: gate-record.sh run <gate command...>   run the gate and record a pass
 #        gate-record.sh check                   exit 0 and name the run when a pass still holds
+#        gate-record.sh forget                  drop the record
 # The record is in the Git directory of this worktree. It is written only when the working tree was
 # clean and everything below was the same before and after the run. It holds only while that stays so:
-# the commit, the versions of the tools that decide the result, the compiler flags and the benchmark
-# reference. Anything that cannot be read means no record, and no skip.
+# the commit, the versions of the tools that decide the result, the benchmark
+# reference, and the variables that change how Cargo compiles. Anything that cannot be read means no record, and no skip.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 while IFS= read -r git_variable; do
@@ -29,14 +30,17 @@ state() {
     shellcheck --version &&
     just --version &&
     python3 --version &&
-    printf 'RUSTFLAGS=%s\nCARGO_ENCODED_RUSTFLAGS=%s\n' "${RUSTFLAGS-}" "${CARGO_ENCODED_RUSTFLAGS-}"
+    { env | grep -E '^(RUSTC|RUSTDOC|RUSTFLAGS|RUSTDOCFLAGS|CARGO_ENCODED_|CARGO_BUILD_|CARGO_PROFILE_|CARGO_TARGET_)[A-Z0-9_]*=' |
+      LC_ALL=C sort || true; }
 }
+
+forget() { rm -f "$record" 2>/dev/null || true; }
 
 case "${1:-}" in
   run)
     shift
     # A run that fails or is interrupted must not leave an earlier pass behind.
-    rm -f "$record" 2>/dev/null || true
+    forget
     before="$(state)" || before=''
     "$@"
     if [[ -n "$before" ]] && after="$(state)" && [[ "$after" == "$before" ]] &&
@@ -48,6 +52,7 @@ case "${1:-}" in
       echo "Pass not recorded (uncommitted changes, or something changed during the run): the pre-push gate will run." >&2
     fi
     ;;
+  forget) forget ;;
   check)
     [[ -f "$record" && -r "$record" ]] || exit 1
     recorded="$(tail -n +2 "$record")"
@@ -56,7 +61,7 @@ case "${1:-}" in
     echo "just ci-local passed on $(git rev-parse HEAD) at $passed_at"
     ;;
   *)
-    echo "Usage: $0 {run <command...>|check}" >&2
+    echo "Usage: $0 {run <command...>|check|forget}" >&2
     exit 2
     ;;
 esac

@@ -128,19 +128,22 @@ the recorded run. A docs-only or tooling-only push still runs `just doc-links`, 
 `just ci-local` does not check relative documentation links.
 
 A run records nothing unless the working tree was clean and `HEAD`, the tool versions, the compiler
-flags and the benchmark reference were the same at its start and its end. Starting a run removes the
-earlier record, so a failed or interrupted run leaves none. The push runs its normal gate when:
+variables and the benchmark reference were the same at its start and its end. `just ci-local` first
+removes the earlier record, so a failed or interrupted run leaves none. The push runs its normal gate when:
 
 - the commit is new or amended;
 - the version of `rustc` (stable or 1.86), Cargo, `cargo-llvm-cov`, `cargo-deny`, `actionlint`,
   ShellCheck, `just` or Python changed;
-- `RUSTFLAGS` or `CARGO_ENCODED_RUSTFLAGS` changed;
+- a variable that changes how Cargo compiles changed: any whose name starts with `RUSTC`, `RUSTDOC`,
+  `RUSTFLAGS`, `RUSTDOCFLAGS`, `CARGO_ENCODED_`, `CARGO_BUILD_`, `CARGO_PROFILE_` or `CARGO_TARGET_`;
 - [the benchmark reference](#the-benchmark-comparison) is a different commit. If you set
   `NETSPEED_BENCH_REF` for `just ci-local`, set it for the push too;
 - the record is missing or cannot be read.
 
 The record does not cover what changes outside these, for example a new advisory in the database that
-`cargo deny` reads. `NETSPEED_FULL_GATE=1` ignores the record and runs the full gate.
+`cargo deny` reads, or your own Cargo configuration outside the repository.
+`NETSPEED_FULL_GATE=1` ignores the record and runs the full gate. `NETSPEED_FORCE_BENCH=1` also
+ignores it, and the push takes its usual gate.
 
 The test and socket stages run through `scripts/with-test-home.sh`, which gives them an empty home
 folder and fails if a test saves history there. A plain `cargo test` has no such protection, so give
@@ -148,7 +151,8 @@ a test its own folder whenever it saves results.
 
 Files that define the gate itself (`ci.yml`, `tests.yml`, `ci-checks.sh`, `pre-push.sh`,
 `push-scope.sh`, `gate-record.sh`, `stage-timer.sh`, `with-test-home.sh`, `check-local-ci-tools.sh`, `bench-compare.sh`,
-`bench-relevant.sh`, `install-hooks.sh`, `deny.toml`, `rust-toolchain.toml`, the `Justfile`) always take the full gate.
+`bench-relevant.sh`, `install-hooks.sh`, `deny.toml`, `rust-toolchain.toml`, the `Justfile`) always take the full gate
+(or [a recorded pass of it](#a-push-after-just-ci-local)).
 A script test fails when the gate runs a shell script that is neither in `gate_re` in `push-scope.sh`
 nor a named exception in `scripts/test_gate_scope.py`.
 
@@ -162,7 +166,8 @@ Before any check runs, the hook prints its route and why, for example
 `pre-push: scope=fast (changed files outside the docs and tooling allowlists: src/lib.rs)`.
 The reason distinguishes a forced full gate (`NETSPEED_FULL_GATE=1`), a missing or failing classifier,
 gate-defining files (named), and the `empty`, `docs`, `tooling` and `fast` routes. A full route is
-never downgraded: anything the hook cannot classify runs `just ci-local`.
+never downgraded to a lighter gate: anything the hook cannot classify runs `just ci-local`, unless
+[a recorded pass of that same gate](#a-push-after-just-ci-local) already covers the commit.
 
 ### Which checks cover what
 

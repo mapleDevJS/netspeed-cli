@@ -86,7 +86,9 @@ class WorkflowTriggerPolicyTests(unittest.TestCase):
         self.assertIn("        os: [ubuntu-latest, macos-latest, windows-latest]\n", job)
 
 
-class LocalCiHookTests(unittest.TestCase):
+class HookFixture(unittest.TestCase):
+    """A throwaway repository, with a stub `just` that logs the gate the hook runs."""
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -128,6 +130,16 @@ class LocalCiHookTests(unittest.TestCase):
         return subprocess.run(["bash", str(HOOK)], cwd=self.repo, env=self.env,
                               input=update, text=True, capture_output=True)
 
+    def commit_file(self, name, text="x\n"):
+        target = self.repo / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text)
+        self.git("add", name)
+        self.git("commit", "-qm", f"change {name}")
+        return self.git("rev-parse", "HEAD")
+
+
+class LocalCiHookTests(HookFixture):
     def test_clean_candidate_runs_complete_gate(self):
         result = self.hook()
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -217,14 +229,6 @@ class LocalCiHookTests(unittest.TestCase):
         result = self.hook(self.git("rev-parse", "HEAD"))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.log.read_text(), "ci-local\n")
-
-    def commit_file(self, name, text="x\n"):
-        target = self.repo / name
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(text)
-        self.git("add", name)
-        self.git("commit", "-qm", f"change {name}")
-        return self.git("rev-parse", "HEAD")
 
     def route(self, result):
         """The single 'pre-push: scope=...' line the hook prints before any check."""
@@ -382,16 +386,11 @@ class LocalCiHookTests(unittest.TestCase):
         self.assertEqual(mount, f'--volume "{common_dir}:{common_dir}:ro"')
 
 
-class RecordedPassTests(unittest.TestCase):
+class RecordedPassTests(HookFixture):
     """A push skips the gate when `just ci-local` already passed on the same commit (#425)."""
 
-    # Reuse the fixture without running the other hook tests twice.
-    git = LocalCiHookTests.git
-    hook = LocalCiHookTests.hook
-    commit_file = LocalCiHookTests.commit_file
-
     def setUp(self):
-        LocalCiHookTests.setUp(self)
+        super().setUp()
         bin_dir = Path(self.env["PATH"].split(os.pathsep)[0])
         # Each stub prints the "version" a test can change through its variable.
         for tool in ("rustc", "cargo", "rustup", "actionlint", "shellcheck"):
@@ -484,6 +483,37 @@ class RecordedPassTests(unittest.TestCase):
         self.env["RUSTFLAGS"] = "-C target-cpu=native"
         self.assert_gate_runs()
 
+    def test_changed_compiler_override_runs_the_gate(self):
+        for name in ("RUSTC", "RUSTC_WRAPPER", "CARGO_BUILD_RUSTC", "CARGO_BUILD_RUSTFLAGS",
+                     "CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS", "CARGO_PROFILE_RELEASE_LTO"):
+            with self.subTest(variable=name):
+                self.ci_local()
+                self.env[name] = "other"
+                self.assert_gate_runs()
+                del self.env[name]
+
+    def test_forced_benchmark_ignores_the_record(self):
+        self.ci_local()
+        self.env["NETSPEED_FORCE_BENCH"] = "1"
+        self.assert_gate_runs()
+
+    def test_forgetting_drops_the_pass(self):
+        self.ci_local()
+        subprocess.run(["bash", "scripts/gate-record.sh", "forget"],
+                       cwd=self.repo, env=self.env, check=True)
+        self.assert_gate_runs()
+
+    def test_every_tool_the_gate_needs_is_part_of_the_record(self):
+        """A tool added to the tool check, or a new minimum Rust version, must reach the record."""
+        record = HOOK.with_name("gate-record.sh").read_text()
+        check = HOOK.with_name("check-local-ci-tools.sh").read_text()
+        tools = re.search(r"^for tool in (.+); do$", check, re.MULTILINE).group(1).split()
+        for tool in tools:
+            with self.subTest(tool=tool):
+                self.assertRegex(record, rf"(?m)^    {tool} (-vV|-V|--version|run )")
+        msrv = re.search(r"rustup run (\d+\.\d+) ", HOOK.with_name("ci-checks.sh").read_text()).group(1)
+        self.assertIn(f"rustup run {msrv} rustc -vV", record)
+
     def test_changed_benchmark_reference_runs_the_gate(self):
         self.ci_local()
         self.env["NETSPEED_BENCH_REF"] = "HEAD~1"
@@ -537,6 +567,8 @@ class RecordedPassTests(unittest.TestCase):
         justfile = (HOOK.parent.parent / "Justfile").read_text()
         recipe = re.search(r"^ci-local:\n((?:\t.*\n)+)", justfile, re.MULTILINE).group(1)
         self.assertEqual(recipe.split("\n")[:-1], [
+            # First, so that a failed tool check leaves no earlier pass behind.
+            "\tbash scripts/gate-record.sh forget",
             "\tbash scripts/check-local-ci-tools.sh",
             "\tbash scripts/gate-record.sh run just qa-full",
         ])
