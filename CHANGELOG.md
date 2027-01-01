@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- During a run, the live display now shows the same latency, download and upload cards as the final
+  report, a chart of the current transfer, a thin progress bar, and elapsed and transferred data;
+  finished cards stay visible while later phases run. The progress bar and its "of Ns" total appear
+  only when the phase has a real target (a fixed `--duration`, or the default byte cap); with
+  `--unlimited-bytes` neither is shown, since there is nothing to measure them against. Narrower or
+  shorter terminals show the same information as plain lines instead of boxes, and never a partially
+  drawn card. `--no-live-ui`, `--quiet`, `--minimal`, machine-readable output, `NO_COLOR`,
+  `PREFER_REDUCED_MOTION`, `CI`, and `TERM=dumb` are unaffected (#322).
 - The default report compares the run with the average of your recent runs, separately for download
   and upload, once the local history holds at least two earlier runs (#320).
 - For contributors: `bench_server` can limit the rate of each connection (`--rate`), go silent

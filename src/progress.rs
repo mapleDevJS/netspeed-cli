@@ -230,7 +230,7 @@ impl Tracker {
     /// Publish the newest sample without terminal I/O or sample-vector work.
     pub fn publish(&self, speed_mbps: f64, progress: f64, bytes: u64) {
         if let TransferOutput::Live(live) = &self.output {
-            live.sample(speed_mbps, bytes);
+            live.sample(speed_mbps, bytes, progress);
             return;
         }
         if !self.updates_enabled {

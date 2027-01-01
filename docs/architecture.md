@@ -168,6 +168,7 @@ loopback by the `probe-loopback` job of `.github/workflows/ci.yml`; a two-machin
 | `servers.rs`, `endpoints.rs` | Server discovery and canonical endpoint derivation |
 | `probe.rs` | `--probe-url` validation and Netspeed Probe identity check |
 | `formatter/`, `result_processor.rs`, `output.rs` | Result enrichment and output |
+| `formatter/card_view.rs` | Bordered-card rendering shared by the card report and the live display |
 | `storage.rs`, `history.rs` | Storage interfaces and file-backed history |
 | `methodology.rs` | Methodology version constant and `--methodology` text |
 | `share/` | Opt-in result sharing: payload, canonical hash, signature, HTML report, upload |
