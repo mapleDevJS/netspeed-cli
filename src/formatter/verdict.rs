@@ -93,7 +93,8 @@ pub(crate) fn verdict(result: &TestResult, profile: UserProfile) -> Option<Strin
     let upload = level(measured.upload, grades::grade_upload);
     if download.is_none() && upload.is_none() {
         let anything = measured.ping.is_some() || measured.jitter.is_some();
-        return anything.then(|| "Too little was measured to sum up this result.".to_string());
+        let text = "too little was measured to sum up this result.".to_string();
+        return anything.then(|| opening(result, text));
     }
     let jittery = measured
         .jitter
@@ -102,17 +103,24 @@ pub(crate) fn verdict(result: &TestResult, profile: UserProfile) -> Option<Strin
     // Without jitter, a run with nothing wrong is not known to be steady.
     let steady = !unsteady && measured.jitter.is_some();
 
-    let mut text = headline(download, upload, steady, unsteady);
-    if result.probe.is_some() {
-        text = format!("Path to this Probe: {}", text);
-    } else {
-        text[..1].make_ascii_uppercase();
-    }
+    let mut text = opening(result, headline(download, upload, steady, unsteady));
     if let Some(consequence) = consequence(&measured, profile, jittery, download, upload) {
         text.push(' ');
         text.push_str(&consequence);
     }
     Some(text)
+}
+
+/// Starts the text: with the path for a Probe run, else with a capital letter.
+#[must_use]
+fn opening(result: &TestResult, mut text: String) -> String {
+    if result.probe.is_some() {
+        return format!("Path to this Probe: {text}");
+    }
+    if let Some(first) = text.get_mut(..1) {
+        first.make_ascii_uppercase();
+    }
+    text
 }
 
 /// The first sentence, in lower case.
@@ -123,28 +131,23 @@ fn headline(
     steady: bool,
     unsteady: bool,
 ) -> String {
-    let speed = match (download, upload) {
-        (Some(down), Some(up)) if down != up => {
-            let both = format!("{} downloads and {} uploads", down.speed(), up.speed());
-            return if unsteady {
-                format!("unsteady, with {both}.")
-            } else if steady {
-                format!("steady, with {both}.")
-            } else {
-                format!("{both}.")
-            };
-        }
-        (Some(down), Some(_)) => down.speed().to_string(),
-        (Some(down), None) => format!("{} downloads", down.speed()),
-        (None, Some(up)) => format!("{} uploads", up.speed()),
-        (None, None) => String::new(),
+    // Two figures, or one direction on its own, follow the steadiness: "steady, with ...".
+    let (speed, named) = match (download, upload) {
+        (Some(down), Some(up)) if down == up => (down.speed().to_string(), false),
+        (Some(down), Some(up)) => (
+            format!("{} downloads and {} uploads", down.speed(), up.speed()),
+            true,
+        ),
+        (Some(down), None) => (format!("{} downloads", down.speed()), true),
+        (None, Some(up)) => (format!("{} uploads", up.speed()), true),
+        (None, None) => (String::new(), false),
     };
-    if unsteady {
-        format!("{speed}, but unsteady.")
-    } else if steady {
-        format!("{speed} and steady.")
-    } else {
-        format!("{speed}.")
+    match (steady, unsteady, named) {
+        (_, true, true) => format!("unsteady, with {speed}."),
+        (_, true, false) => format!("{speed}, but unsteady."),
+        (true, false, true) => format!("steady, with {speed}."),
+        (true, false, false) => format!("{speed} and steady."),
+        (false, false, _) => format!("{speed}."),
     }
 }
 
@@ -395,13 +398,13 @@ mod tests {
                 "skipped upload",
                 profile,
                 no_upload,
-                Some("Fast downloads and steady."),
+                Some("Steady, with fast downloads."),
             ),
             (
                 "no download",
                 profile,
                 change(good(), |r| r.download = None),
-                Some("Fast uploads and steady."),
+                Some("Steady, with fast uploads."),
             ),
             (
                 "no jitter",
@@ -416,7 +419,7 @@ mod tests {
                     r.latency_upload = Some(900.0);
                     r.phases.upload = PhaseResult::skipped("off");
                 }),
-                Some("Fast downloads and steady."),
+                Some("Steady, with fast downloads."),
             ),
             (
                 "no speeds",
@@ -426,6 +429,25 @@ mod tests {
                     r.upload = None;
                 }),
                 Some("Too little was measured to sum up this result."),
+            ),
+            (
+                "skipped download",
+                profile,
+                change(good(), |r| {
+                    r.latency_download = Some(900.0);
+                    r.phases.download = PhaseResult::skipped("off");
+                }),
+                Some("Steady, with fast uploads."),
+            ),
+            (
+                "skipped ping is ignored",
+                profile,
+                change(good(), |r| {
+                    r.ping = Some(900.0);
+                    r.packet_loss = Some(50.0);
+                    r.phases.ping = PhaseResult::skipped("off");
+                }),
+                Some("Fast."),
             ),
             ("nothing", profile, TestResult::default(), None),
             (
@@ -468,21 +490,57 @@ mod tests {
     }
 
     #[test]
+    fn lost_probes_are_named_for_every_profile() {
+        let lossy = change(good(), |r| r.packet_loss = Some(25.0));
+        for (profile, activity) in
+            PROFILES
+                .into_iter()
+                .zip(["calls and games", "games", "live video", "calls", "calls"])
+        {
+            let expected = format!(
+                "Fast, but unsteady. 25.0% of latency probes failed, so {activity} may drop out."
+            );
+            check(&[("loss", profile, lossy.clone(), Some(&expected))]);
+        }
+    }
+
+    #[test]
     fn a_probe_run_describes_the_path_to_that_probe() {
-        let result = change(good(), |r| {
-            r.probe = Some(ProbeTarget {
-                url: "http://127.0.0.1:8787".into(),
-                version: "0.18.0".into(),
-                api_version: 1,
-            });
-        });
+        let probe = |result: TestResult| {
+            change(result, |r| {
+                r.probe = Some(ProbeTarget {
+                    url: "http://127.0.0.1:8787".into(),
+                    version: "0.18.0".into(),
+                    api_version: 1,
+                });
+            })
+        };
         for profile in PROFILES {
             check(&[(
                 "probe",
                 profile,
-                result.clone(),
+                probe(good()),
                 Some("Path to this Probe: fast and steady."),
             )]);
         }
+        check(&[
+            (
+                "poor result",
+                UserProfile::Casual,
+                probe(slow()),
+                Some(
+                    "Path to this Probe: slow and steady. Download speed is low for this profile, so large downloads may take a while.",
+                ),
+            ),
+            (
+                "too little",
+                UserProfile::Casual,
+                probe(change(good(), |r| {
+                    r.download = None;
+                    r.upload = None;
+                })),
+                Some("Path to this Probe: too little was measured to sum up this result."),
+            ),
+        ]);
     }
 }

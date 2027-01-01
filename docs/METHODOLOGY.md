@@ -407,7 +407,8 @@ Each per-metric grade above falls in one of three levels: **good** (A+ to B), **
 or **poor** (D and F). Skipped phases are ignored.
 
 **Speed** is "fast", "moderately fast" or "slow" for a good, fair or poor download or upload grade.
-If the two differ, both are named. If only one was measured, only that one is named.
+If the two differ, both are named. If only one was measured, only that one is named. In both cases
+steadiness comes first, as in "Steady, with fast downloads."
 
 **Steadiness.** The result is "unsteady" if any latency probe failed, jitter is not good, or the
 variation of either transfer is poor. It is "steady" if none of these holds and jitter was
