@@ -605,7 +605,7 @@ fn render_plain(result: &TestResult, summary: &Summary) -> String {
         let _ = writeln!(report, "Client IP: {}", text(ip));
     }
     let _ = writeln!(report, "Elapsed: {:.1} s", summary.elapsed.as_secs_f64());
-    if let Some(interpretation) = super::profile_interpretation(result, summary.profile) {
+    if let Some(interpretation) = super::verdict::verdict(result, summary.profile) {
         let _ = writeln!(report, "Profile interpretation: {}", text(&interpretation));
     }
     report
@@ -879,7 +879,7 @@ fn render(result: &TestResult, summary: &Summary, term_w: usize, term_h: usize) 
         eprintln!();
     }
     eprintln!("{}", data_summary(summary, nc, theme, term_w));
-    if let Some(text) = super::profile_interpretation(result, summary.profile) {
+    if let Some(text) = super::verdict::verdict(result, summary.profile) {
         let title = if nc {
             "Interpretation".to_string()
         } else {

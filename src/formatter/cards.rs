@@ -713,7 +713,7 @@ fn render(
     let short = term_h < SHORT_HEIGHT;
 
     let mut grade = grade_lines(result, summary.profile, width, paint);
-    if let Some(text) = super::profile_interpretation(result, summary.profile) {
+    if let Some(text) = super::verdict::verdict(result, summary.profile) {
         grade.extend(wrap(&text, width));
     }
     let rule = vec![paint.dimmed(&"─".repeat(width))];
@@ -807,6 +807,7 @@ mod tests {
             "peak 648.0 Mb/s",
             "268.1 Mb/s",
             "for a power user",
+            "Fast and steady. Latency rises during uploads, so calls and games may lag while",
             "↓ 14.6 ms (+5.4)   ↑ 41.0 ms (+31.8)",
             "Download over time",
             "Upload over time",

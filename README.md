@@ -364,7 +364,8 @@ Profiles are case-insensitive. Aliases: `poweruser`, `remote`, `remoteworker`.
 ### Dashboard (default)
 
 The card report, which plain `netspeed-cli` prints. Latency, download and upload each have a card with
-a grade, followed by the overall grade, the active profile and a short interpretation. The details list:
+a grade, followed by the overall grade, the active profile and a
+[plain-sentence summary](docs/METHODOLOGY.md#plain-sentence-summary). The details list:
 
 - latency under load, with the latency added over the idle value
 - throughput over time
@@ -382,7 +383,7 @@ a grade, followed by the overall grade, the active profile and a short interpret
   ╰─────────────────────────────╯ ╰─────────────────────────────╯ ╰─────────────────────────────╯
 
   A  Excellent  for a power user
-  Power-user profile: upload latency under load is rated Average. jitter is rated Excellent.
+  Fast and steady. Latency rises during uploads, so calls and games may lag while files upload.
 
   ─────────────────────────────────────────────────────────────────────────────────────────────────
   Latency under load      ↓ 14.6 ms (+5.4)   ↑ 41.0 ms (+31.8)

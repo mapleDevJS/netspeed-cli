@@ -5,7 +5,7 @@
 //! Each profile adjusts:
 //! - Metric scoring weights (what matters most)
 //! - Rating thresholds
-//! - The wording of the interpretation
+//! - The wording of the plain-sentence summary
 //!
 //! Every profile shows the same report sections.
 
