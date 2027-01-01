@@ -633,7 +633,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn error_causes_reveal_why_a_real_request_failed() {
+    #[ignore = "requires local socket binding"]
+    async fn socket_regression_error_causes_reveal_why_a_real_request_failed() {
         // Bind then drop a listener so the port is known to be closed.
         let port = std::net::TcpListener::bind("127.0.0.1:0")
             .unwrap()
