@@ -370,8 +370,8 @@ a grade, followed by the overall grade, the active profile and a short interpret
 - throughput over time
 - data used
 - the comparison with your recent average, once the local history holds at least two earlier runs in
-  that direction. Up to the last 20 runs count; Probe runs are compared only with runs against the same
-  Probe.
+  that direction. It compares the speed the cards show, over up to the last 20 runs from the same
+  methodology major version; Probe runs are compared only with runs against the same Probe.
 
 ```
   ▂▄▆█ netspeed                                               Example Fiber, Springfield (12.0 km)

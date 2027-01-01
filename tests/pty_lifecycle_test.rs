@@ -615,8 +615,14 @@ fn pty_completion_resizes_and_keeps_report_in_scrollback() {
     assert!(text.contains("Download"), "download phase missing: {text}");
     assert!(text.contains("Upload"), "upload phase missing: {text}");
 
-    assert!(text.contains("▂▄▆█ netspeed"), "final report missing: {text}");
-    assert!(text.contains("power user"), "profile summary missing: {text}");
+    assert!(
+        text.contains("▂▄▆█ netspeed"),
+        "final report missing: {text}"
+    );
+    assert!(
+        text.contains("power user"),
+        "profile summary missing: {text}"
+    );
     assert!(
         !text.contains("\u{1b}[?1049h"),
         "alternate screen should not be used"

@@ -88,6 +88,10 @@ impl OutputFormat {
     }
 
     /// Like [`Self::format`]; the card report also compares the run with `comparison`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if output serialization or writing fails.
     pub(crate) fn format_with_history(
         &self,
         result: &TestResult,

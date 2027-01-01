@@ -460,7 +460,7 @@ impl Orchestrator {
     fn format_description(&self) -> &'static str {
         match self.cfg().format() {
             Some(f) => f.label(),
-            None if self.cfg().minimal() => "Detailed",
+            None if self.cfg().minimal() => "Detailed (default)",
             None => "Dashboard (default)",
         }
     }

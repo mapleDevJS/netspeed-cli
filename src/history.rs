@@ -474,26 +474,40 @@ pub(crate) struct Comparison {
 
 /// Compare `current` with `earlier` runs, newest first.
 ///
-/// Only runs against the same kind of target count: a Probe run is compared with runs against
-/// that Probe, and a speed test with speed tests.
+/// Each direction compares the figure the reports headline: sustained, or the average for a
+/// run without one. Only runs against the same kind of target count (a Probe run is compared
+/// with runs against that Probe, a speed test with speed tests), and only runs from the same
+/// major methodology version, whose figures mean the same.
 #[must_use]
 pub(crate) fn compare_with_recent(
     current: &TestResult,
     earlier: &[TestResult],
 ) -> Option<Comparison> {
     let target = |result: &TestResult| result.probe.as_ref().map(|probe| probe.url.clone());
+    let major = |result: &TestResult| {
+        result
+            .methodology_version
+            .split('.')
+            .next()
+            .map(str::to_string)
+    };
     let recent: Vec<_> = earlier
         .iter()
-        .filter(|run| target(run) == target(current))
+        .filter(|run| target(run) == target(current) && major(run) == major(current))
         .take(RECENT_RUNS)
         .collect();
-    let change = |value: fn(&TestResult) -> Option<f64>| {
+    type Figure = fn(&TestResult) -> Option<f64>;
+    let change = |average_of: Figure, sustained_of: Figure| {
         let valid = |speed: &f64| speed.is_finite() && *speed >= 0.0;
-        let now = value(current).filter(valid)?;
-        let values: Vec<f64> = recent
-            .iter()
-            .filter_map(|run| value(run).filter(valid))
-            .collect();
+        let usable = |speed: &f64| speed.is_finite() && *speed > 0.0;
+        let average = average_of(current).filter(valid)?;
+        let sustained = sustained_of(current).filter(usable);
+        let figure = |run: &TestResult| match sustained {
+            Some(_) => sustained_of(run).filter(usable),
+            None => average_of(run).filter(valid),
+        };
+        let now = sustained.unwrap_or(average);
+        let values: Vec<f64> = recent.iter().filter_map(|run| figure(run)).collect();
         if values.len() < MIN_RUNS {
             return None;
         }
@@ -504,8 +518,8 @@ pub(crate) fn compare_with_recent(
         })
     };
     let comparison = Comparison {
-        download: change(|run| run.download),
-        upload: change(|run| run.upload),
+        download: change(|run| run.download, |run| run.download_sustained_bps),
+        upload: change(|run| run.upload, |run| run.upload_sustained_bps),
     };
     (comparison.download.is_some() || comparison.upload.is_some()).then_some(comparison)
 }
@@ -711,6 +725,36 @@ mod tests {
         assert!((download.percent - 21.0).abs() < 1e-9);
         assert_eq!(download.runs, 2);
         assert!((comparison.upload.unwrap().percent + 20.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn comparison_uses_the_figure_the_cards_show() {
+        let sustained = |average, sustained| TestResult {
+            download_sustained_bps: Some(sustained),
+            ..run(average, 50.0)
+        };
+        // A run without a sustained figure cannot be compared with one that has it.
+        let earlier = [
+            sustained(10.0, 200.0),
+            run(900.0, 50.0),
+            sustained(30.0, 200.0),
+        ];
+        let download = compare_with_recent(&sustained(20.0, 100.0), &earlier)
+            .unwrap()
+            .download
+            .unwrap();
+        assert_eq!((download.percent, download.runs), (-50.0, 2));
+    }
+
+    #[test]
+    fn comparison_skips_runs_from_another_methodology_major_version() {
+        let old = TestResult {
+            methodology_version: "1.0.0".into(),
+            ..run(900.0, 900.0)
+        };
+        let earlier = [old.clone(), run(100.0, 50.0), old, run(100.0, 50.0)];
+        let comparison = compare_with_recent(&run(100.0, 50.0), &earlier).unwrap();
+        assert_eq!(comparison.download.unwrap().percent, 0.0);
     }
 
     #[test]

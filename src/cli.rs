@@ -58,7 +58,7 @@ Results are saved to a local history file for trend tracking."
 #[command(
     after_help = "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 Examples:
-  netspeed-cli                           Full readable report (default)
+  netspeed-cli                           Card report (default)
   netspeed-cli --format compact          Quick summary with ratings
   netspeed-cli --format json             Machine-readable output
   netspeed-cli --profile gamer           Grade results for gaming priorities

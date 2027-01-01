@@ -36,6 +36,7 @@ enum Direction {
 }
 
 impl Direction {
+    #[must_use]
     fn label(self) -> &'static str {
         match self {
             Self::Download => "↓ Download",
@@ -52,6 +53,7 @@ struct Paint {
 }
 
 impl Paint {
+    #[must_use]
     fn direction(self, text: &str, direction: Direction) -> String {
         if self.plain {
             return text.to_string();
@@ -73,6 +75,7 @@ impl Paint {
         }
     }
 
+    #[must_use]
     fn dimmed(self, text: &str) -> String {
         if self.plain {
             text.to_string()
@@ -81,6 +84,7 @@ impl Paint {
         }
     }
 
+    #[must_use]
     fn bold(self, text: &str) -> String {
         if self.plain {
             text.to_string()
@@ -89,6 +93,7 @@ impl Paint {
         }
     }
 
+    #[must_use]
     fn grade(self, grade: LetterGrade) -> String {
         if self.plain {
             grade.as_str().to_string()
@@ -106,14 +111,17 @@ struct Card {
     body: Vec<String>,
 }
 
+#[must_use]
 fn valid(value: Option<f64>) -> Option<f64> {
     value.filter(|value| value.is_finite() && *value >= 0.0)
 }
 
+#[must_use]
 fn clean(text: &str, width: usize) -> String {
     terminal::sanitize_display_text(text, width)
 }
 
+#[must_use]
 fn wrap(text: &str, width: usize) -> Vec<String> {
     textwrap::wrap(text, width.max(1))
         .into_iter()
@@ -121,6 +129,7 @@ fn wrap(text: &str, width: usize) -> Vec<String> {
         .collect()
 }
 
+#[must_use]
 fn pad(text: &str, width: usize) -> String {
     format!(
         "{text}{}",
@@ -128,6 +137,7 @@ fn pad(text: &str, width: usize) -> String {
     )
 }
 
+#[must_use]
 fn latency_card(result: &TestResult, profile: UserProfile) -> Card {
     let ping = valid(result.ping);
     let mut body = match ping {
@@ -149,6 +159,7 @@ fn latency_card(result: &TestResult, profile: UserProfile) -> Card {
 }
 
 /// The lines of a card that has no value: skipped, failed or unavailable.
+#[must_use]
 fn absent(phase: &PhaseResult, skipped: bool) -> Vec<String> {
     let reason = phase.reason.as_deref().map(|reason| clean(reason, 80));
     if skipped || phase.state == PhaseState::Skipped {
@@ -162,6 +173,7 @@ fn absent(phase: &PhaseResult, skipped: bool) -> Vec<String> {
     }
 }
 
+#[must_use]
 fn transfer_card(direction: Direction, result: &TestResult, summary: &Summary) -> Card {
     let (phase, skipped, value, headline, peak) = match direction {
         Direction::Download => (
@@ -211,6 +223,7 @@ fn transfer_card(direction: Direction, result: &TestResult, summary: &Summary) -
 }
 
 /// One bordered card, `width` columns wide, with at least `height` body lines.
+#[must_use]
 fn boxed(card: &Card, width: usize, height: usize, paint: Paint) -> Vec<String> {
     let content = width.saturating_sub(4);
     let title = match card.direction {
@@ -245,6 +258,7 @@ fn boxed(card: &Card, width: usize, height: usize, paint: Paint) -> Vec<String> 
 }
 
 /// The wrapped body of a card. The flag marks the value or state.
+#[must_use]
 fn body_lines(card: &Card, width: usize) -> Vec<(bool, String)> {
     card.body
         .iter()
@@ -257,6 +271,7 @@ fn body_lines(card: &Card, width: usize) -> Vec<(bool, String)> {
         .collect()
 }
 
+#[must_use]
 fn card_lines(cards: &[Card; 3], width: usize, short: bool, paint: Paint) -> Vec<String> {
     let column = width.saturating_sub(2) / 3;
     if !short && column >= MIN_COLUMN {
@@ -295,6 +310,7 @@ fn card_lines(cards: &[Card; 3], width: usize, short: bool, paint: Paint) -> Vec
         .collect()
 }
 
+#[must_use]
 fn header_lines(result: &TestResult, width: usize, paint: Paint) -> Vec<String> {
     let name = if result.probe.is_some() {
         "▂▄▆█ netspeed · path rating"
@@ -334,6 +350,7 @@ fn header_lines(result: &TestResult, width: usize, paint: Paint) -> Vec<String> 
 }
 
 /// Measurement caveats, which no narrower layout may drop.
+#[must_use]
 fn caveats(result: &TestResult, summary: &Summary, width: usize) -> Vec<String> {
     let mut notes = Vec::new();
     for (label, phase, skipped) in [
@@ -381,6 +398,7 @@ fn caveats(result: &TestResult, summary: &Summary, width: usize) -> Vec<String> 
     notes.iter().flat_map(|note| wrap(note, width)).collect()
 }
 
+#[must_use]
 fn grade_lines(
     result: &TestResult,
     profile: UserProfile,
@@ -429,6 +447,7 @@ fn grade_lines(
 }
 
 /// A labelled detail, on one line when it fits.
+#[must_use]
 fn row(label: &str, value: &str, width: usize) -> Vec<String> {
     if LABEL_WIDTH + console::measure_text_width(value) <= width {
         return vec![format!("{}{value}", pad(label, LABEL_WIDTH))];
@@ -443,6 +462,7 @@ fn row(label: &str, value: &str, width: usize) -> Vec<String> {
 }
 
 /// Samples as bars from zero, averaged down to at most `width` columns.
+#[must_use]
 fn throughput_chart(samples: &[f64], width: usize) -> Option<String> {
     const BARS: [char; 8] = ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'];
     let samples: Vec<f64> = samples
@@ -472,6 +492,7 @@ fn throughput_chart(samples: &[f64], width: usize) -> Option<String> {
     )
 }
 
+#[must_use]
 fn load_latency(result: &TestResult, direction: Direction, summary: &Summary) -> String {
     let (arrow, load, phase, skipped) = match direction {
         Direction::Download => (
@@ -500,6 +521,7 @@ fn load_latency(result: &TestResult, direction: Direction, summary: &Summary) ->
 }
 
 /// Which figure the download and upload cards show.
+#[must_use]
 fn speed_basis(result: &TestResult) -> Option<String> {
     let shown: Vec<(&str, bool)> = [
         ("↓", result.download, result.download_sustained_bps),
@@ -527,6 +549,7 @@ fn speed_basis(result: &TestResult) -> Option<String> {
     )
 }
 
+#[must_use]
 fn comparison_text(comparison: &Comparison) -> String {
     let changes = [
         ("↓", comparison.download.as_ref()),
@@ -562,6 +585,7 @@ fn comparison_text(comparison: &Comparison) -> String {
     text
 }
 
+#[must_use]
 fn detail_lines(
     result: &TestResult,
     summary: &Summary,
@@ -627,6 +651,10 @@ fn detail_lines(
 }
 
 /// Print the card report to stderr.
+///
+/// # Errors
+///
+/// Returns [`Error::IoError`] if stderr cannot be written.
 pub(crate) fn show(
     result: &TestResult,
     summary: &Summary,
@@ -643,6 +671,7 @@ pub(crate) fn show(
 }
 
 /// Lay out the report for a terminal of `term_w` columns and `term_h` rows.
+#[must_use]
 fn render(
     result: &TestResult,
     summary: &Summary,
