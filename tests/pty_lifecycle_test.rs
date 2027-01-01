@@ -235,8 +235,9 @@ fn pty_short_terminal_report_keeps_primary_results_and_context() {
     let captured = String::from_utf8_lossy(&output);
     let text = console::strip_ansi_codes(&captured);
     assert!(status.success(), "short-terminal fixture failed: {text}");
-    assert!(text.contains("NETSPEED"));
-    assert!(text.contains("Server:"));
+    assert!(text.contains("netspeed"));
+    assert!(text.contains("PTY Test Service"));
+    assert!(text.contains("power user"));
     assert!(text.contains("Download"));
     assert!(text.contains("Upload"));
     assert!(text.contains("Latency"));
@@ -614,8 +615,8 @@ fn pty_completion_resizes_and_keeps_report_in_scrollback() {
     assert!(text.contains("Download"), "download phase missing: {text}");
     assert!(text.contains("Upload"), "upload phase missing: {text}");
 
-    assert!(text.contains("NETSPEED"), "final report missing: {text}");
-    assert!(text.contains("Profile"), "profile summary missing: {text}");
+    assert!(text.contains("▂▄▆█ netspeed"), "final report missing: {text}");
+    assert!(text.contains("power user"), "profile summary missing: {text}");
     assert!(
         !text.contains("\u{1b}[?1049h"),
         "alternate screen should not be used"

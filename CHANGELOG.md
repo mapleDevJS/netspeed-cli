@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The default report compares the run with the average of your recent runs, separately for download
+  and upload, once the local history holds at least two earlier runs (#320).
 - For contributors: `bench_server` can limit the rate of each connection (`--rate`), go silent
   (`--silent-after`) or reset the connection (`--reset-after`) after a given amount of test data, on all
   connections or on every Nth (`--every`). Without options it answers as before (#427).
@@ -20,6 +22,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Plain `netspeed-cli` now prints a card report: latency, download and upload cards with a grade each,
+  the overall grade and profile, then latency under load, throughput over time and data used. This is
+  the restyled `dashboard` format. `--format detailed` prints the previous default report, which also
+  shows the client IP address, throughput variation, bufferbloat grades and the completion time.
+  `--minimal` and machine-readable output are unchanged (#320).
+- **Breaking for Rust code that uses unsupported modules:** `history::get_averages` and
+  `history::format_comparison` are removed. See
+  [the migration guide](docs/config-migration.md#v0190--unreleased) (#320).
 - For contributors: a push no longer repeats the pre-push gate when `just ci-local` has passed on the
   same clean commit in that worktree, with the same tools and benchmark reference.
   `NETSPEED_FULL_GATE=1` still runs the full gate. Run `just install-hooks` to update the pre-push hook

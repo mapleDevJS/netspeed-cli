@@ -12,7 +12,7 @@ use crate::profiles::UserProfile;
 use crate::task_runner::TestRunResult;
 
 /// Headline speed for a phase: sustained, falling back to the average when the phase
-/// produced no usable sustained figure (matches the default `detailed` format).
+/// produced no usable sustained figure (matches the `detailed` format).
 fn headline_bps(run: &TestRunResult) -> f64 {
     if run.sustained_bps.is_finite() && run.sustained_bps > 0.0 {
         run.sustained_bps
@@ -35,6 +35,37 @@ pub fn resolve_output_format(
         .unwrap_or_default();
     let theme = config.theme();
 
+    let skipped = SkipState {
+        download: config.no_download(),
+        upload: config.no_upload(),
+    };
+    let card_report = || OutputFormat::Dashboard {
+        dl_mbps: headline_bps(dl_result) / 1_000_000.0,
+        dl_peak_mbps: dl_result.peak_bps / 1_000_000.0,
+        dl_bytes: dl_result.total_bytes,
+        dl_duration: dl_result.duration_secs,
+        ul_mbps: headline_bps(ul_result) / 1_000_000.0,
+        ul_peak_mbps: ul_result.peak_bps / 1_000_000.0,
+        ul_bytes: ul_result.total_bytes,
+        ul_duration: ul_result.duration_secs,
+        elapsed,
+        profile,
+        theme,
+        bytes: config.bytes(),
+        skipped,
+    };
+    let detailed = || OutputFormat::Detailed {
+        dl_bytes: dl_result.total_bytes,
+        ul_bytes: ul_result.total_bytes,
+        dl_duration: dl_result.duration_secs,
+        ul_duration: ul_result.duration_secs,
+        skipped,
+        elapsed,
+        profile,
+        minimal: config.minimal(),
+        theme,
+    };
+
     // --format flag takes precedence over legacy --json/--csv/--simple booleans
     match config.format() {
         Some(Format::Json) => OutputFormat::Json,
@@ -54,55 +85,11 @@ pub fn resolve_output_format(
             profile,
             theme,
         },
-        Some(Format::Dashboard) => OutputFormat::Dashboard {
-            dl_mbps: headline_bps(dl_result) / 1_000_000.0,
-            dl_peak_mbps: dl_result.peak_bps / 1_000_000.0,
-            dl_bytes: dl_result.total_bytes,
-            dl_duration: dl_result.duration_secs,
-            ul_mbps: headline_bps(ul_result) / 1_000_000.0,
-            ul_peak_mbps: ul_result.peak_bps / 1_000_000.0,
-            ul_bytes: ul_result.total_bytes,
-            ul_duration: ul_result.duration_secs,
-            elapsed,
-            profile,
-            theme,
-            bytes: config.bytes(),
-            skipped: SkipState {
-                download: config.no_download(),
-                upload: config.no_upload(),
-            },
-        },
-        Some(Format::Detailed) => OutputFormat::Detailed {
-            dl_bytes: dl_result.total_bytes,
-            ul_bytes: ul_result.total_bytes,
-            dl_duration: dl_result.duration_secs,
-            ul_duration: ul_result.duration_secs,
-            skipped: SkipState {
-                download: config.no_download(),
-                upload: config.no_upload(),
-            },
-            elapsed,
-            profile,
-            minimal: config.minimal(),
-            theme,
-        },
-        None => {
-            // Default to detailed output
-            OutputFormat::Detailed {
-                dl_bytes: dl_result.total_bytes,
-                ul_bytes: ul_result.total_bytes,
-                dl_duration: dl_result.duration_secs,
-                ul_duration: ul_result.duration_secs,
-                skipped: SkipState {
-                    download: config.no_download(),
-                    upload: config.no_upload(),
-                },
-                elapsed,
-                profile,
-                minimal: config.minimal(),
-                theme,
-            }
-        }
+        Some(Format::Dashboard) => card_report(),
+        Some(Format::Detailed) => detailed(),
+        // `--minimal` without a format keeps the linear text report.
+        None if config.minimal() => detailed(),
+        None => card_report(),
     }
 }
 
@@ -379,9 +366,8 @@ mod tests {
     }
 
     #[test]
-    fn test_resolve_output_format_default_none() {
-        // When format is None, default to Detailed
-        let config = Config {
+    fn default_format_is_the_card_report_unless_minimal() {
+        let mut config = Config {
             output: OutputConfig {
                 format: None,
                 ..Default::default()
@@ -392,7 +378,14 @@ mod tests {
         let ul = make_upload_run(50_000_000.0, 60_000_000.0, 5_000_000, 1.0);
 
         let result = resolve_output_format(&config, &dl, &ul, std::time::Duration::from_secs(5));
-        assert!(matches!(result, OutputFormat::Detailed { .. }));
+        assert!(matches!(result, OutputFormat::Dashboard { .. }));
+
+        config.output.minimal = true;
+        let result = resolve_output_format(&config, &dl, &ul, std::time::Duration::from_secs(5));
+        assert!(matches!(
+            result,
+            OutputFormat::Detailed { minimal: true, .. }
+        ));
     }
 
     #[test]

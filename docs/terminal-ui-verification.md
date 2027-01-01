@@ -85,14 +85,20 @@ cleanup. The buffer retains 32 messages and reports the number of further messag
 The legacy transfer renderer has a drop guard that stops and joins its worker on
 success, failure, and cancellation. Transfer duration is captured before cleanup.
 
-Default detailed output uses the dashboard report. Its pure builder supports width
+Since #320 the default is the card report (`dashboard` format), built in
+[cards.rs](../src/formatter/cards.rs) by a pure function of the result, width and height. Cards stand
+side by side from 77 columns, stack below that, and become plain lines under 20 columns of card space
+or 12 rows. Unit tests cover those widths and heights with long and wide server names; it has no native
+terminal observation yet.
+
+Detailed output keeps the previous report. Its pure builder supports width
 and height inputs and writes the completed report in one stderr operation. Speeds,
 peaks, skipped phases, measured latency, loss, load latency, bufferbloat, variation,
 completion timestamp, server context, and interpretation appear when available.
 Short histories produce at most one chart glyph per collected sample. Historical
 phase metadata is authoritative for skipped results. Jitter and packet loss remain
 visible when ping is unavailable. The terse minimal format converts rates for
---bytes. The default detailed --minimal report converts display glyphs and server
+--bytes. The detailed --minimal report converts display glyphs and server
 text to ASCII, using ? for unsupported characters. Compact sections omit the
 former fixed-scale gauge and retain text ratings.
 

@@ -32,8 +32,8 @@ by the server operator, and obtain any required permission. The MIT License cove
 this software, not those services. Successful interactive test results are stored
 locally; see [Privacy](#privacy) for details.
 
-Use the default command for a full readable report, `--format compact` for a
-short summary with ratings, or `--format json` when another program will read
+Use the default command for a report with latency, download and upload cards,
+`--format detailed` for the full report, `--format compact` for a short summary with ratings, or `--format json` when another program will read
 the result.
 
 In a compatible interactive terminal, an inline dashboard appears automatically on stderr. It shows the current phase, elapsed time, measured transfer rate, collected throughput samples, transferred data, and available connection context. The temporary view clears before the final report is written to scrollback. Use
@@ -294,7 +294,8 @@ netspeed-cli --show-config-path
 
 Precedence: `CLI flags > config file > built-in defaults`. A flag you type wins over the same
 setting in the file, even when its value is the default. Different settings can still interact: `duration`
-in the file wins over `--unlimited-bytes`, and `--minimal` changes the report only in the `detailed` format.
+in the file wins over `--unlimited-bytes`, and `--minimal` changes the report only in the `detailed` format. Without a `format`, it selects that
+format's linear report.
 
 An invalid value is reported and only that key is ignored; with `strict = true` or
 `--strict-config` the run fails instead. An invalid `tls_version` or `pin_certs` always stops
@@ -360,16 +361,46 @@ Profiles are case-insensitive. Aliases: `poweruser`, `remote`, `remoteworker`.
 
 ## Output Formats
 
-### Dashboard
+### Dashboard (default)
 
-Persistent report with prominent download and upload speeds, overall grade,
-measured throughput histories, and available connection diagnostics. It shares
-the final layout with the default detailed format and adapts to terminal width.
+The card report, which plain `netspeed-cli` prints. Latency, download and upload each have a card with
+a grade, followed by the overall grade, the active profile and a short interpretation. The details list:
 
-The live dashboard appears automatically during measurements in compatible
-terminals; `--format dashboard` selects the final report format. No extra flag
-is needed to enable live rendering. Temporary live rows clear before the report
-is written to normal scrollback.
+- latency under load, with the latency added over the idle value
+- throughput over time
+- data used
+- the comparison with your recent average, once the local history holds at least two earlier runs in
+  that direction. Up to the last 20 runs count; Probe runs are compared only with runs against the same
+  Probe.
+
+```
+  ▂▄▆█ netspeed                                               Example Fiber, Springfield (12.0 km)
+
+  ╭─ Latency ─────────────── A ─╮ ╭─ ↓ Download ──────────── A ─╮ ╭─ ↑ Upload ────────────── A ─╮
+  │ 9.2 ms                      │ │ 612.4 Mb/s                  │ │ 268.1 Mb/s                  │
+  │ jitter 1.4 ms               │ │ peak 648.0 Mb/s             │ │ peak 281.7 Mb/s             │
+  ╰─────────────────────────────╯ ╰─────────────────────────────╯ ╰─────────────────────────────╯
+
+  A  Excellent  for a power user
+  Power-user profile: upload latency under load is rated Average. jitter is rated Excellent.
+
+  ─────────────────────────────────────────────────────────────────────────────────────────────────
+  Latency under load      ↓ 14.6 ms (+5.4)   ↑ 41.0 ms (+31.8)
+  Download over time      ▂▄▅▆▆▆▇▇▇▇█████▇█████▇███▇███████████▇▇▇████████
+  Upload over time        ▂▄▅▆▆▇▇▇▇█▇▇███▇▇▇██████▇▇███▇▇▇▇█▇██▇██▇██▇█▇██
+  Data used               740.1 MB down, 318.5 MB up
+  Compared with usual     ↓ 21% faster   ↑ 11% faster   (average of last 7 runs)
+  ─────────────────────────────────────────────────────────────────────────────────────────────────
+```
+
+The example uses made-up data. Narrow terminals stack the cards, and terminals shorter than 12 rows get
+plain lines. A card without a value says `skipped`, `failed` or `unavailable`; a measured zero shows as
+`0.00 Mb/s`. Download is blue and upload orange in the color themes, and each also has an arrow and a
+label. A Probe run is labelled as a path rating.
+
+The live display appears automatically during measurements in compatible terminals;
+`--format dashboard` selects the final report format. No extra flag is needed to enable live rendering.
+Temporary live rows clear before the report is written to normal scrollback.
 
 ### Compact
 
@@ -391,9 +422,9 @@ Profile: power-user
   Total time: 5.3s
 ```
 
-### Detailed (default)
+### Detailed
 
-The default full report uses the dashboard layout. It presents overall grading,
+`--format detailed` prints the full report. It presents overall grading,
 download and upload speeds and peaks, server context, transfer totals, elapsed
 time, and completion timestamp. Ping, jitter, packet loss, latency under load,
 bufferbloat, and throughput variation appear when measured.
@@ -401,7 +432,7 @@ bufferbloat, and throughput variation appear when measured.
 A short deterministic conclusion uses the selected profile and existing grades
 to summarize the available measured results. The grade and conclusion are
 profile-based interpretations, not additional measurements or provider-certified
-service ratings. The plain report names the selected profile; the dashboard
+service ratings. The plain report names the selected profile; the full report
 labels its profile-specific conclusion as an interpretation when available. The
 conclusion makes no additional network requests.
 Missing and skipped measurements remain distinct from successful zero throughput.

@@ -309,12 +309,14 @@ has one row with server, timestamp, distance, ping, jitter, packet loss, the
 median, transport, sample count, confidence or termination reason, so a CSV row is
 not enough to judge comparability.
 
-**Display headline.** The default report headlines the **sustained** value and falls
-back to the average when a phase has no sustained value. In 0.14.1, `--format
+**Display headline.** The card report (`dashboard`, the default) and the `detailed`
+report headline the **sustained** value and fall back to the average when a phase has no sustained value. In 0.14.1, `--format
 dashboard` headlined the **average**. **Since 0.15.0:** the dashboard headlines
 sustained like the default, and prints a note with the average when a raw TCP
 upload's sustained value is at least 1.3 times its average. These are display
-changes only: no metric, JSON field, grade or confidence changes.
+changes only: no metric, JSON field, grade or confidence changes. In the card report
+the grade on a card still comes from the average (see
+[Grades and ratings](#grades-and-ratings)), not from the headline next to it.
 
 ## Latency under load and bufferbloat
 
@@ -345,7 +347,7 @@ Bufferbloat grade thresholds, used in the interpretation text (added millisecond
 | < 100 | D |
 | >= 100 | F |
 
-The dashboard uses a coarser five-band variant: A under 5 ms, B under 20 ms, C
+The `detailed` report uses a coarser five-band variant: A under 5 ms, B under 20 ms, C
 under 50 ms, D under 100 ms, otherwise F. Both are heuristics.
 
 ## Grades and ratings
