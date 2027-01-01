@@ -74,7 +74,7 @@ fi
 # Files that change what the local gate does, or which of its stages run hosted, are validated by the
 # full gate itself, because the fast gate would not exercise all of them.
 gate_re='^(\.github/workflows/(ci|tests)\.yml|Justfile|rust-toolchain\.toml|deny\.toml'
-gate_re+='|scripts/(ci-checks|pre-push|push-scope|stage-timer|with-test-home|check-local-ci-tools|bench-compare|bench-relevant|install-hooks)\.sh)$'
+gate_re+='|scripts/(ci-checks|pre-push|push-scope|stage-timer|with-test-home|check-local-ci-tools|gate-record|bench-compare|bench-relevant|install-hooks)\.sh)$'
 gate_files="$(grep -E "$gate_re" <<<"$changed" || true)"
 if [[ -n "$gate_files" ]]; then
   shown="$(head -n 3 <<<"$gate_files" | paste -sd ',' - | sed 's/,/, /g')"

@@ -106,7 +106,9 @@ class LocalCiHookTests(unittest.TestCase):
                         GIT_COMMITTER_NAME="CI test",
                         GIT_COMMITTER_EMAIL="ci@example.invalid")
         just = bin_dir / "just"
-        just.write_text('#!/bin/sh\necho "$*" >> "$GATE_LOG"\n'
+        just.write_text('#!/bin/sh\n'
+                        'if [ "$1" = --version ]; then echo "just ${JUST_STUB_VERSION:-1}"; exit 0; fi\n'
+                        'echo "$*" >> "$GATE_LOG"\n'
                         'if [ -n "${GIT_DIR:-}${GIT_WORK_TREE:-}${GIT_INDEX_FILE:-}${GIT_CONFIG_COUNT:-}" ]; then exit 42; fi\n'
                         'if [ "${CHANGE_CANDIDATE:-0}" = 1 ]; then echo changed >> fixture; fi\n'
                         'exit "${GATE_EXIT:-0}"\n')
@@ -378,6 +380,166 @@ class LocalCiHookTests(unittest.TestCase):
         common_dir = (self.repo / ".git").resolve()
         mount = args[args.index("--container-options") + 1]
         self.assertEqual(mount, f'--volume "{common_dir}:{common_dir}:ro"')
+
+
+class RecordedPassTests(unittest.TestCase):
+    """A push skips the gate when `just ci-local` already passed on the same commit (#425)."""
+
+    # Reuse the fixture without running the other hook tests twice.
+    git = LocalCiHookTests.git
+    hook = LocalCiHookTests.hook
+    commit_file = LocalCiHookTests.commit_file
+
+    def setUp(self):
+        LocalCiHookTests.setUp(self)
+        bin_dir = Path(self.env["PATH"].split(os.pathsep)[0])
+        # Each stub prints the "version" a test can change through its variable.
+        for tool in ("rustc", "cargo", "rustup", "actionlint", "shellcheck"):
+            stub = bin_dir / tool
+            stub.write_text(f'#!/bin/sh\necho "{tool} $* ${{{tool.upper()}_STUB_VERSION:-1}}"\n')
+            stub.chmod(0o755)
+        scripts = self.repo / "scripts"
+        scripts.mkdir()
+        for name in ("gate-record.sh", "bench-compare.sh"):
+            shutil.copyfile(HOOK.with_name(name), scripts / name)
+        self.git("add", "scripts")
+        self.git("commit", "-qm", "gate scripts")
+        self.git("checkout", "-qB", "work")
+        self.git("update-ref", "refs/heads/main", "HEAD")
+        self.sha = self.git("rev-parse", "HEAD")
+
+    def ci_local(self, command="true"):
+        """What `just ci-local` runs around its gate."""
+        return subprocess.run(["bash", "scripts/gate-record.sh", "run", "sh", "-c", command],
+                              cwd=self.repo, env=self.env, text=True, capture_output=True)
+
+    def push(self):
+        self.log.unlink(missing_ok=True)
+        result = self.hook(self.git("rev-parse", "HEAD"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result
+
+    def assert_gate_runs(self):
+        self.push()
+        self.assertEqual(self.log.read_text(), "ci-local\n")
+
+    def assert_gate_skipped(self):
+        result = self.push()
+        self.assertFalse(self.log.exists(), result.stdout)
+        return result
+
+    def record(self):
+        return self.repo / ".git" / "netspeed-ci-local-pass"
+
+    def test_push_after_a_pass_on_the_same_commit_skips_the_gate_and_names_the_run(self):
+        result = self.ci_local()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        output = self.assert_gate_skipped().stdout
+        self.assertRegex(output, rf"just ci-local passed on {self.sha} at \d{{4}}-\d\d-\d\dT[\d:]+Z")
+
+    def test_new_or_amended_commit_runs_the_gate(self):
+        self.ci_local()
+        self.commit_file("src/lib.rs")
+        self.assert_gate_runs()
+        self.ci_local()
+        self.git("commit", "-q", "--amend", "-m", "reworded")
+        self.assert_gate_runs()
+
+    def test_failed_run_records_nothing_and_drops_an_earlier_pass(self):
+        self.ci_local()
+        self.assertEqual(self.ci_local("exit 7").returncode, 7)
+        self.assert_gate_runs()
+
+    def test_interrupted_run_drops_an_earlier_pass(self):
+        self.ci_local()
+        self.assertNotEqual(self.ci_local("kill -9 $PPID").returncode, 0)
+        self.assert_gate_runs()
+
+    def test_run_with_uncommitted_changes_records_nothing(self):
+        for name in ("fixture", "untracked"):
+            with self.subTest(change=name):
+                (self.repo / name).write_text("dirty\n")
+                self.assertEqual(self.ci_local().returncode, 0)
+                self.git("checkout", "-q", "--", "fixture")
+                (self.repo / "untracked").unlink(missing_ok=True)
+                self.assert_gate_runs()
+
+    def test_run_that_leaves_changes_or_moves_head_records_nothing(self):
+        for command in ("echo more >> fixture", "git commit -q --allow-empty -m moved"):
+            with self.subTest(command=command):
+                self.ci_local(command)
+                self.git("checkout", "-q", "--", "fixture")
+                self.assert_gate_runs()
+
+    def test_changed_tool_runs_the_gate(self):
+        for tool in ("RUSTC", "CARGO", "RUSTUP", "ACTIONLINT", "SHELLCHECK", "JUST"):
+            with self.subTest(tool=tool):
+                self.ci_local()
+                self.env[f"{tool}_STUB_VERSION"] = "2"
+                self.assert_gate_runs()
+                del self.env[f"{tool}_STUB_VERSION"]
+
+    def test_changed_compiler_flags_run_the_gate(self):
+        self.ci_local()
+        self.env["RUSTFLAGS"] = "-C target-cpu=native"
+        self.assert_gate_runs()
+
+    def test_changed_benchmark_reference_runs_the_gate(self):
+        self.ci_local()
+        self.env["NETSPEED_BENCH_REF"] = "HEAD~1"
+        self.assert_gate_runs()
+
+    def test_moved_default_benchmark_reference_runs_the_gate(self):
+        self.ci_local()
+        self.git("update-ref", "refs/heads/main", "HEAD~1")
+        self.assert_gate_runs()
+
+    def test_missing_or_unreadable_record_runs_the_gate(self):
+        self.assert_gate_runs()
+        for damage in ("truncated", "garbage", "directory"):
+            with self.subTest(record=damage):
+                self.ci_local()
+                record = self.record()
+                if damage == "truncated":
+                    record.write_text(record.read_text().split("\n")[0] + "\n")
+                elif damage == "garbage":
+                    record.write_bytes(b"\xff\x00")
+                else:
+                    record.unlink()
+                    record.mkdir()
+                self.assert_gate_runs()
+                if record.is_dir():
+                    record.rmdir()
+
+    def test_force_full_gate_ignores_the_record(self):
+        self.ci_local()
+        self.env["NETSPEED_FULL_GATE"] = "1"
+        self.assert_gate_runs()
+
+    def test_linked_worktree_keeps_its_own_record(self):
+        self.ci_local()
+        linked = Path(self.temp.name) / "linked"
+        self.git("worktree", "add", "--quiet", "--detach", str(linked), "HEAD")
+        self.repo = linked
+        self.assert_gate_runs()
+
+    def test_docs_push_still_checks_the_links_ci_local_leaves_out(self):
+        shutil.copyfile(HOOK.with_name("push-scope.sh"), self.repo / "scripts" / "push-scope.sh")
+        self.git("add", "scripts")
+        self.git("commit", "-qm", "classifier")
+        self.git("update-ref", "refs/remotes/origin/develop", "HEAD")
+        self.commit_file("docs/note.md")
+        self.ci_local()
+        self.push()
+        self.assertEqual(self.log.read_text(), "doc-links\n")
+
+    def test_ci_local_recipe_records_its_pass(self):
+        justfile = (HOOK.parent.parent / "Justfile").read_text()
+        recipe = re.search(r"^ci-local:\n((?:\t.*\n)+)", justfile, re.MULTILINE).group(1)
+        self.assertEqual(recipe.split("\n")[:-1], [
+            "\tbash scripts/check-local-ci-tools.sh",
+            "\tbash scripts/gate-record.sh run just qa-full",
+        ])
 
 
 if __name__ == "__main__":

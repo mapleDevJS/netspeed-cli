@@ -204,6 +204,7 @@ class PushScopeTest(unittest.TestCase):
             "scripts/pre-push.sh",
             "scripts/push-scope.sh",
             "scripts/bench-compare.sh",
+            "scripts/gate-record.sh",
             "scripts/install-hooks.sh",
             "scripts/with-test-home.sh",
             ".github/workflows/tests.yml",

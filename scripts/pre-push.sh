@@ -50,7 +50,22 @@ else
   reason='scripts/push-scope.sh failed or does not support --explain, so the push cannot be classified'
 fi
 echo "pre-push: scope=$scope ($reason)"
+# `just ci-local` records a pass on a clean commit (scripts/gate-record.sh). Its stages cover those of
+# every route except the relative-link check of the docs and tooling gates, which still runs.
+if [[ "${NETSPEED_FULL_GATE:-0}" != 1 && "$scope" != empty && -f scripts/gate-record.sh ]] &&
+  passed="$(bash scripts/gate-record.sh check)"; then
+  echo "pre-push: skipping the gate: $passed. NETSPEED_FULL_GATE=1 runs it again."
+  case "$scope" in
+    docs | tooling) scope=links ;;
+    *) scope=passed ;;
+  esac
+fi
 case "$scope" in
+  passed) ;;
+  links)
+    echo 'just ci-local does not check relative documentation links: checking them now.'
+    just doc-links
+    ;;
   empty)
     echo 'No tree change against the push base: nothing new to validate. NETSPEED_FULL_GATE=1 forces just ci-local.'
     ;;

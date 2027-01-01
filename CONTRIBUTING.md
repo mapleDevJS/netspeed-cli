@@ -120,12 +120,34 @@ Coverage (83% lines), the local publication dry run and the benchmark comparison
 a PR (the verification record in [review-policy](docs/review-policy.md)) and before a release.
 Settle open review questions first: any new commit needs a new run.
 
+#### A push after `just ci-local`
+
+When `just ci-local` passes, it records the commit it checked in the Git directory of that worktree
+(`scripts/gate-record.sh`). Pushing that commit from the same worktree then skips the gate and names
+the recorded run. A docs-only or tooling-only push still runs `just doc-links`, because
+`just ci-local` does not check relative documentation links.
+
+A run records nothing unless the working tree was clean and `HEAD`, the tool versions, the compiler
+flags and the benchmark reference were the same at its start and its end. Starting a run removes the
+earlier record, so a failed or interrupted run leaves none. The push runs its normal gate when:
+
+- the commit is new or amended;
+- the version of `rustc` (stable or 1.86), Cargo, `cargo-llvm-cov`, `cargo-deny`, `actionlint`,
+  ShellCheck, `just` or Python changed;
+- `RUSTFLAGS` or `CARGO_ENCODED_RUSTFLAGS` changed;
+- [the benchmark reference](#the-benchmark-comparison) is a different commit. If you set
+  `NETSPEED_BENCH_REF` for `just ci-local`, set it for the push too;
+- the record is missing or cannot be read.
+
+The record does not cover what changes outside these, for example a new advisory in the database that
+`cargo deny` reads. `NETSPEED_FULL_GATE=1` ignores the record and runs the full gate.
+
 The test and socket stages run through `scripts/with-test-home.sh`, which gives them an empty home
 folder and fails if a test saves history there. A plain `cargo test` has no such protection, so give
 a test its own folder whenever it saves results.
 
 Files that define the gate itself (`ci.yml`, `tests.yml`, `ci-checks.sh`, `pre-push.sh`,
-`push-scope.sh`, `stage-timer.sh`, `with-test-home.sh`, `check-local-ci-tools.sh`, `bench-compare.sh`,
+`push-scope.sh`, `gate-record.sh`, `stage-timer.sh`, `with-test-home.sh`, `check-local-ci-tools.sh`, `bench-compare.sh`,
 `bench-relevant.sh`, `install-hooks.sh`, `deny.toml`, `rust-toolchain.toml`, the `Justfile`) always take the full gate.
 A script test fails when the gate runs a shell script that is neither in `gate_re` in `push-scope.sh`
 nor a named exception in `scripts/test_gate_scope.py`.
@@ -151,7 +173,7 @@ never downgraded: anything the hook cannot classify runs `just ci-local`.
 | Release build | Yes | Yes, x86-64 and arm64 | Ubuntu, macOS, Windows |
 | Formatting, clippy, docs with warnings as errors, packaging, generated docs, README check, script tests, `cargo deny` | Yes | Yes | Ubuntu |
 | Workflow lint, publication dry run, minimum Rust version (1.86) | Yes | Yes | Ubuntu |
-| Relative documentation links | Only `just docs-check` and `just tooling-check` | Yes | No |
+| Relative documentation links | Only `just doc-links`, part of `just docs-check` and `just tooling-check` | Yes | No |
 | Coverage threshold (83% lines) | Yes | No | Ubuntu |
 | Benchmark comparison | Yes, when relevant files differ | No | Ubuntu |
 | Probe loopback rehearsal | No | No | Ubuntu |
