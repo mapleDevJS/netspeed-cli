@@ -769,3 +769,36 @@ fn bench_server_help_shows_an_example_of_each_option() {
         assert!(help.contains(example), "{example} is missing in: {help}");
     }
 }
+
+/// Plain `netspeed-cli` and `--format dashboard` print the card report; the other reports
+/// keep their own layout.
+#[test]
+#[ignore = "requires local socket binding"]
+fn plain_run_prints_the_card_report() {
+    let address = start_bench_server(&["--rate", "2M"]);
+    let url = format!("http://{address}");
+    let stderr = |format: &[&str]| {
+        let output = netspeed(&url, &[&["--duration", "2s"][..], format].concat());
+        let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+        assert!(output.status.success(), "{stderr}");
+        assert!(output.stdout.is_empty() || format.is_empty(), "{stderr}");
+        stderr
+    };
+
+    for format in [&[][..], &["--format", "dashboard"]] {
+        let report = stderr(format);
+        for card in ["─ Latency ", "─ ↓ Download ", "─ ↑ Upload "] {
+            assert!(report.contains(card), "{format:?}: {report}");
+        }
+        assert!(report.contains("for a power user"), "{format:?}: {report}");
+        assert!(!report.contains("Profile:"), "{format:?}: {report}");
+    }
+    let detailed = stderr(&["--format", "detailed"]);
+    assert!(detailed.contains("Profile: power-user"), "{detailed}");
+    assert!(!detailed.contains("─ ↓ Download "), "{detailed}");
+    let minimal = stderr(&["--minimal"]);
+    assert!(
+        minimal.contains("Test results\nMeasured results\n"),
+        "{minimal}"
+    );
+}

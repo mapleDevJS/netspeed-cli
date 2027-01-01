@@ -26,9 +26,9 @@ pub enum Format {
     Simple,
     /// Key metrics with quality ratings
     Compact,
-    /// Full analysis with per-metric grades (default)
+    /// Full analysis with per-metric grades
     Detailed,
-    /// Rich terminal dashboard with capability matrix
+    /// Latency, download and upload cards with grades (default)
     Dashboard,
 }
 

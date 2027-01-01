@@ -60,6 +60,7 @@ appearance and lifecycle rather than expecting deterministic speed values.
 | Check | Pass criteria | Result |
 | --- | --- | --- |
 | Default invocation | Inline dashboard appears automatically; discovery, latency, download, and upload are clear. | NOT RUN |
+| Card report | Plain run: three cards side by side at 80 columns and stacked at 60, borders aligned, blue download and orange upload readable on the terminal's background. | NOT RUN |
 | 40, 60, 80, 120 columns | Primary rate stays readable; no horizontal overflow or broken borders. | NOT RUN |
 | Short window | At 4 and 8 rows, live content degrades safely and final results remain accessible in scrollback. | NOT RUN |
 | Resize during transfer | Shrink and expand repeatedly; no panic, displaced diagnostic output, or loss of completed results. | NOT RUN |

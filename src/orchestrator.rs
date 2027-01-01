@@ -334,12 +334,16 @@ impl Orchestrator {
         if !self.library_api {
             let format = self.cfg().format();
             use crate::formatter::OutputFormat;
-            if !matches!(
-                output_format,
-                OutputFormat::Json
-                    | OutputFormat::Jsonl
-                    | OutputFormat::Detailed { minimal: true, .. }
-            ) {
+            // The card report states degradation and the profile itself.
+            let cards = matches!(output_format, OutputFormat::Dashboard { .. });
+            if !cards
+                && !matches!(
+                    output_format,
+                    OutputFormat::Json
+                        | OutputFormat::Jsonl
+                        | OutputFormat::Detailed { minimal: true, .. }
+                )
+            {
                 for (label, phase) in [
                     ("Download", &result.phases.download),
                     ("Upload", &result.phases.upload),
@@ -355,10 +359,12 @@ impl Orchestrator {
                     }
                 }
             }
-            if !matches!(
-                output_format,
-                OutputFormat::Json | OutputFormat::Jsonl | OutputFormat::Csv { .. }
-            ) {
+            if !cards
+                && !matches!(
+                    output_format,
+                    OutputFormat::Json | OutputFormat::Jsonl | OutputFormat::Csv { .. }
+                )
+            {
                 eprintln!("Profile: {}", profile.name());
             }
             if format == Some(crate::config::Format::Minimal) {
@@ -369,10 +375,26 @@ impl Orchestrator {
                     self.cfg().theme(),
                 )?;
             } else {
-                output_format.format(result, self.cfg().bytes())?;
+                // The run is saved after this, so the history holds only earlier runs.
+                let comparison = cards.then(|| self.recent_comparison(result)).flatten();
+                output_format.format_with_history(
+                    result,
+                    self.cfg().bytes(),
+                    comparison.as_ref(),
+                )?;
             }
         }
         Ok(())
+    }
+
+    fn recent_comparison(&self, result: &TestResult) -> Option<crate::history::Comparison> {
+        match self.history.load_recent(usize::MAX) {
+            Ok(earlier) => crate::history::compare_with_recent(result, &earlier),
+            Err(e) => {
+                eprintln!("Warning: Failed to load history for the comparison: {e}");
+                None
+            }
+        }
     }
 
     fn print_kv(nc: bool, key: &str, value: &str) {
@@ -438,7 +460,8 @@ impl Orchestrator {
     fn format_description(&self) -> &'static str {
         match self.cfg().format() {
             Some(f) => f.label(),
-            None => "Detailed (default)",
+            None if self.cfg().minimal() => "Detailed (default)",
+            None => "Dashboard (default)",
         }
     }
 }

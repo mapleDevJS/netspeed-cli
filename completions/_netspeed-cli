@@ -30,8 +30,8 @@ csv\:"CSV format for spreadsheet analysis"
 minimal\:"Ultra-minimal\: just grade + speeds (e.g., "B+ 150.5↓ 25.3↑ 12ms")"
 simple\:"Minimal one-line summary"
 compact\:"Key metrics with quality ratings"
-detailed\:"Full analysis with per-metric grades (default)"
-dashboard\:"Rich terminal dashboard with capability matrix"))' \
+detailed\:"Full analysis with per-metric grades"
+dashboard\:"Latency, download and upload cards with grades (default)"))' \
 '*--server=[Specify a server ID to test against (can be supplied multiple times)]:SERVER:_default' \
 '*--exclude=[Exclude a server from selection (can be supplied multiple times)]:EXCLUDE:_default' \
 '--source=[Source IP address to bind to (IPv4 or IPv6)]:SOURCE:_default' \

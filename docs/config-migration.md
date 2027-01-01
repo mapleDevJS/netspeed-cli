@@ -27,6 +27,12 @@ let config = DownloadConfig {
 };
 ```
 
+Plain `netspeed-cli` now prints the card report (the `dashboard` format) instead of the `detailed`
+report (#320). To keep the previous report, set `format = "detailed"` or pass `--format detailed`.
+
+In Rust code, the unsupported module `history` no longer has `get_averages` and `format_comparison`.
+There is no public replacement; compute the average from `history::load`.
+
 ## v0.18.x → v0.19.0
 
 ### Settings that now take effect

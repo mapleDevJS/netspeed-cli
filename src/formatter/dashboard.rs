@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 netspeed-cli contributors
-//! Dashboard output formatting — rich single-screen summary with gauges and sparklines.
+//! The `detailed` report: gauges and sparklines, or linear text with `--minimal`.
 
 use crate::common;
 use crate::error::Error;
@@ -249,7 +249,7 @@ fn speed_block(
     }
 }
 
-fn format_rate(mbps: f64, bytes: bool) -> String {
+pub(super) fn format_rate(mbps: f64, bytes: bool) -> String {
     let value = if bytes { mbps / 8.0 } else { mbps };
     let (value, unit) = if bytes {
         if value < 1.0 {
@@ -449,7 +449,7 @@ const BURSTY_SUSTAINED_RATIO: f64 = 1.3;
 
 /// The sustained label is only true when the headline really is the sustained value,
 /// so it uses the same usability rule as the headline selection (finite and positive).
-fn has_usable_sustained(sustained_bps: Option<f64>) -> bool {
+pub(super) fn has_usable_sustained(sustained_bps: Option<f64>) -> bool {
     sustained_bps.is_some_and(|v| v.is_finite() && v > 0.0)
 }
 
@@ -460,7 +460,11 @@ fn has_usable_sustained(sustained_bps: Option<f64>) -> bool {
 /// conservative figure, so it is shown next to the headline. `None` for other transports
 /// and directions, which the evidence does not cover, when either figure is missing, and
 /// when the headline is not the sustained value (it fell back to the average).
-fn bursty_upload_note(result: &TestResult, headline_mbps: f64, bytes: bool) -> Option<String> {
+pub(super) fn bursty_upload_note(
+    result: &TestResult,
+    headline_mbps: f64,
+    bytes: bool,
+) -> Option<String> {
     if result.transport != "raw_tcp" {
         return None;
     }

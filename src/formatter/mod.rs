@@ -84,6 +84,20 @@ impl OutputFormat {
     ///
     /// Returns an error if output serialization or writing fails.
     pub fn format(&self, result: &TestResult, bytes: bool) -> Result<(), Error> {
+        self.format_with_history(result, bytes, None)
+    }
+
+    /// Like [`Self::format`]; the card report also compares the run with `comparison`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if output serialization or writing fails.
+    pub(crate) fn format_with_history(
+        &self,
+        result: &TestResult,
+        bytes: bool,
+        comparison: Option<&crate::history::Comparison>,
+    ) -> Result<(), Error> {
         match self {
             OutputFormat::Json => format_json(result),
             OutputFormat::Jsonl => format_jsonl(result),
@@ -182,7 +196,7 @@ impl OutputFormat {
                 bytes,
                 skipped,
             } => {
-                dashboard::show(
+                cards::show(
                     result,
                     &dashboard::Summary {
                         dl_mbps: *dl_mbps,
@@ -199,6 +213,7 @@ impl OutputFormat {
                         bytes: *bytes,
                         skipped: *skipped,
                     },
+                    comparison,
                 )?;
                 Ok(())
             }
@@ -268,6 +283,7 @@ impl Formatter for OutputFormat {
     }
 }
 
+mod cards;
 pub mod dashboard;
 pub mod ratings;
 pub mod scenarios;

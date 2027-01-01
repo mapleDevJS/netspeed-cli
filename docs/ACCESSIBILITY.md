@@ -12,6 +12,13 @@ netspeed-cli --minimal --no-live-ui
 
 To also suppress color, prefix the command with `NO_COLOR=1` in a POSIX shell. In PowerShell, set `$env:NO_COLOR = '1'` before running the command if you want that setting for the current terminal session. For other output formats, `--no-emoji` removes emoji indicators; setting `PREFER_REDUCED_MOTION=1` disables live refreshes in favor of static output. See the [README](../README.md) for CLI options and supported operating systems.
 
+## The default report
+
+The card report says in words or arrows everything that its colors show: download and upload have `↓`
+and `↑` with a label, grades are letters, and a card without a value says `skipped`, `failed` or
+`unavailable`. It uses box-drawing characters and bar charts, which a screen reader may read out one by
+one; `--minimal` avoids them.
+
 ## What has not been verified
 
 Plain output is an alternative to the live dashboard, not a guarantee of screen-reader compatibility. Native screen-reader support, including VoiceOver, has not been confirmed. See the [native terminal acceptance checklist](terminal-ui-native-acceptance.md) for tested and outstanding scenarios.

@@ -102,6 +102,8 @@ impl LoadHistory for FileStorage {
                         ),
                     },
                     timestamp: e.timestamp,
+                    // Not `Default`, which stamps the current version.
+                    methodology_version: crate::methodology::default_methodology_version(),
                     server: crate::types::ServerInfo {
                         id: String::new(),
                         name: e.server_name,
@@ -259,6 +261,19 @@ mod tests {
         assert!(loaded.server.distance.is_infinite());
         SaveResult::save(&storage, &result).unwrap();
         assert_eq!(LoadHistory::load_recent(&storage, 10).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn legacy_entries_load_with_the_unversioned_methodology() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.json");
+        let mut legacy =
+            serde_json::to_value(crate::history::Entry::from(&TestResult::default())).unwrap();
+        legacy.as_object_mut().unwrap().remove("schema_version");
+        legacy.as_object_mut().unwrap().remove("report");
+        std::fs::write(&path, serde_json::to_string(&[legacy]).unwrap()).unwrap();
+        let loaded = FileStorage::with_path(path).load_recent(1).unwrap();
+        assert_eq!(loaded[0].methodology_version, "1.0.0");
     }
 
     #[test]

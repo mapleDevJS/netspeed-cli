@@ -451,85 +451,81 @@ fn color_ping(col: &str, ping: Option<f64>, theme: Theme) -> String {
     }
 }
 
-/// Compute average download and upload speeds from history (last 20 entries).
-/// Returns (`avg_dl_mbps`, `avg_ul_mbps`) or None if insufficient data.
-#[must_use]
-pub fn get_averages() -> Option<(f64, f64)> {
-    let history = match load() {
-        Ok(h) => h,
-        Err(e) => {
-            eprintln!("Warning: Failed to load history for averages: {e}");
-            return None;
-        }
-    };
-    let recent: Vec<_> = history.iter().rev().take(20).collect();
-    let dl_entries: Vec<f64> = recent
-        .iter()
-        .filter_map(|e| e.download.map(|d| d / 1_000_000.0))
-        .collect();
-    let ul_entries: Vec<f64> = recent
-        .iter()
-        .filter_map(|e| e.upload.map(|u| u / 1_000_000.0))
-        .collect();
+/// Earlier runs that a new run is compared with.
+const RECENT_RUNS: usize = 20;
+/// Fewer earlier values than this make no average.
+const MIN_RUNS: usize = 2;
 
-    if dl_entries.is_empty() || ul_entries.is_empty() {
-        return None;
-    }
-
-    // Safe: history entries are at most 100, well under 2^53.
-    let download_avg = dl_entries.iter().sum::<f64>() / dl_entries.len() as f64;
-    let upload_avg = ul_entries.iter().sum::<f64>() / ul_entries.len() as f64;
-    Some((download_avg, upload_avg))
+/// How one direction compares with the recent average.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Change {
+    /// Percent above (positive) or below the average.
+    pub percent: f64,
+    /// Earlier runs in the average.
+    pub runs: usize,
 }
 
-/// Format historical comparison as a string for display.
-/// Returns None if insufficient history data.
+/// A run against the average of recent runs. A direction is `None` without enough history.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Comparison {
+    pub download: Option<Change>,
+    pub upload: Option<Change>,
+}
+
+/// Compare `current` with `earlier` runs, newest first.
 ///
-/// No report shows this yet; the card report (#320) will.
+/// Each direction compares one figure: the sustained speed when `current` has one, which is
+/// what the reports headline, and the average otherwise. Earlier runs without that figure do
+/// not count, and the window holds the newest runs that have it. Only runs against the same kind of target count (a Probe run is compared
+/// with runs against that Probe, a speed test with speed tests), and only runs from the same
+/// major methodology version, whose figures mean the same.
 #[must_use]
-pub fn format_comparison(
-    download_mbps: f64,
-    upload_mbps: f64,
-    nc: bool,
-    theme: Theme,
-) -> Option<String> {
-    let (download_avg, upload_avg) = get_averages()?;
-
-    // Use the combined metric: dl + ul as a single score
-    let current_score = download_mbps + upload_mbps;
-    let avg_score = download_avg + upload_avg;
-
-    if avg_score <= 0.0 {
-        return None;
-    }
-
-    let pct_change = ((current_score / avg_score) - 1.0) * 100.0;
-
-    let display = if pct_change.abs() < 3.0 {
-        if nc {
-            "~ On par with your history".to_string()
-        } else {
-            Colors::muted("~ On par with your history", theme)
-        }
-    } else if pct_change > 0.0 {
-        if nc {
-            format!("↑ {pct_change:.0}% faster than your average")
-        } else {
-            Colors::good(
-                &format!("↑ {pct_change:.0}% faster than your average"),
-                theme,
-            )
-        }
-    } else {
-        let abs_pct = pct_change.abs();
-        if nc {
-            format!("↓ {abs_pct:.0}% slower than your average")
-        } else {
-            Colors::bad(&format!("↓ {abs_pct:.0}% slower than your average"), theme)
-        }
+pub(crate) fn compare_with_recent(
+    current: &TestResult,
+    earlier: &[TestResult],
+) -> Option<Comparison> {
+    let target = |result: &TestResult| result.probe.as_ref().map(|probe| probe.url.clone());
+    let major = |result: &TestResult| {
+        result
+            .methodology_version
+            .split('.')
+            .next()
+            .map(str::to_string)
     };
-
-    Some(display)
+    let recent: Vec<_> = earlier
+        .iter()
+        .filter(|run| target(run) == target(current) && major(run) == major(current))
+        .collect();
+    type Figure = fn(&TestResult) -> Option<f64>;
+    let change = |average_of: Figure, sustained_of: Figure| {
+        let valid = |speed: &f64| speed.is_finite() && *speed >= 0.0;
+        let usable = |speed: &f64| speed.is_finite() && *speed > 0.0;
+        let average = average_of(current).filter(valid)?;
+        let sustained = sustained_of(current).filter(usable);
+        let figure = |run: &TestResult| match sustained {
+            Some(_) => sustained_of(run).filter(usable),
+            None => average_of(run).filter(valid),
+        };
+        let now = sustained.unwrap_or(average);
+        let values: Vec<f64> = recent
+            .iter()
+            .filter_map(|run| figure(run))
+            .take(RECENT_RUNS)
+            .collect();
+        if values.len() < MIN_RUNS {
+            return None;
+        }
+        let average = values.iter().sum::<f64>() / values.len() as f64;
+        (average > 0.0).then_some(Change {
+            percent: (now / average - 1.0) * 100.0,
+            runs: values.len(),
+        })
+    };
+    let comparison = Comparison {
+        download: change(|run| run.download, |run| run.download_sustained_bps),
+        upload: change(|run| run.upload, |run| run.upload_sustained_bps),
+    };
+    (comparison.download.is_some() || comparison.upload.is_some()).then_some(comparison)
 }
 
 /// Render a sparkline from a slice of numeric values using Unicode block chars.
@@ -721,85 +717,113 @@ mod tests {
         (temp_dir, path)
     }
 
-    #[test]
-    #[serial]
-    fn test_get_averages_returns_values() {
-        let (_temp, path) = temp_history_path();
+    fn run(download: f64, upload: f64) -> TestResult {
+        make_test_result(download, upload, "2026-01-01T00:00:00Z")
+    }
 
-        let results = vec![
-            make_test_result(100_000_000.0, 50_000_000.0, "2026-01-01T00:00:00Z"),
-            make_test_result(120_000_000.0, 60_000_000.0, "2026-01-02T00:00:00Z"),
-            make_test_result(80_000_000.0, 40_000_000.0, "2026-01-03T00:00:00Z"),
+    #[test]
+    fn comparison_is_per_direction_against_the_recent_average() {
+        let earlier = [run(80.0, 40.0), run(120.0, 60.0)];
+        let comparison = compare_with_recent(&run(121.0, 40.0), &earlier).unwrap();
+        let download = comparison.download.unwrap();
+        assert!((download.percent - 21.0).abs() < 1e-9);
+        assert_eq!(download.runs, 2);
+        assert!((comparison.upload.unwrap().percent + 20.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn comparison_uses_the_figure_the_cards_show() {
+        let sustained = |average, sustained| TestResult {
+            download_sustained_bps: Some(sustained),
+            ..run(average, 50.0)
+        };
+        // A run without a sustained figure cannot be compared with one that has it.
+        let earlier = [
+            sustained(10.0, 200.0),
+            run(900.0, 50.0),
+            sustained(30.0, 200.0),
         ];
-        for r in &results {
-            save_result_to_path(r, &path).unwrap();
-        }
-
-        // Load and verify
-        let history = load_history_from_path(&path).unwrap();
-        let dl_values: Vec<f64> = history
-            .iter()
-            .filter_map(|e| e.download.map(|d| d / 1_000_000.0))
-            .collect();
-        assert_eq!(dl_values.len(), 3);
-        // Safe: history entries are at most 100, well under 2^53.
-        let download_avg = dl_values.iter().sum::<f64>() / dl_values.len() as f64;
-        assert!((download_avg - 100.0).abs() < 0.1);
+        let download = compare_with_recent(&sustained(20.0, 100.0), &earlier)
+            .unwrap()
+            .download
+            .unwrap();
+        assert_eq!((download.percent, download.runs), (-50.0, 2));
     }
 
     #[test]
-    #[serial]
-    fn test_format_comparison_faster() {
-        let (_temp, path) = temp_history_path();
-
-        for i in 0..3 {
-            let r = make_test_result(
-                20_000_000.0,
-                10_000_000.0,
-                &format!("2026-06-{i:02}T00:00:00Z"),
-            );
-            save_result_to_path(&r, &path).unwrap();
-        }
-
-        // Verify it doesn't panic
-        let history = load_history_from_path(&path).unwrap();
-        assert_eq!(history.len(), 3);
+    fn comparison_skips_runs_from_another_methodology_major_version() {
+        let old = TestResult {
+            methodology_version: "1.0.0".into(),
+            ..run(900.0, 900.0)
+        };
+        let earlier = [old.clone(), run(100.0, 50.0), old, run(100.0, 50.0)];
+        let comparison = compare_with_recent(&run(100.0, 50.0), &earlier).unwrap();
+        assert_eq!(comparison.download.unwrap().percent, 0.0);
     }
 
     #[test]
-    #[serial]
-    fn test_format_comparison_slower() {
-        let (_temp, path) = temp_history_path();
-
-        for i in 0..3 {
-            let r = make_test_result(
-                800_000_000.0,
-                800_000_000.0,
-                &format!("2026-07-{i:02}T00:00:00Z"),
-            );
-            save_result_to_path(&r, &path).unwrap();
-        }
-
-        let history = load_history_from_path(&path).unwrap();
-        assert_eq!(history.len(), 3);
+    fn comparison_window_counts_only_runs_that_have_the_figure() {
+        let upload_only = TestResult {
+            download: None,
+            ..run(0.0, 50.0)
+        };
+        let mut earlier = vec![upload_only; 20];
+        earlier.extend([run(100.0, 50.0), run(100.0, 50.0)]);
+        let download = compare_with_recent(&run(100.0, 50.0), &earlier)
+            .unwrap()
+            .download
+            .unwrap();
+        assert_eq!((download.percent, download.runs), (0.0, 2));
     }
 
     #[test]
-    #[serial]
-    fn test_format_comparison_on_par() {
-        let (_temp, path) = temp_history_path();
+    fn comparison_leaves_out_a_direction_that_was_not_measured() {
+        let mut current = run(100.0, 50.0);
+        current.upload = None;
+        let comparison =
+            compare_with_recent(&current, &[run(100.0, 50.0), run(100.0, 50.0)]).unwrap();
+        assert!(comparison.upload.is_none());
+        assert_eq!(comparison.download.unwrap().percent, 0.0);
+    }
 
-        let sim_results = vec![
-            make_test_result(100_000_000.0, 50_000_000.0, "2026-04-01T00:00:00Z"),
-            make_test_result(105_000_000.0, 52_000_000.0, "2026-04-02T00:00:00Z"),
-            make_test_result(95_000_000.0, 48_000_000.0, "2026-04-03T00:00:00Z"),
+    #[test]
+    fn comparison_needs_two_earlier_runs_and_a_usable_average() {
+        assert!(compare_with_recent(&run(100.0, 50.0), &[]).is_none());
+        assert!(compare_with_recent(&run(100.0, 50.0), &[run(90.0, 40.0)]).is_none());
+        assert!(compare_with_recent(&run(100.0, 50.0), &[run(0.0, 0.0), run(0.0, 0.0)]).is_none());
+    }
+
+    #[test]
+    fn comparison_uses_only_runs_against_the_same_target() {
+        let probe = |download| TestResult {
+            probe: Some(crate::types::ProbeTarget {
+                url: "http://probe.test:8787".into(),
+                version: "0.18.0".into(),
+                api_version: 1,
+            }),
+            ..run(download, 50.0)
+        };
+        let earlier = [
+            probe(900.0),
+            run(100.0, 50.0),
+            probe(900.0),
+            run(100.0, 50.0),
         ];
-        for r in &sim_results {
-            save_result_to_path(r, &path).unwrap();
-        }
+        let against_speedtest = compare_with_recent(&run(100.0, 50.0), &earlier).unwrap();
+        assert_eq!(against_speedtest.download.unwrap().percent, 0.0);
+        let against_probe = compare_with_recent(&probe(900.0), &earlier).unwrap();
+        assert_eq!(against_probe.download.unwrap().percent, 0.0);
+    }
 
-        let history = load_history_from_path(&path).unwrap();
-        assert_eq!(history.len(), 3);
+    #[test]
+    fn comparison_averages_only_the_twenty_newest_runs() {
+        let mut earlier = vec![run(100.0, 50.0); 20];
+        earlier.push(run(10_000.0, 50.0));
+        let download = compare_with_recent(&run(100.0, 50.0), &earlier)
+            .unwrap()
+            .download
+            .unwrap();
+        assert_eq!((download.percent, download.runs), (0.0, 20));
     }
 
     #[test]
@@ -845,19 +869,6 @@ mod tests {
 
         let history = load_history_from_path(&path).unwrap();
         assert_eq!(history[0].sponsor, "VeryLongSponsorNameThatExceedsLimit");
-    }
-
-    #[test]
-    #[serial]
-    fn test_format_comparison_zero_avg() {
-        let (_temp, path) = temp_history_path();
-
-        let r = make_test_result(0.0, 0.0, "2026-10-01T00:00:00Z");
-        save_result_to_path(&r, &path).unwrap();
-
-        let history = load_history_from_path(&path).unwrap();
-        assert_eq!(history.len(), 1);
-        assert_eq!(history[0].download, Some(0.0));
     }
 
     #[test]
@@ -1187,10 +1198,10 @@ mod tests {
         assert!(path_str.ends_with("history.json") || path_str.contains("history.json"));
     }
 
-    // ==================== get_averages edge cases Tests ====================
+    // ==================== History file edge cases ====================
     // Note: These tests write to temp paths and test the internal helper functions
     // (load_history_from_path, save_result_to_path) which is valid for unit testing.
-    // The public API functions (get_averages, format_comparison, get_recent_sparkline)
+    // The public API functions (such as get_recent_sparkline)
     // read from the actual history path and require integration tests.
 
     #[test]

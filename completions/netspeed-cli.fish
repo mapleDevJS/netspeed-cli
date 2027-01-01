@@ -21,8 +21,8 @@ csv\t'CSV format for spreadsheet analysis'
 minimal\t'Ultra-minimal: just grade + speeds (e.g., "B+ 150.5↓ 25.3↑ 12ms")'
 simple\t'Minimal one-line summary'
 compact\t'Key metrics with quality ratings'
-detailed\t'Full analysis with per-metric grades (default)'
-dashboard\t'Rich terminal dashboard with capability matrix'"
+detailed\t'Full analysis with per-metric grades'
+dashboard\t'Latency, download and upload cards with grades (default)'"
 complete -c netspeed-cli -l server -d 'Specify a server ID to test against (can be supplied multiple times)' -r
 complete -c netspeed-cli -l exclude -d 'Exclude a server from selection (can be supplied multiple times)' -r
 complete -c netspeed-cli -l source -d 'Source IP address to bind to (IPv4 or IPv6)' -r
