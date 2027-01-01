@@ -474,8 +474,9 @@ pub(crate) struct Comparison {
 
 /// Compare `current` with `earlier` runs, newest first.
 ///
-/// Each direction compares the figure the reports headline: sustained, or the average for a
-/// run without one. Only runs against the same kind of target count (a Probe run is compared
+/// Each direction compares one figure: the sustained speed when `current` has one, which is
+/// what the reports headline, and the average otherwise. Earlier runs without that figure do
+/// not count, and the window holds the newest runs that have it. Only runs against the same kind of target count (a Probe run is compared
 /// with runs against that Probe, a speed test with speed tests), and only runs from the same
 /// major methodology version, whose figures mean the same.
 #[must_use]
@@ -494,7 +495,6 @@ pub(crate) fn compare_with_recent(
     let recent: Vec<_> = earlier
         .iter()
         .filter(|run| target(run) == target(current) && major(run) == major(current))
-        .take(RECENT_RUNS)
         .collect();
     type Figure = fn(&TestResult) -> Option<f64>;
     let change = |average_of: Figure, sustained_of: Figure| {
@@ -507,7 +507,11 @@ pub(crate) fn compare_with_recent(
             None => average_of(run).filter(valid),
         };
         let now = sustained.unwrap_or(average);
-        let values: Vec<f64> = recent.iter().filter_map(|run| figure(run)).collect();
+        let values: Vec<f64> = recent
+            .iter()
+            .filter_map(|run| figure(run))
+            .take(RECENT_RUNS)
+            .collect();
         if values.len() < MIN_RUNS {
             return None;
         }
@@ -755,6 +759,21 @@ mod tests {
         let earlier = [old.clone(), run(100.0, 50.0), old, run(100.0, 50.0)];
         let comparison = compare_with_recent(&run(100.0, 50.0), &earlier).unwrap();
         assert_eq!(comparison.download.unwrap().percent, 0.0);
+    }
+
+    #[test]
+    fn comparison_window_counts_only_runs_that_have_the_figure() {
+        let upload_only = TestResult {
+            download: None,
+            ..run(0.0, 50.0)
+        };
+        let mut earlier = vec![upload_only; 20];
+        earlier.extend([run(100.0, 50.0), run(100.0, 50.0)]);
+        let download = compare_with_recent(&run(100.0, 50.0), &earlier)
+            .unwrap()
+            .download
+            .unwrap();
+        assert_eq!((download.percent, download.runs), (0.0, 2));
     }
 
     #[test]
