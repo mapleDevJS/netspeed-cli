@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- For contributors: a push no longer repeats the pre-push gate when `just ci-local` has passed on the
+  same clean commit in that worktree, with the same tools and benchmark reference.
+  `NETSPEED_FULL_GATE=1` still runs the full gate. Run `just install-hooks` to update the pre-push hook
+  (#425).
 - **Breaking for Rust code that uses unsupported modules:** `download::DownloadConfig` and
   `transport::TransferConfig` have a new field, `stall_timeout`, which replaces the client's total timeout
   for HTTP downloads. `api` is unchanged. See

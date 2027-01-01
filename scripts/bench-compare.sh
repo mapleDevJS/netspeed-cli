@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Measure an immutable local reference and candidate serially on the same host.
 # Usage: bench-compare.sh [reference]
+#        bench-compare.sh --print-reference   print the chosen commit and measure nothing
 # The reference is the argument, else NETSPEED_BENCH_REF (which also reaches a full
 # `just ci-local`), else the merge-base with origin/develop, so a PR is measured on what it
 # changes. When that is the candidate itself, or cannot be found, the reference is main.
@@ -10,6 +11,11 @@
 # Releases must set the reference to main: only that run catches small slowdowns that add up across PRs.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+print_only=false
+if [[ "${1:-}" == --print-reference ]]; then
+  print_only=true
+  shift
+fi
 if [[ -n "${1:-}" ]]; then
   reference="$1"
   reason="$1, given as an argument"
@@ -35,6 +41,10 @@ else
   fi
 fi
 reference_sha="$(git rev-parse --verify "$reference^{commit}")"
+if [[ "$print_only" == true ]]; then
+  echo "$reference_sha"
+  exit 0
+fi
 echo "Benchmark reference: $reference_sha ($reason)"
 # A comparison with no benchmark-relevant change measures only noise and can fail on it.
 rc=0

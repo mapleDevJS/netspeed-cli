@@ -29,6 +29,7 @@ fi
 # other changes run the native fast gate (`just qa`); changes to the gate itself, and anything
 # unclassifiable, run the full gate. NETSPEED_FULL_GATE=1 forces the full gate. The full gate
 # (coverage, publish dry run, benchmark) is otherwise on demand and before merging.
+# A pass that `just ci-local` recorded for this commit replaces any of these gates, see below.
 # The installed hook is a copy, so a candidate cut before push-scope.sh existed (or a
 # classifier failure) falls back to the full gate instead of blocking the push.
 # An installed copy cannot know it is old, but the current one can notice when it differs
@@ -50,7 +51,24 @@ else
   reason='scripts/push-scope.sh failed or does not support --explain, so the push cannot be classified'
 fi
 echo "pre-push: scope=$scope ($reason)"
-case "$scope" in
+# `just ci-local` records a pass on a clean commit (scripts/gate-record.sh). Its stages cover those of
+# every route except the relative-link check of the docs and tooling gates, which still runs.
+action="$scope"
+if [[ "${NETSPEED_FULL_GATE:-0}" != 1 && "${NETSPEED_FORCE_BENCH:-0}" != 1 && "$scope" != empty &&
+  -f scripts/gate-record.sh ]] &&
+  passed="$(bash scripts/gate-record.sh check)"; then
+  echo "pre-push: skipping the gate: $passed. NETSPEED_FULL_GATE=1 runs it again."
+  case "$scope" in
+    docs | tooling) action=links ;;
+    *) action=passed ;;
+  esac
+fi
+case "$action" in
+  passed) ;;
+  links)
+    echo 'just ci-local does not check relative documentation links: checking them now.'
+    just doc-links
+    ;;
   empty)
     echo 'No tree change against the push base: nothing new to validate. NETSPEED_FULL_GATE=1 forces just ci-local.'
     ;;

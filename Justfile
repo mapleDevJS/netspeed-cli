@@ -57,8 +57,9 @@ qa-full:
 
 # Tool check, then the complete native gate; the hosted tests.yml covers Ubuntu. The pre-push hook runs it for gate-defining changes or NETSPEED_FULL_GATE=1; run it before opening a PR.
 ci-local:
+	bash scripts/gate-record.sh forget
 	bash scripts/check-local-ci-tools.sh
-	just qa-full
+	bash scripts/gate-record.sh run just qa-full
 
 # Light gate for pushes that only touch release/security tooling: lint, script tests, links.
 tooling-check: docs-check
@@ -67,6 +68,10 @@ tooling-check: docs-check
 # Light gate for docs-only pushes (used by the pre-push hook): script tests and relative links.
 docs-check:
 	python3 -m unittest discover -s scripts -p 'test_*.py'
+	just doc-links
+
+# Relative documentation links, which `just ci-local` does not check.
+doc-links:
 	python3 scripts/check_doc_links.py docs/*.md CONTRIBUTING.md GLOSSARY.md SECURITY.md CHANGELOG.md
 
 # Compare a reference (default: the merge-base with origin/develop, or origin/main if cut from it, else main) and the candidate on this machine.
