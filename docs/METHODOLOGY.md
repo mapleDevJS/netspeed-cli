@@ -364,7 +364,7 @@ reflects. Changing the grade input would be a major methodology change.
 
 ### Profiles
 
-`--profile` selects the thresholds and weights. The default is `power-user`.
+`--profile` selects the thresholds and weights. The default is `casual`.
 
 | Profile | "Excellent" download (Mbit/s) | "Excellent" upload (Mbit/s) | "Excellent" ping (ms) | "Excellent" jitter (ms) | Weights: ping / jitter / download / upload |
 |---|---|---|---|---|---|

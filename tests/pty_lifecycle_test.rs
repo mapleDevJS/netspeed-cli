@@ -237,7 +237,7 @@ fn pty_short_terminal_report_keeps_primary_results_and_context() {
     assert!(status.success(), "short-terminal fixture failed: {text}");
     assert!(text.contains("netspeed"));
     assert!(text.contains("PTY Test Service"));
-    assert!(text.contains("power user"));
+    assert!(text.contains("casual user"));
     assert!(text.contains("Download"));
     assert!(text.contains("Upload"));
     assert!(text.contains("Latency"));
@@ -620,7 +620,7 @@ fn pty_completion_resizes_and_keeps_report_in_scrollback() {
         "final report missing: {text}"
     );
     assert!(
-        text.contains("power user"),
+        text.contains("casual user"),
         "profile summary missing: {text}"
     );
     assert!(

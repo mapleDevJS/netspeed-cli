@@ -43,6 +43,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking for Rust code that uses unsupported modules:** `history::get_averages` and
   `history::format_comparison` are removed. See
   [the migration guide](docs/config-migration.md#v0190--unreleased) (#320).
+- **Breaking:** with no profile set, grades now use `casual` (relaxed thresholds for everyday use)
+  instead of `power-user`, in every output format and in the library API. An unknown `--profile` value
+  still falls back to the new default, and the warning names it; an unknown `profile` in the config
+  file is still a validation error, unchanged. `--profile power-user` and `profile = "power-user"`
+  give the same grades as before. JSON, JSONL and CSV keep the same fields;
+  only the default grades change. See
+  [the migration guide](docs/config-migration.md#v0190--unreleased) (#323).
 - For contributors: a push no longer repeats the pre-push gate when `just ci-local` has passed on the
   same clean commit in that worktree, with the same tools and benchmark reference.
   `NETSPEED_FULL_GATE=1` still runs the full gate. Run `just install-hooks` to update the pre-push hook

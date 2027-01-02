@@ -105,8 +105,9 @@ pub fn resolve(args: &Args, file: &ConfigFile) -> Result<Resolved, Box<Rejected>
 fn with_profile_flag_warning(report: ValidationResult, args: &Args) -> ValidationResult {
     match &args.profile {
         Some(name) if UserProfile::validate(name).is_err() => report.with_warning(format!(
-            "Unknown profile '{name}'. Valid options: {}. Using 'power-user'.",
-            UserProfile::VALID_NAMES.join(", ")
+            "Unknown profile '{name}'. Valid options: {}. Using '{}'.",
+            UserProfile::VALID_NAMES.join(", "),
+            UserProfile::default().name()
         )),
         _ => report,
     }

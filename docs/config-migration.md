@@ -33,6 +33,13 @@ report (#320). To keep the previous report, set `format = "detailed"` or pass `-
 In Rust code, the unsupported module `history` no longer has `get_averages` and `format_comparison`.
 There is no public replacement; compute the average from `history::load`.
 
+With no profile set, grades now use `casual` (relaxed thresholds for everyday use) instead of
+`power-user` (#323). An unknown `--profile` value still falls back to the new default, and the
+warning names it; an unknown `profile` in the config file is still a validation error, unchanged.
+To keep the previous grades, set `profile = "power-user"` or pass
+`--profile power-user`. This does not change any profile's own thresholds or weights, and JSON, JSONL
+and CSV keep the same fields — only the grades a default run produces change.
+
 ## v0.18.x → v0.19.0
 
 ### Settings that now take effect

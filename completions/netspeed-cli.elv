@@ -37,7 +37,7 @@ set edit:completion:arg-completer[netspeed-cli] = {|@words|
             cand --quiet 'Suppress all progress output (JSON/CSV still go to stdout)'
             cand --no-emoji 'Disable emoji output (for environments where emojis don''t render well)'
             cand --minimal 'Use ASCII/plain output; this is separate from --format minimal'
-            cand --profile 'User profile for grading results (gamer, streamer, remote-worker, power-user, casual)'
+            cand --profile 'User profile for grading results (gamer, streamer, remote-worker, power-user, casual) [default: casual]'
             cand --theme 'Output color theme (dark, light, high-contrast, monochrome) [default: dark]'
             cand --strict-config 'Fail on invalid configuration (warnings remain nonfatal)'
             cand --ca-cert 'Path to a custom CA certificate file (PEM/DER format)'

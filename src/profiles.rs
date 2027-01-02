@@ -26,13 +26,12 @@ use serde::{Deserialize, Serialize};
 /// // Round-trip: name() → from_name()
 /// assert_eq!(UserProfile::from_name(UserProfile::RemoteWorker.name()), Some(UserProfile::RemoteWorker));
 ///
-/// // Default is PowerUser
-/// assert_eq!(UserProfile::default(), UserProfile::PowerUser);
+/// // Default is Casual
+/// assert_eq!(UserProfile::default(), UserProfile::Casual);
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum UserProfile {
     /// Tech-savvy users who expect fast connections; balanced weights.
-    #[default]
     PowerUser,
     /// Online gamers focused on latency and jitter.
     Gamer,
@@ -40,7 +39,8 @@ pub enum UserProfile {
     Streamer,
     /// Work-from-home professionals focused on upload speed.
     RemoteWorker,
-    /// Everyday users; relaxed thresholds.
+    /// Everyday users; relaxed thresholds. The default when no profile is set.
+    #[default]
     Casual,
 }
 
@@ -123,7 +123,7 @@ impl UserProfile {
             "streamer" => Self::Streamer,
             "remote-worker" | "remoteworker" | "remote" => Self::RemoteWorker,
             "casual" => Self::Casual,
-            _ => Self::PowerUser, // Safe default
+            _ => Self::Casual, // Safe default
         }
     }
 

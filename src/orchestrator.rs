@@ -319,8 +319,11 @@ impl Orchestrator {
         ul_result: &TestRunResult,
         elapsed: std::time::Duration,
     ) -> Result<(), Error> {
-        let profile = UserProfile::from_name(self.cfg().profile().unwrap_or("power-user"))
-            .unwrap_or(UserProfile::PowerUser);
+        let profile = self
+            .cfg()
+            .profile()
+            .and_then(UserProfile::from_name)
+            .unwrap_or_default();
         // Grade results via injected processor (OCP)
         self.processor.process(result, profile);
 
