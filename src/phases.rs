@@ -10,7 +10,7 @@
 //! - [`PhaseExecutor`] — runs phases in sequence
 
 use crate::error::Error;
-use crate::progress::TransferOutput;
+use crate::presentation::Presentation;
 use crate::services::Services;
 use crate::theme::Colors;
 use futures::future::BoxFuture;
@@ -390,8 +390,9 @@ pub(crate) fn run_server_discovery<'a>(
         let report = |message: &str| {
             if let Some(handle) = &live {
                 handle.warning(message);
-            } else if !orch.is_library_api() {
-                eprintln!("{}", crate::terminal::sanitize_display_text(message, 240));
+            } else {
+                orch.presentation()
+                    .warning(&crate::terminal::sanitize_display_text(message, 240));
             }
         };
         // A Probe replaces discovery entirely and never falls back to speedtest.net:
@@ -524,7 +525,7 @@ pub(crate) fn run_ip_discovery<'a>(
                     if let Some(live) = &ctx.live {
                         live.handle().warning(&message);
                     } else {
-                        eprintln!("{message}");
+                        orch.presentation().warning(&message);
                     }
                 }
             }
@@ -589,13 +590,11 @@ pub(crate) fn run_ping<'a>(
 }
 
 /// Where a transfer phase sends its warnings.
-fn transfer_output(orch: &Orchestrator, ctx: &PhaseContext) -> TransferOutput {
+fn transfer_output(orch: &Orchestrator, ctx: &PhaseContext) -> Presentation {
     if let Some(live) = &ctx.live {
-        TransferOutput::Live(live.handle())
-    } else if orch.is_library_api() {
-        TransferOutput::Silent
+        Presentation::Live(live.handle())
     } else {
-        TransferOutput::Stderr
+        orch.presentation()
     }
 }
 
@@ -838,7 +837,8 @@ pub(crate) fn run_result<'a>(
         }
         if !orch.is_library_api() && config.should_save_history() {
             if let Err(e) = orch.saver().save(&result) {
-                eprintln!("Warning: Failed to save test result: {e}");
+                orch.presentation()
+                    .warning(&format!("Warning: Failed to save test result: {e}"));
             }
         }
 
@@ -854,7 +854,7 @@ pub(crate) fn run_result<'a>(
                 &share_context,
                 orch.http_client(),
                 std::time::Duration::from_secs(config.timeout()),
-                &mut |line| eprintln!("{line}"),
+                &mut |line| orch.presentation().warning(line),
             )
             .await
             {

@@ -311,7 +311,7 @@ mod tests {
         let live = LoopState::new(
             1000,
             Arc::new(Tracker::hidden("Download").with_output(
-                crate::progress::TransferOutput::Live(crate::live::Handle::new()),
+                crate::presentation::Presentation::Live(crate::live::Handle::new()),
             )),
         );
         for (index, bytes) in [100, 200, 0, 0, 300].into_iter().enumerate() {

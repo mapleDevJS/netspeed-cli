@@ -85,6 +85,28 @@ Warnings raised during a transfer go through the phase's `Tracker`: the live
 display holds them and prints them when it closes, runs without one print them to
 stderr, and library runs print nothing.
 
+## Separating a Run from Its Display
+
+`presentation.rs` defines `Presentation`, the boundary between a running test and how
+its non-report messages are shown: a transport fallback, a degraded phase, a failed
+history save, or a discovery warning. `Presentation::Live` routes through the live
+display, unchanged. `Presentation::Terminal` prints immediately, exactly as the CLI
+always has. `Presentation::Captured` stores messages in a `WarningSink` instead of
+printing them, so a caller with no display can inspect them once the run ends.
+
+`Orchestrator::mode` (a `RunMode`) selects the presentation for a run: `Cli` prints and
+shows a live display, matching one-shot output exactly; `Library` (`api::run_speed_test`)
+prints nothing and saves no history, as documented, and discards these messages instead
+of keeping them; `Captured` prints nothing but still saves history and shares if
+configured, and returns its warnings through `Orchestrator::run_captured`, alongside the
+result or error. `Captured` is exercised by tests today, prepared for the interactive
+session (#319) to drive later; nothing in the CLI constructs it yet. Every phase that
+used to print directly regardless of run mode — discovery warnings, a degraded phase, a
+failed history save, sharing's progress lines — now reads `Orchestrator::presentation()`
+instead, so one code path serves every run mode. A failed history-comparison load stays
+part of the printed report itself: it is only attempted when building that report, so it
+only surfaces for a one-shot run.
+
 The formatter modules
 render structured results into human-readable and machine-readable formats;
 `output.rs` dispatches output, while `result_processor.rs` enriches results.
@@ -175,6 +197,7 @@ loopback by the `probe-loopback` job of `.github/workflows/ci.yml`; a two-machin
 | `http.rs`, `http_client.rs` | HTTP client settings and abstraction |
 | `types.rs`, `error.rs` | Shared data types and error model |
 | `live.rs`, `progress.rs`, `terminal.rs`, `theme.rs` | Scoped live renderer, progress feedback, terminal capabilities, and styling |
+| `presentation.rs` | The boundary between a run and its display: live, terminal, or captured |
 
 ## Key Dependencies
 
