@@ -22,6 +22,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - For contributors: `bench_server` can limit the rate of each connection (`--rate`), go silent
   (`--silent-after`) or reset the connection (`--reset-after`) after a given amount of test data, on all
   connections or on every Nth (`--every`). Without options it answers as before (#427).
+- For contributors: `Orchestrator` now separates a run from its display through
+  `presentation.rs`. A discovery warning, a degraded phase, a failed history save, and
+  sharing's progress lines all go through `Orchestrator::presentation()` instead of printing
+  directly, so a run with no display (`Orchestrator::run_captured`, exercised by tests, not
+  yet wired into the CLI) returns its result, warnings and errors without printing, while
+  still saving history. One-shot output, exit codes and history are unchanged (#324).
 - For contributors: `tests.yml` now also runs the regular tests, socket tests and release build on Linux
   arm64 (`ubuntu-24.04-arm`) for every pull request (#381).
 - For contributors: `tests.yml` now runs the regular tests on Windows for every push to `develop`, and

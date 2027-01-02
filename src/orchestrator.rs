@@ -13,11 +13,36 @@ use crate::result_processor::{DefaultResultProcessor, ResultProcessor};
 use crate::error::Error;
 use crate::http;
 // HttpClient and ReqwestClient are injected via DI; no direct import needed
+use crate::presentation::{Presentation, WarningSink};
 use crate::profiles::UserProfile;
 use crate::storage::{LoadHistory, SaveResult};
 use crate::task_runner::TestRunResult;
 use crate::terminal;
 use crate::types::TestResult;
+
+/// How a run's output and side effects are handled.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum RunMode {
+    /// The ordinary CLI one-shot run: prints output, saves history, may share.
+    Cli,
+    /// The supported library entry point (`api::run_speed_test`): prints
+    /// nothing, saves no history, and shares nothing.
+    Library,
+    /// No display, but otherwise a normal run: history still saves and
+    /// sharing still runs if configured; messages that would otherwise print
+    /// are captured instead. Prepared for a future caller that renders its
+    /// own presentation (#319); not yet wired into the CLI.
+    #[allow(dead_code, reason = "exercised only by tests until #319 lands")]
+    Captured,
+}
+
+/// What a run with no display produced: its report (or error), plus any
+/// warnings raised along the way, for the caller to present however it likes.
+#[cfg(test)]
+pub(crate) struct CapturedRun {
+    pub(crate) outcome: Result<TestResult, Error>,
+    pub(crate) warnings: Vec<String>,
+}
 
 /// Early-exit flags extracted from Args — these control flow, not configuration.
 #[derive(Clone)]
@@ -114,7 +139,8 @@ pub struct Orchestrator {
 
     phase_runner: std::sync::Arc<dyn PhaseRunner + Send + Sync>,
     services: std::sync::Arc<dyn crate::services::Services>,
-    library_api: bool,
+    mode: RunMode,
+    warnings: WarningSink,
     last_result: std::sync::Mutex<Option<TestResult>>,
 }
 
@@ -127,33 +153,41 @@ impl Orchestrator {
     /// Create a new orchestrator from a configuration that [`crate::config::resolve()`]
     /// accepted for `args`.
     pub fn from_resolved(args: &crate::cli::Args, config: Config) -> Result<Self, Error> {
-        Self::from_config_with_mode(config, EarlyExitFlags::from_args(args), false)
+        Self::from_config_with_mode(config, EarlyExitFlags::from_args(args), RunMode::Cli)
     }
 
     /// Library runs read no config file and print nothing.
     pub(crate) fn new_for_library(args: crate::cli::Args) -> Result<Self, Error> {
         let resolved = crate::config::resolve(&args, &crate::config::ConfigFile::Ignored)
             .map_err(|rejected| rejected.error)?;
-        Self::from_config_with_mode(resolved.config, EarlyExitFlags::from_args(&args), true)
+        Self::from_config_with_mode(
+            resolved.config,
+            EarlyExitFlags::from_args(&args),
+            RunMode::Library,
+        )
+    }
+
+    /// Create an orchestrator for a run with no display: used internally, and
+    /// by a future interactive caller (#319), to run a test without the
+    /// CLI's output while history still saves and sharing still runs if
+    /// configured.
+    #[cfg(test)]
+    pub(crate) fn new_captured(args: &crate::cli::Args, config: Config) -> Result<Self, Error> {
+        Self::from_config_with_mode(config, EarlyExitFlags::from_args(args), RunMode::Captured)
     }
 
     /// Create an orchestrator from pre-built config.
     #[cfg(test)]
     pub(crate) fn from_config(config: Config, early_exit: EarlyExitFlags) -> Result<Self, Error> {
-        Self::from_config_with_mode(config, early_exit, false)
+        Self::from_config_with_mode(config, early_exit, RunMode::Cli)
     }
 
     fn from_config_with_mode(
         config: Config,
         early_exit: EarlyExitFlags,
-        library_api: bool,
+        mode: RunMode,
     ) -> Result<Self, Error> {
-        Self::from_config_with_storage_and_mode(
-            config,
-            early_exit,
-            StorageBuilder::new(),
-            library_api,
-        )
+        Self::from_config_with_storage_and_mode(config, early_exit, StorageBuilder::new(), mode)
     }
 
     /// Create an orchestrator from pre-built config with custom storage.
@@ -163,14 +197,14 @@ impl Orchestrator {
         early_exit: EarlyExitFlags,
         storage: StorageBuilder,
     ) -> Result<Self, Error> {
-        Self::from_config_with_storage_and_mode(config, early_exit, storage, false)
+        Self::from_config_with_storage_and_mode(config, early_exit, storage, RunMode::Cli)
     }
 
     fn from_config_with_storage_and_mode(
         config: Config,
         early_exit: EarlyExitFlags,
         storage: StorageBuilder,
-        library_api: bool,
+        mode: RunMode,
     ) -> Result<Self, Error> {
         // Fail before a long measurement if `--share` cannot work.
         crate::share::preflight(config.share())?;
@@ -191,7 +225,8 @@ impl Orchestrator {
             processor: std::sync::Arc::new(DefaultResultProcessor),
             phase_runner: std::sync::Arc::new(DefaultPhaseRunner::new()),
             services,
-            library_api,
+            mode,
+            warnings: WarningSink::new(),
             last_result: std::sync::Mutex::new(None),
         })
     }
@@ -220,11 +255,36 @@ impl Orchestrator {
 
     pub(crate) async fn run_for_library(&self) -> Result<TestResult, Error> {
         self.phase_runner.run_all(self).await?;
+        self.take_result()
+            .ok_or_else(|| Error::context("speed test completed without producing a result"))
+    }
+
+    /// Run with no display: nothing is printed, but history still saves and
+    /// sharing still runs if configured. Prepared for a future interactive
+    /// caller (#319); not yet wired into the CLI.
+    #[cfg(test)]
+    pub(crate) async fn run_captured(&self) -> CapturedRun {
+        let outcome = self.phase_runner.run_all(self).await.and_then(|()| {
+            self.take_result()
+                .ok_or_else(|| Error::context("speed test completed without producing a result"))
+        });
+        CapturedRun {
+            outcome,
+            warnings: self.take_warnings(),
+        }
+    }
+
+    /// Take the result recorded by the most recent run, if any.
+    ///
+    /// Recovers from a poisoned lock instead of erroring: the critical section in
+    /// [`Self::record_result`] is a single synchronous assignment with nothing in it
+    /// that can panic, so poisoning here would only ever reflect a panic elsewhere,
+    /// not a torn result.
+    fn take_result(&self) -> Option<TestResult> {
         self.last_result
             .lock()
-            .map_err(|e| Error::context(format!("result lock poisoned: {e}")))?
+            .unwrap_or_else(|e| e.into_inner())
             .take()
-            .ok_or_else(|| Error::context("speed test completed without producing a result"))
     }
 
     pub(crate) fn record_result(&self, result: TestResult) -> Result<(), Error> {
@@ -237,13 +297,36 @@ impl Orchestrator {
     }
 
     pub(crate) fn is_library_api(&self) -> bool {
-        self.library_api
+        self.mode == RunMode::Library
+    }
+
+    /// Whether this run prints anything or shows a live display.
+    fn has_display(&self) -> bool {
+        self.mode == RunMode::Cli
+    }
+
+    /// Where a message that is not part of the final report goes: printed
+    /// immediately for a one-shot run, captured for the caller to inspect for
+    /// a run with no display, discarded for the library entry point, which
+    /// documents that it prints nothing and keeps nothing.
+    pub(crate) fn presentation(&self) -> Presentation {
+        match self.mode {
+            RunMode::Cli => Presentation::Terminal,
+            RunMode::Library => Presentation::discard(),
+            RunMode::Captured => Presentation::Captured(self.warnings.clone()),
+        }
+    }
+
+    /// Take every warning captured so far, leaving the sink empty.
+    #[cfg(test)]
+    pub(crate) fn take_warnings(&self) -> Vec<String> {
+        self.warnings.drain()
     }
 
     /// Whether verbose output should be shown.
     #[must_use]
     pub fn is_verbose(&self) -> bool {
-        if self.library_api || self.cfg().quiet() {
+        if !self.has_display() || self.cfg().quiet() {
             return false;
         }
         let format_non_verbose = self.cfg().format().is_some_and(|f| f.is_non_verbose());
@@ -262,7 +345,7 @@ impl Orchestrator {
             || self.cfg().json() || self.cfg().csv(),
             crate::config::Format::is_machine_readable,
         );
-        !self.library_api
+        self.has_display()
             && !self.cfg().quiet()
             && !self.cfg().minimal()
             && !self.early_exit.no_live_ui
@@ -334,42 +417,46 @@ impl Orchestrator {
             elapsed,
         );
 
-        if !self.library_api {
-            let format = self.cfg().format();
-            use crate::formatter::OutputFormat;
-            // The card report states degradation and the profile itself.
-            let cards = matches!(output_format, OutputFormat::Dashboard { .. });
-            if !cards
-                && !matches!(
-                    output_format,
-                    OutputFormat::Json
-                        | OutputFormat::Jsonl
-                        | OutputFormat::Detailed { minimal: true, .. }
-                )
-            {
-                for (label, phase) in [
-                    ("Download", &result.phases.download),
-                    ("Upload", &result.phases.upload),
-                ] {
-                    if phase.state != crate::types::PhaseState::Completed {
-                        continue;
-                    }
-                    if let Some(reason) = &phase.reason {
-                        eprintln!(
-                            "{label} degraded: {}",
-                            terminal::sanitize_display_text(reason, 120)
-                        );
-                    }
+        use crate::formatter::OutputFormat;
+        // The card report states degradation and the profile itself. These messages are
+        // not part of the final report, so they go through the presentation state: printed
+        // immediately for a one-shot run, captured for a run with no display.
+        let cards = matches!(output_format, OutputFormat::Dashboard { .. });
+        if !cards
+            && !matches!(
+                output_format,
+                OutputFormat::Json
+                    | OutputFormat::Jsonl
+                    | OutputFormat::Detailed { minimal: true, .. }
+            )
+        {
+            for (label, phase) in [
+                ("Download", &result.phases.download),
+                ("Upload", &result.phases.upload),
+            ] {
+                if phase.state != crate::types::PhaseState::Completed {
+                    continue;
+                }
+                if let Some(reason) = &phase.reason {
+                    self.presentation().warning(&format!(
+                        "{label} degraded: {}",
+                        terminal::sanitize_display_text(reason, 120)
+                    ));
                 }
             }
-            if !cards
-                && !matches!(
-                    output_format,
-                    OutputFormat::Json | OutputFormat::Jsonl | OutputFormat::Csv { .. }
-                )
-            {
-                eprintln!("Profile: {}", profile.name());
-            }
+        }
+        if !cards
+            && !matches!(
+                output_format,
+                OutputFormat::Json | OutputFormat::Jsonl | OutputFormat::Csv { .. }
+            )
+        {
+            self.presentation()
+                .warning(&format!("Profile: {}", profile.name()));
+        }
+
+        if self.has_display() {
+            let format = self.cfg().format();
             if format == Some(crate::config::Format::Minimal) {
                 crate::formatter::format_minimal_for_profile(
                     result,
@@ -394,7 +481,9 @@ impl Orchestrator {
         match self.history.load_recent(usize::MAX) {
             Ok(earlier) => crate::history::compare_with_recent(result, &earlier),
             Err(e) => {
-                eprintln!("Warning: Failed to load history for the comparison: {e}");
+                self.presentation().warning(&format!(
+                    "Warning: Failed to load history for the comparison: {e}"
+                ));
                 None
             }
         }
@@ -503,6 +592,165 @@ mod tests {
         assert!(!orch.is_verbose());
         let report = orch.run_for_library().await.unwrap();
         assert_eq!(report.server.name, "captured server");
+    }
+
+    #[tokio::test]
+    async fn library_run_discards_warnings_instead_of_keeping_them() {
+        let orch = Orchestrator::new_for_library(crate::cli::Args::default()).unwrap();
+
+        orch.presentation().warning("nobody should keep this");
+        orch.presentation().warning("nor this");
+
+        assert!(orch.take_warnings().is_empty());
+    }
+
+    #[tokio::test]
+    async fn captured_run_has_no_display_and_is_not_the_library_api() {
+        let orch =
+            Orchestrator::new_captured(&crate::cli::Args::default(), Config::default()).unwrap();
+
+        assert!(!orch.has_display());
+        assert!(!orch.is_library_api());
+        assert!(!orch.is_verbose());
+        assert!(!orch.is_progress_enabled());
+    }
+
+    #[tokio::test]
+    async fn captured_runs_recover_after_a_failure_in_the_same_process() {
+        let mut failing =
+            Orchestrator::new_captured(&crate::cli::Args::default(), Config::default()).unwrap();
+        failing.phase_runner = std::sync::Arc::new(FailingPhaseRunner);
+        let failed = failing.run_captured().await;
+        assert!(failed.outcome.is_err());
+
+        let mut succeeding =
+            Orchestrator::new_captured(&crate::cli::Args::default(), Config::default()).unwrap();
+        succeeding.phase_runner = std::sync::Arc::new(ResultPhaseRunner);
+        let succeeded = succeeding.run_captured().await;
+        assert_eq!(succeeded.outcome.unwrap().server.name, "captured server");
+    }
+
+    #[tokio::test]
+    async fn captured_run_saves_history_and_captures_a_failed_save_as_a_warning() {
+        struct FailingSaver(std::sync::atomic::AtomicUsize);
+
+        impl crate::storage::SaveResult for FailingSaver {
+            fn save(&self, _result: &crate::types::TestResult) -> Result<(), Error> {
+                self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                Err(Error::context("disk full"))
+            }
+        }
+
+        let args = crate::cli::Args::default();
+        let saver = std::sync::Arc::new(FailingSaver(std::sync::atomic::AtomicUsize::new(0)));
+        let orch = Orchestrator::from_config_with_storage_and_mode(
+            Config::default(),
+            EarlyExitFlags::from_args(&args),
+            StorageBuilder::new().with_saver_arc(saver.clone()),
+            RunMode::Captured,
+        )
+        .unwrap();
+        let mut context = crate::phases::PhaseContext::new(orch.services_arc()).with_server(
+            crate::types::Server {
+                id: "test".into(),
+                url: "http://127.0.0.1/upload.php".into(),
+                name: "test server".into(),
+                sponsor: "test sponsor".into(),
+                country: "CA".into(),
+                lat: 0.0,
+                lon: 0.0,
+                distance: 0.0,
+            },
+        );
+
+        assert!(matches!(
+            crate::phases::run_result(&orch, &mut context).await,
+            crate::phases::PhaseOutcome::PhaseCompleted
+        ));
+        // Saving still happened, even though the run has no display.
+        assert_eq!(saver.0.load(std::sync::atomic::Ordering::SeqCst), 1);
+        // The failure was captured as a warning instead of printed.
+        let warnings = orch.take_warnings();
+        assert!(
+            warnings
+                .iter()
+                .any(|w| w.contains("Failed to save test result") && w.contains("disk full")),
+            "{warnings:?}"
+        );
+    }
+
+    /// Printing cannot be observed from inside the process, so the test runs itself as a child.
+    ///
+    /// The mock server stays in the parent. The timed upload drops requests that are still being
+    /// sent, and `wiremock` can panic on those; in the child, that message would look like
+    /// something the library printed (#353).
+    #[tokio::test]
+    #[ignore = "requires local socket binding"]
+    async fn socket_regression_captured_run_writes_nothing_and_returns_warnings() {
+        const SERVER_URL: &str = "NETSPEED_CAPTURED_FALLBACK_SERVER_URL";
+        if let Ok(server_url) = std::env::var(SERVER_URL) {
+            let args = crate::cli::Args {
+                server_url: Some(server_url),
+                protocol: Some(crate::cli::TransportType::Auto),
+                duration: Some(std::time::Duration::from_secs(1)),
+                quiet: Some(true),
+                no_history: Some(true),
+                ..crate::cli::Args::default()
+            };
+            let resolved =
+                crate::config::resolve(&args, &crate::config::ConfigFile::Ignored).unwrap();
+            let captured = Orchestrator::new_captured(&args, resolved.config)
+                .unwrap()
+                .run_captured()
+                .await;
+            let report = captured.outcome.unwrap();
+            assert_eq!(report.transport, "http");
+            assert!(report.download.is_some() && report.upload.is_some());
+            assert!(
+                captured
+                    .warnings
+                    .iter()
+                    .any(|w| w.contains("falling back to HTTP")),
+                "expected the transport fallback to be captured as a warning: {:?}",
+                captured.warnings
+            );
+            return;
+        }
+
+        let mock = wiremock::MockServer::start().await;
+        wiremock::Mock::given(wiremock::matchers::method("POST"))
+            .respond_with(wiremock::ResponseTemplate::new(200).set_body_string("OK"))
+            .mount(&mock)
+            .await;
+        wiremock::Mock::given(wiremock::matchers::method("GET"))
+            .respond_with(
+                wiremock::ResponseTemplate::new(200)
+                    .set_body_bytes(vec![0; 256 * 1024])
+                    .set_delay(std::time::Duration::from_millis(25)),
+            )
+            .mount(&mock)
+            .await;
+
+        // The mock server has its own thread, so waiting here does not block it.
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "orchestrator::tests::socket_regression_captured_run_writes_nothing_and_returns_warnings",
+                "--ignored",
+                "--nocapture",
+            ])
+            .env(SERVER_URL, mock.uri())
+            .output()
+            .unwrap();
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "{stdout}{stderr}");
+        assert!(
+            stdout.contains("1 passed"),
+            "the child ran no test: {stdout}"
+        );
+        assert!(!stdout.contains("Warning"), "{stdout}");
+        assert_eq!(stderr, "");
     }
 
     /// Printing cannot be observed from inside the process, so the test runs itself as a child.

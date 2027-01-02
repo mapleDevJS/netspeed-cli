@@ -12,7 +12,8 @@
 //! 5. Aggregate results
 
 use crate::error::Error;
-use crate::progress::{Tracker, TransferOutput};
+use crate::presentation::Presentation;
+use crate::progress::Tracker;
 use crate::types::Server;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -217,7 +218,7 @@ where
         show_progress,
         theme,
         bytes,
-        TransferOutput::Silent,
+        Presentation::discard(),
         test_fn,
     )
     .await
@@ -231,7 +232,7 @@ pub(crate) async fn run_bandwidth_test_presented<F, Fut>(
     show_progress: bool,
     theme: crate::theme::Theme,
     bytes: bool,
-    output: TransferOutput,
+    output: Presentation,
     test_fn: F,
 ) -> Result<TestRunResult, Error>
 where
