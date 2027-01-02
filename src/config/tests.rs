@@ -1532,6 +1532,11 @@ fn resolve_warns_about_an_unknown_tls_version_given_by_rust_code() {
 fn resolve_reports_an_unknown_profile_flag_once() {
     let resolved = resolve_file(&["--profile=nobody"], "").unwrap();
     assert_eq!(resolved.report.warnings.len(), 1);
+    assert!(
+        resolved.report.warnings[0].contains("Using 'casual'"),
+        "{:?}",
+        resolved.report.warnings
+    );
 }
 
 #[test]

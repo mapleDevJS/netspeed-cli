@@ -40,7 +40,7 @@ complete -c netspeed-cli -l no-emoji -d 'Disable emoji output (for environments 
 false\t''"
 complete -c netspeed-cli -l minimal -d 'Use ASCII/plain output; this is separate from --format minimal' -r -f -a "true\t''
 false\t''"
-complete -c netspeed-cli -l profile -d 'User profile for grading results (gamer, streamer, remote-worker, power-user, casual)' -r
+complete -c netspeed-cli -l profile -d 'User profile for grading results (gamer, streamer, remote-worker, power-user, casual) [default: casual]' -r
 complete -c netspeed-cli -l theme -d 'Output color theme (dark, light, high-contrast, monochrome) [default: dark]' -r
 complete -c netspeed-cli -l strict-config -d 'Fail on invalid configuration (warnings remain nonfatal)' -r -f -a "true\t''
 false\t''"

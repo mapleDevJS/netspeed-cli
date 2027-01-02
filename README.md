@@ -264,7 +264,7 @@ stop instructions, and failure behavior. The default mode is unchanged.
 | `--source IP` | Bind to source IP address |
 | `--timeout SEC` | HTTP timeout in seconds (default: 10, range: 1-300). Limits each HTTP request; in the download test, only how long the server may send nothing |
 | `--theme THEME` | Color theme: `dark`, `light`, `high-contrast`, `monochrome` (default: `dark`) |
-| `--profile PROFILE` | User profile: `power-user`, `gamer`, `streamer`, `remote-worker`, `casual` (default: `power-user`) |
+| `--profile PROFILE` | User profile: `power-user`, `gamer`, `streamer`, `remote-worker`, `casual` (default: `casual`) |
 | `--no-emoji` | Disable emoji indicators in output; `--no-emoji=false` overrides `no_emoji` in the config file |
 | `--ca-cert PATH` | Path to custom CA certificate file (PEM/DER) |
 | `--tls-version VERSION` | Minimum TLS version: `1.2` or `1.3` |
@@ -321,7 +321,7 @@ timeout = 10
 format = "detailed"          # json, jsonl, csv, minimal, simple, compact, detailed, dashboard
 bytes = false
 theme = "dark"               # dark, light, high-contrast, monochrome
-profile = "power-user"       # power-user, gamer, streamer, remote-worker, casual
+profile = "casual"           # power-user, gamer, streamer, remote-worker, casual (default: casual)
 no_emoji = false
 quiet = false
 
@@ -351,11 +351,11 @@ so results from different profiles are not directly comparable.
 
 | Profile | Description | Notes |
 |---------|-------------|-------|
-| `power-user` | Balanced grading (default) | Similar weight on every metric; strictest speed thresholds |
+| `power-user` | Balanced grading | Similar weight on every metric; strictest speed thresholds |
 | `gamer` | Optimized for gaming quality | Higher weight on ping and jitter; strict latency thresholds |
 | `streamer` | Optimized for streaming quality | Higher weight on download speed |
 | `remote-worker` | Optimized for remote work/video calls | Higher weight on upload speed |
-| `casual` | Everyday use | Relaxed thresholds |
+| `casual` | Everyday use (default) | Relaxed thresholds |
 
 Profiles are case-insensitive. Aliases: `poweruser`, `remote`, `remoteworker`.
 
@@ -377,13 +377,13 @@ a grade, followed by the overall grade, the active profile and a
 ```
   ▂▄▆█ netspeed                                               Example Fiber, Springfield (12.0 km)
 
-  ╭─ Latency ─────────────── A ─╮ ╭─ ↓ Download ──────────── A ─╮ ╭─ ↑ Upload ────────────── A ─╮
+  ╭─ Latency ────────────── A+ ─╮ ╭─ ↓ Download ─────────── A+ ─╮ ╭─ ↑ Upload ───────────── A+ ─╮
   │ 9.2 ms                      │ │ 612.4 Mb/s                  │ │ 268.1 Mb/s                  │
   │ jitter 1.4 ms               │ │ peak 648.0 Mb/s             │ │ peak 281.7 Mb/s             │
   ╰─────────────────────────────╯ ╰─────────────────────────────╯ ╰─────────────────────────────╯
 
-  A  Excellent  for a power user
-  Fast and steady. Latency rises during uploads, so calls and games may lag while files upload.
+  A+  Exceptional  for a casual user
+  Fast and steady. Latency rises during uploads, so calls may lag while files upload.
 
   ─────────────────────────────────────────────────────────────────────────────────────────────────
   Latency under load      ↓ 14.6 ms (+5.4)   ↑ 41.0 ms (+31.8)
@@ -408,7 +408,7 @@ Temporary live rows clear before the report is written to normal scrollback.
 Key metrics with quality ratings between simple and detailed:
 
 ```
-Profile: power-user
+Profile: casual
 
   TEST RESULTS
   Overall: Good
@@ -456,7 +456,7 @@ Actual fixture output and verification limits are recorded in
 ### Simple
 
 ```
-Profile: power-user
+Profile: casual
 Latency: 5.2 ms | Download: 450.23 Mb/s | Upload: 120.45 Mb/s
 ```
 

@@ -237,14 +237,14 @@ pub struct Args {
     #[arg(long, action = ArgAction::Set, default_missing_value = "true", num_args = 0..=1, long_help = "Use ASCII/plain output without Unicode box-drawing characters. This is separate from --format minimal, which selects a terse grade-and-speeds format. Use --minimal=false to disable this setting.")]
     pub minimal: Option<bool>,
 
-    /// User profile for grading results (gamer, streamer, remote-worker, power-user, casual)
+    /// User profile for grading results (gamer, streamer, remote-worker, power-user, casual) [default: casual]
     ///
     /// Profiles change grades and wording, not which sections are shown.
     /// gamer = latency-focused, streamer = download-focused, etc.
     #[arg(
         long,
         value_name = "PROFILE",
-        long_help = "User profile for grading results.\nProfiles change grades and wording, not which sections are shown:\n  gamer:          Latency-focused (ping/jitter weighted higher)\n  streamer:       Download-focused (download weighted higher)\n  remote-worker:  Upload-focused (upload weighted higher)\n  power-user:     Balanced weights, strictest speed thresholds\n  casual:         Everyday use, relaxed thresholds"
+        long_help = "User profile for grading results.\nProfiles change grades and wording, not which sections are shown:\n  gamer:          Latency-focused (ping/jitter weighted higher)\n  streamer:       Download-focused (download weighted higher)\n  remote-worker:  Upload-focused (upload weighted higher)\n  power-user:     Balanced weights, strictest speed thresholds\n  casual:         Everyday use, relaxed thresholds (default)"
     )]
     pub profile: Option<String>,
 

@@ -790,11 +790,11 @@ fn plain_run_prints_the_card_report() {
         for card in ["─ Latency ", "─ ↓ Download ", "─ ↑ Upload "] {
             assert!(report.contains(card), "{format:?}: {report}");
         }
-        assert!(report.contains("for a power user"), "{format:?}: {report}");
+        assert!(report.contains("for a casual user"), "{format:?}: {report}");
         assert!(!report.contains("Profile:"), "{format:?}: {report}");
     }
     let detailed = stderr(&["--format", "detailed"]);
-    assert!(detailed.contains("Profile: power-user"), "{detailed}");
+    assert!(detailed.contains("Profile: casual"), "{detailed}");
     assert!(!detailed.contains("─ ↓ Download "), "{detailed}");
     let minimal = stderr(&["--minimal"]);
     assert!(

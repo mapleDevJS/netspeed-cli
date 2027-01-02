@@ -40,8 +40,8 @@ timeout = 10
 # Redact IP, ISP, approximate location and server host from shared results.
 # share_anonymize = false
 
-# User profile (gamer, streamer, remote-worker, power-user, casual)
-profile = \"power-user\"
+# User profile (gamer, streamer, remote-worker, power-user, casual) [default: casual]
+profile = "casual"
 
 # Theme (dark, light, high-contrast, monochrome)
 theme = \"dark\"

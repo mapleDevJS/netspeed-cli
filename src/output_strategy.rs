@@ -249,7 +249,7 @@ mod tests {
                 assert_eq!(dl_bytes, 10_000_000);
                 assert_eq!(ul_bytes, 5_000_000);
                 assert_eq!(elapsed.as_secs(), 5);
-                assert_eq!(profile, UserProfile::PowerUser); // default
+                assert_eq!(profile, UserProfile::Casual); // default
             }
             _ => panic!("Expected Compact format"),
         }
