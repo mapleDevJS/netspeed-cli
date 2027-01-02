@@ -2,6 +2,33 @@
 
 See the [per-category scorecard](terminal-ui-scorecard.md), [native acceptance checklist](terminal-ui-native-acceptance.md), and [usability study protocol](terminal-ui-usability-study.md) for current evidence gates and unverified outcomes.
 
+## Live cards and progress bar: 2027-01-01
+
+The live display now shows the same Latency, Download and Upload cards as the
+final report, a thin progress bar, and a phase-elapsed/total-time/transferred
+line, in place of the previous single-line transfer summary (#322). Card
+rendering (`boxed`, `card_lines`, `Card`, `Paint`, `Direction`) moved into a
+shared `card_view.rs` used by both the final report and the live display; the
+existing `formatter::cards` test suite was re-run unchanged after the move and
+still passes, confirming the refactor altered nothing about the final report.
+
+| Check | Result |
+|---|---|
+| `cargo test --lib live::` | PASS: every density (minimal/compact/standard/expanded) still fits its row budget, no frame contains an unmatched box-drawing border, no frame contains an ANSI escape, byte-unit and wide-character fixtures unchanged. |
+| `cargo test --lib formatter::cards::` | PASS: unchanged after the `card_view` extraction. |
+| `cargo test --lib progress::` | PASS: unchanged; `Tracker::publish` now also forwards its progress fraction to the live display. |
+| `cargo test --test pty_lifecycle_test` | PASS (run with local PTY and port binding enabled): resize, `Ctrl+C`, discovery failure, static fallback, and scrollback-retention cases are unaffected. |
+| `just ci-local` | PASS: every stage green, including `msrv`, both socket lanes, coverage, and 27 benchmarks compared with 0 regressions. |
+
+Progress-bar and "of Ns" total are shown only when the active transfer phase has
+a real target: a `--duration` run measures the fraction from phase-elapsed time
+against that duration, and the default byte-capped run measures it from bytes
+transferred against the cap. An `--unlimited-bytes` run has no target at all, so
+neither the bar nor a total time is shown — showing either would misrepresent a
+test with nothing to reach. This has automated coverage (`live::tests`) but no
+native terminal observation yet; see the [native acceptance
+checklist](terminal-ui-native-acceptance.md).
+
 ## Plain report and profile attribution: 2026-12-13
 
 The static ASCII report now labels ping latency, download speed, and upload
@@ -70,7 +97,25 @@ compact below 75 columns or 7 rows, standard below 110 columns or 9 rows,
 and expanded otherwise. Charts retain at most 16, 32, or 48 glyphs in the latter
 three modes. Completed download results remain visible during upload where space
 permits. Explicit run and transfer states distinguish completed, skipped, failed,
-interrupted, pending, and unavailable values, including successful zero throughput.
+interrupted, pending ("waiting"), and unavailable values, including successful zero
+throughput.
+
+Since #322 the live display also shows the same three cards as the final report
+(Latency, Download, Upload — never graded, since a grade is only meaningful once
+the run ends), built from shared card-rendering primitives in
+[`card_view.rs`](../src/formatter/card_view.rs) so the two stay visually consistent.
+At standard and expanded density the cards are bordered boxes; at compact density,
+or whenever the frame's height budget is too short for boxes, they fall back to
+the same plain-line form the final report uses below 12 rows, so every state is
+still shown as text at every size. A thin progress bar and a phase-elapsed time
+line appear below the cards while a transfer runs: the bar and the "of Ns" total
+only appear when the phase actually has a fixed target — a `--duration` run measures
+the fraction from wall-clock time, and the default byte-capped run measures it from
+bytes transferred — and both are omitted for an `--unlimited-bytes` run, where no
+total exists to measure against and showing one would be misleading. Blocks (header,
+cards, chart, bar/time, context) are assembled by priority and a block is only ever
+included whole, never truncated mid-card, so a short terminal drops detail from the
+bottom instead of splitting a box border.
 
 The implementation reuses console, the existing rate formatter, and existing
 themes. It reuses libc, already present in the lockfile, as a Unix runtime dependency for a separate nonblocking terminal descriptor. It adds no new package to the dependency graph. Sample publication uses a nonblocking lock and

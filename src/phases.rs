@@ -540,6 +540,9 @@ pub(crate) fn run_ping<'a>(
     let no_download = orch.config().no_download();
     let no_upload = orch.config().no_upload();
     if no_download && no_upload {
+        if let Some(live) = &ctx.live {
+            live.handle().latency_skipped();
+        }
         return Box::pin(async { PhaseOutcome::PhaseCompleted });
     }
 
@@ -570,6 +573,8 @@ pub(crate) fn run_ping<'a>(
                 "{} · {} · Latency {:.2} ms · Jitter {:.2} ms",
                 server.sponsor, server.name, ping_result.0, ping_result.1
             ));
+            live.handle()
+                .latency_measured(ping_result.0, Some(ping_result.1));
         }
         ctx.set_ping_result(PingResult {
             latency_ms: ping_result.0,
@@ -591,6 +596,17 @@ fn transfer_output(orch: &Orchestrator, ctx: &PhaseContext) -> TransferOutput {
         TransferOutput::Silent
     } else {
         TransferOutput::Stderr
+    }
+}
+
+/// What the live progress bar can measure the transfer against, from its termination policy.
+fn transfer_progress_basis(orch: &Orchestrator) -> crate::live::ProgressBasis {
+    match orch.config().termination_policy() {
+        crate::transport::TerminationPolicy::Duration(d) => {
+            crate::live::ProgressBasis::Duration(d.as_secs_f64())
+        }
+        crate::transport::TerminationPolicy::MaxBytes(_) => crate::live::ProgressBasis::Bytes,
+        crate::transport::TerminationPolicy::Unlimited => crate::live::ProgressBasis::Unknown,
     }
 }
 
@@ -621,6 +637,8 @@ pub(crate) fn run_download<'a>(
 
         if let Some(live) = &ctx.live {
             live.handle().phase(crate::live::Phase::TestingDownload);
+            live.handle()
+                .set_transfer_target(transfer_progress_basis(orch));
         }
         let client = orch.http_client();
         let transport = crate::transport::create_transport(protocol, client.clone());
@@ -692,6 +710,8 @@ pub(crate) fn run_upload<'a>(
 
         if let Some(live) = &ctx.live {
             live.handle().phase(crate::live::Phase::TestingUpload);
+            live.handle()
+                .set_transfer_target(transfer_progress_basis(orch));
         }
         let client = orch.http_client();
         let transport = crate::transport::create_transport(protocol, client.clone());

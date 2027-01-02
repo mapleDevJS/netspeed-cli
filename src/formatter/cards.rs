@@ -4,138 +4,25 @@
 //!
 //! This is the `dashboard` format and what plain `netspeed-cli` prints.
 
-use owo_colors::{OwoColorize, XtermColors};
-
+use super::card_view::{Card, Direction, MIN_CARD, Paint, card_lines, clean, pad, valid, wrap};
 use super::dashboard::{self, Summary};
 use crate::common;
 use crate::error::Error;
-use crate::grades::{self, LetterGrade};
+use crate::grades;
 use crate::history::{Change, Comparison};
 use crate::profiles::UserProfile;
 use crate::task_runner::Confidence;
 use crate::terminal;
-use crate::theme::{Colors, Theme};
+use crate::theme::Theme;
 use crate::transport::TerminationReason;
 use crate::types::{PhaseResult, PhaseState, TestResult};
 
 /// Widest report, so that it stays readable on large terminals.
 const MAX_WIDTH: usize = 100;
-/// Narrowest card that still holds its title and grade.
-const MIN_CARD: usize = 20;
-/// Narrowest card when three stand side by side.
-const MIN_COLUMN: usize = 24;
 /// Width of the label column in the details.
 const LABEL_WIDTH: usize = 24;
 /// Terminals shorter than this get plain lines without borders or blank lines.
 const SHORT_HEIGHT: usize = 12;
-
-#[derive(Clone, Copy)]
-enum Direction {
-    Download,
-    Upload,
-}
-
-impl Direction {
-    #[must_use]
-    fn label(self) -> &'static str {
-        match self {
-            Self::Download => "↓ Download",
-            Self::Upload => "↑ Upload",
-        }
-    }
-}
-
-/// Colors of the report. Every colored item also has a word or an arrow that says the same.
-#[derive(Clone, Copy)]
-struct Paint {
-    plain: bool,
-    theme: Theme,
-}
-
-impl Paint {
-    #[must_use]
-    fn direction(self, text: &str, direction: Direction) -> String {
-        if self.plain {
-            return text.to_string();
-        }
-        // Blue for download, orange for upload.
-        let (blue, orange) = match self.theme {
-            Theme::Light => (26, 166),
-            _ => (75, 214),
-        };
-        let code: u8 = match direction {
-            Direction::Download => blue,
-            Direction::Upload => orange,
-        };
-        let colored = text.color(XtermColors::from(code));
-        if self.theme == Theme::HighContrast {
-            colored.bold().to_string()
-        } else {
-            colored.to_string()
-        }
-    }
-
-    #[must_use]
-    fn dimmed(self, text: &str) -> String {
-        if self.plain {
-            text.to_string()
-        } else {
-            Colors::dimmed(text, self.theme)
-        }
-    }
-
-    #[must_use]
-    fn bold(self, text: &str) -> String {
-        if self.plain {
-            text.to_string()
-        } else {
-            Colors::bold(text, self.theme)
-        }
-    }
-
-    #[must_use]
-    fn grade(self, grade: LetterGrade) -> String {
-        if self.plain {
-            grade.as_str().to_string()
-        } else {
-            grade.color_str(false, self.theme)
-        }
-    }
-}
-
-struct Card {
-    title: &'static str,
-    direction: Option<Direction>,
-    grade: Option<LetterGrade>,
-    /// The value or state first, then its secondary lines.
-    body: Vec<String>,
-}
-
-#[must_use]
-fn valid(value: Option<f64>) -> Option<f64> {
-    value.filter(|value| value.is_finite() && *value >= 0.0)
-}
-
-#[must_use]
-fn clean(text: &str, width: usize) -> String {
-    terminal::sanitize_display_text(text, width)
-}
-
-#[must_use]
-fn wrap(text: &str, width: usize) -> Vec<String> {
-    textwrap::wrap(text, width.max(1))
-        .into_iter()
-        .map(|line| line.into_owned())
-        .collect()
-}
-
-#[must_use]
-fn pad(text: &str, width: usize) -> String {
-    format!(
-        "{text}{}",
-        " ".repeat(width.saturating_sub(console::measure_text_width(text)))
-    )
-}
 
 #[must_use]
 fn latency_card(result: &TestResult, profile: UserProfile) -> Card {
@@ -220,94 +107,6 @@ fn transfer_card(direction: Direction, result: &TestResult, summary: &Summary) -
         card.body.push("degraded".to_string());
     }
     card
-}
-
-/// One bordered card, `width` columns wide, with at least `height` body lines.
-#[must_use]
-fn boxed(card: &Card, width: usize, height: usize, paint: Paint) -> Vec<String> {
-    let content = width.saturating_sub(4);
-    let title = match card.direction {
-        Some(direction) => paint.direction(card.title, direction),
-        None => paint.bold(card.title),
-    };
-    let grade_width = card.grade.map_or(0, |grade| grade.as_str().len() + 3);
-    let fill = width.saturating_sub(console::measure_text_width(card.title) + 5 + grade_width);
-    let grade = card.grade.map_or_else(String::new, |grade| {
-        format!(" {} {}", paint.grade(grade), paint.dimmed("─"))
-    });
-    let mut lines = vec![format!(
-        "{} {title} {}{grade}{}",
-        paint.dimmed("╭─"),
-        paint.dimmed(&"─".repeat(fill)),
-        paint.dimmed("╮"),
-    )];
-    let mut body = body_lines(card, content);
-    body.resize(body.len().max(height), (false, String::new()));
-    let side = paint.dimmed("│");
-    for (first, text) in body {
-        let padded = pad(&text, content);
-        let padded = match card.direction {
-            Some(direction) if first => paint.direction(&padded, direction),
-            _ if first => paint.bold(&padded),
-            _ => padded,
-        };
-        lines.push(format!("{side} {padded} {side}"));
-    }
-    lines.push(paint.dimmed(&format!("╰{}╯", "─".repeat(width.saturating_sub(2)))));
-    lines
-}
-
-/// The wrapped body of a card. The flag marks the value or state.
-#[must_use]
-fn body_lines(card: &Card, width: usize) -> Vec<(bool, String)> {
-    card.body
-        .iter()
-        .enumerate()
-        .flat_map(|(index, text)| {
-            wrap(text, width)
-                .into_iter()
-                .map(move |line| (index == 0, line))
-        })
-        .collect()
-}
-
-#[must_use]
-fn card_lines(cards: &[Card; 3], width: usize, short: bool, paint: Paint) -> Vec<String> {
-    let column = width.saturating_sub(2) / 3;
-    if !short && column >= MIN_COLUMN {
-        let height = cards
-            .iter()
-            .map(|card| body_lines(card, column - 4).len())
-            .max()
-            .unwrap_or(0);
-        let [latency, download, upload] = cards
-            .each_ref()
-            .map(|card| boxed(card, column, height, paint));
-        return latency
-            .into_iter()
-            .zip(download)
-            .zip(upload)
-            .map(|((latency, download), upload)| format!("{latency} {download} {upload}"))
-            .collect();
-    }
-    if !short && width >= MIN_CARD {
-        return cards
-            .iter()
-            .flat_map(|card| boxed(card, width, 0, paint))
-            .collect();
-    }
-    cards
-        .iter()
-        .flat_map(|card| {
-            let grade = card
-                .grade
-                .map_or_else(String::new, |grade| format!("  {}", grade.as_str()));
-            wrap(
-                &format!("{}: {}{grade}", card.title, card.body.join(", ")),
-                width,
-            )
-        })
-        .collect()
 }
 
 #[must_use]

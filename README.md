@@ -36,7 +36,7 @@ Use the default command for a report with latency, download and upload cards,
 `--format detailed` for the full report, `--format compact` for a short summary with ratings, or `--format json` when another program will read
 the result.
 
-In a compatible interactive terminal, an inline dashboard appears automatically on stderr. It shows the current phase, elapsed time, measured transfer rate, collected throughput samples, transferred data, and available connection context. The temporary view clears before the final report is written to scrollback. Use
+In a compatible interactive terminal, a live display appears automatically on stderr. It shows the current phase, the same latency, download and upload cards as the final report, a chart of the current transfer, a progress bar, elapsed and transferred data, and available connection context; finished cards stay visible while later phases run. The temporary view clears before the final report is written to scrollback. Use
 `--no-live-ui` to suppress it; redirected output and machine-readable formats
 do not receive progress rendering. Set `PREFER_REDUCED_MOTION=1` to disable
 live refreshes and use static output. Press `Ctrl+C` to interrupt a test; the process exits with

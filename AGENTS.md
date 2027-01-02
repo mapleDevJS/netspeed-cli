@@ -11,6 +11,7 @@ Rust CLI for testing internet bandwidth via speedtest.net. Published via Homebre
 - `HOMEBREW_PUBLISHING.md` — Release process for Homebrew
 - [Release guide](RELEASE.md) — read before any release work
 - [Review policy](docs/review-policy.md) — read before opening a PR that touches network, TLS or data handling, dependencies or the build, CI or release tooling, or security policy, and before a release PR
+- [Terminal UI implementation and verification](docs/terminal-ui-verification.md) — read before changing the live display, progress bar, card layout, density modes, or other terminal rendering
 
 ## Choosing work from GitHub Issues
 
@@ -48,6 +49,8 @@ just hooks-status    # Check that the Git hooks are installed and current
 just install-hooks   # Install the Git hooks
 netspeed-cli         # Run speed test
 ```
+
+A sandboxed agent session cannot allocate a PTY or bind a local port, so `tests/pty_lifecycle_test.rs` and any wiremock-backed local-socket test fail there the same way whether or not the candidate change is correct. Run them outside the sandbox for real signal, and diff against a clean baseline (e.g. `git stash`) before trusting either a pass or a fail as evidence of the change itself.
 
 On a PR, the only repo workflow that runs is `tests.yml`: every native check on Ubuntu except coverage and benchmarks, plus the tests and release build on Linux arm64. It is the only Ubuntu evidence, because `just ci-local` covers your own system; confirm it passed on the exact head. A push to `develop` also runs `tests.yml`, which then adds the regular tests on Windows; a PR does not run them, so record Windows as NOT RUN unless a run exists for the exact head, and check the result on the `develop` commit after a merge. CodeQL and the CLA check run from GitHub settings. `ci.yml` (macOS, Windows, the full quality gate, benchmarks) is started manually, before a release at the latest, so record its checks as NOT RUN unless a run exists for the exact head.
 
