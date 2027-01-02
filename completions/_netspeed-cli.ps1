@@ -64,6 +64,7 @@ Register-ArgumentCompleter -Native -CommandName 'netspeed-cli' -ScriptBlock {
             [CompletionResult]::new('--show-config-path', '--show-config-path', [CompletionResultType]::ParameterName, 'Show the configuration file path and exit')
             [CompletionResult]::new('--methodology', '--methodology', [CompletionResultType]::ParameterName, 'Print the measurement methodology version and document location, then exit')
             [CompletionResult]::new('--share-anonymize', '--share-anonymize', [CompletionResultType]::ParameterName, 'Redact IP, ISP, location, server host and server distance from the shared result')
+            [CompletionResult]::new('--interactive', '--interactive', [CompletionResultType]::ParameterName, 'Open a full-screen interactive session to run and cancel tests (R run, Esc cancel, ? help, Q quit)')
             [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
             [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
             [CompletionResult]::new('-V', '-V ', [CompletionResultType]::ParameterName, 'Print version')

@@ -69,6 +69,7 @@ url\:"Upload to the share endpoint and fail if that is not possible"))' \
 '--show-config-path[Show the configuration file path and exit]' \
 '--methodology[Print the measurement methodology version and document location, then exit]' \
 '--share-anonymize[Redact IP, ISP, location, server host and server distance from the shared result]' \
+'--interactive[Open a full-screen interactive session to run and cancel tests (R run, Esc cancel, ? help, Q quit)]' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 '-V[Print version]' \

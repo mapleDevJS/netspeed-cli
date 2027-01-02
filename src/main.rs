@@ -91,6 +91,26 @@ fn main() {
         }
     }
 
+    if args.interactive {
+        if let Err(e) = netspeed_cli::interactive::check_capable() {
+            print_error(&e, exit_codes::CONFIG_ERROR, machine_fmt, false);
+            std::process::exit(exit_codes::CONFIG_ERROR);
+        }
+        let orchestrator = match Orchestrator::new_interactive(&args, config) {
+            Ok(o) => o,
+            Err(e) => {
+                print_error(&e, exit_codes::CONFIG_ERROR, machine_fmt, false);
+                std::process::exit(exit_codes::CONFIG_ERROR);
+            }
+        };
+        let rt = tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+            .expect("Failed to create Tokio runtime");
+        let exit_code = rt.block_on(netspeed_cli::interactive::run(orchestrator));
+        std::process::exit(exit_code);
+    }
+
     let orchestrator = match Orchestrator::from_resolved(&args, config) {
         Ok(o) => o,
         Err(e) => {

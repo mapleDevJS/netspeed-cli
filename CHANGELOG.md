@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `--interactive` opens a full-screen session to run a test, watch it live, cancel it, and
+  rerun it, without re-invoking the command each time: `R` runs, `Esc` cancels or closes
+  help, `?` toggles help, and `Q` or Ctrl+C quits (cancelling a running test first). It
+  reuses the one-shot run's live progress and card report, always shows the card report
+  regardless of `--format` or a config-file `format` (a config-file value is ignored, not
+  refused), saves finished runs to history unless disabled, and refuses to start — with a
+  configuration error — without a terminal on both input and output, below 80x24 columns
+  (an already-running test keeps going while you resize back above it), or together with
+  `--quiet`, `--list`, `--history`, `--share`, or a command-line machine-readable format.
+  The terminal is restored on quit, error, panic and termination signals. One-shot runs are
+  unaffected and never use the alternate screen (#325).
 - During a run, the live display now shows the same latency, download and upload cards as the final
   report, a chart of the current transfer, a thin progress bar, and elapsed and transferred data;
   finished cards stay visible while later phases run. The progress bar and its "of Ns" total appear

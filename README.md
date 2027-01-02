@@ -237,6 +237,33 @@ location fields are empty or `null`. It requires `--protocol http`, and conflict
 only; see [netspeed-probe/README.md](netspeed-probe/README.md) for the default limits, start and
 stop instructions, and failure behavior. The default mode is unchanged.
 
+### Interactive session
+
+`--interactive` opens a full-screen session for running tests repeatedly without
+re-invoking the command each time:
+
+```bash
+netspeed-cli --interactive
+```
+
+Press `R` to run a test and watch it live; `Esc` cancels a running test; `R` again reruns
+once a test finishes; `?` toggles a help overlay listing the keys; `Q` or Ctrl+C quits,
+cancelling a running test first. The server, Probe URL, profile, protocol, duration and
+skipped-phase options all apply to every run the same way they do to a one-shot run, and a
+finished run is saved to history unless history is turned off. The session always shows the
+card report regardless of `--format` or a config file's `format` key — a format set only in
+the config file is ignored, not refused. Below 80x24 columns it asks you to enlarge the
+terminal instead of drawing the session; a run already in progress keeps going in the
+background while you resize.
+
+It needs a real terminal on both input and output, and refuses to start — with a
+configuration error, not a usage error — together with `--quiet`, `--list`, `--history`,
+`--share`, or a machine-readable format passed on the command line (`--format`, `--json`,
+`--csv`, `--simple`). See [docs/adr/0001-opt-in-interactive-session.md](docs/adr/0001-opt-in-interactive-session.md)
+for why this is a second, Ratatui-based renderer instead of extending the one-shot live
+display, and [docs/terminal-ui-verification.md](docs/terminal-ui-verification.md) for how it
+was verified.
+
 ## Options
 
 | Option | Description |
@@ -282,6 +309,7 @@ stop instructions, and failure behavior. The default mode is unchanged.
 | `--show-config-path` | Print the config file path and exit |
 | `--strict-config` | Fail when configuration validation reports errors; warnings remain nonfatal and are reported |
 | `--generate-completion SHELL` | Generate shell completion script |
+| `--interactive` | Open a full-screen interactive session to run and cancel tests; see [Interactive session](#interactive-session) |
 | `--version` | Show version |
 
 ## Configuration File

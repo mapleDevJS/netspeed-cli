@@ -21,7 +21,6 @@ use serde::Serialize;
 /// Exit codes following sysexits.h conventions.
 pub mod exit_codes {
     pub const SUCCESS: i32 = 0;
-    #[allow(dead_code)]
     pub const GENERAL_ERROR: i32 = 1;
     pub const USAGE_ERROR: i32 = 64;
     pub const CONFIG_ERROR: i32 = 65;
@@ -29,6 +28,9 @@ pub mod exit_codes {
     pub const INTERNAL_ERROR: i32 = 70;
     /// Conventional shell status for an operation interrupted by Ctrl+C.
     pub const INTERRUPTED: i32 = 130;
+    /// Conventional shell status (128 + `SIGTERM`) for the interactive session (#325)
+    /// ending because it was asked to terminate rather than because the user quit.
+    pub const TERMINATED: i32 = 143;
 }
 
 #[derive(Serialize)]

@@ -2,6 +2,41 @@
 
 See the [per-category scorecard](terminal-ui-scorecard.md), [native acceptance checklist](terminal-ui-native-acceptance.md), and [usability study protocol](terminal-ui-usability-study.md) for current evidence gates and unverified outcomes.
 
+## Interactive session (Ratatui): 2027-01-02
+
+`--interactive` (#325) opens a full-screen session, built on
+[ADR 0001](adr/0001-opt-in-interactive-session.md)'s decision to use Ratatui (0.30.0,
+pinned; crossterm backend only, `default-features = false`) instead of extending the
+one-shot live display — a deliberate second renderer, not a replacement. The one-shot run
+is unchanged: it keeps its own TTY writer and still never uses the alternate screen, which
+`actual_binary_static_modes_emit_no_live_terminal_controls` and the other existing PTY
+tests continue to confirm unmodified.
+
+The interactive renderer is a simplification by design: it forces the card report's
+`Theme::Monochrome` before drawing it (and the live display's own frames are already
+ANSI-free plain text), so Ratatui's `Paragraph` never has to interpret color escapes it
+cannot parse; a modest border/accent color, or none under `NO_COLOR` or a monochrome
+theme, is the only styling Ratatui itself applies. `PREFER_REDUCED_MOTION` lengthens the
+redraw tick from 100ms to 1s rather than removing animation entirely, matching the
+simplification already in place for the one-shot live display.
+
+| Check | Result |
+|---|---|
+| `cargo test --lib interactive::` | PASS: 25 tests — the `app` key-handling state machine (every key in every screen, including the help overlay and Ctrl+C), `render` (enlarge gate, idle/running/finished/help content via a `TestBackend`), and `check_capable`'s refusal rules, all without a terminal. |
+| `cargo test --lib` | PASS: 1,095 passed, 31 ignored (sockets), no regressions elsewhere. |
+| `cargo test --test pty_lifecycle_test` (local PTY enabled) | PASS: 12 tests, including four new ones — run, cancel, rerun, resize below/above 80x24 with the background run left going, terminal restore and exit code on quit, and on `SIGTERM`. Raw escape bytes are not matched directly: Ratatui only rewrites cells that changed since the previous frame, so literal text can arrive split across a cursor jump even though a real terminal still shows it intact; these tests replay the captured bytes through a `vt100::Parser` (dev-dependency) and assert on the reconstructed screen instead. |
+| `just lint` (fmt + clippy) | PASS. |
+| `just qa` | PASS except `generated-docs`, which compares against the last commit and is expected to report a diff until this change itself is committed. |
+| `cargo deny check` | PASS (advisories, bans, licenses, sources) after two additions: `Zlib` to the license allowlist (`foldhash`, transitive via `ratatui-core` → `lru` → `hashbrown`; OSI-approved, FSF-free), and a documented advisory ignore for `RUSTSEC-2026-0009` against `time` 0.3.45 (transitive via `ratatui-widgets`'s unused `calendar` module; the fix needs Rust 1.88, above this crate's 1.86 MSRV). |
+| `rustup run 1.86 cargo check --locked` | PASS: MSRV unaffected: Cargo resolves the whole new dependency tree (crossterm 0.29, ratatui-core/widgets/crossterm 0.1.0/0.3.0, etc.) to 1.86-compatible versions. |
+| Windows Terminal | NOT RUN: no Windows environment available in this session. |
+| Release binary size (`cargo build --release --bin netspeed-cli`, macOS arm64) | 7,090,720 → 7,449,424 bytes (+350.3 KiB, +5.06%), compared against the same commit without this change (`git stash` / `git stash pop` around the two builds). |
+
+Not yet covered by an automated test: a genuine process panic restoring the terminal.
+`ratatui::try_init()`'s panic hook is upstream, widely used behavior, not code this change
+adds; the termination-signal and ordinary-quit paths this change does add are both covered
+above.
+
 ## Live cards and progress bar: 2027-01-01
 
 The live display now shows the same Latency, Download and Upload cards as the
@@ -73,8 +108,8 @@ machine-output writers remain separate. No alternate screen or input loop is nee
 | Approach | Suitability for this CLI |
 | --- | --- |
 | Modernize existing progress bars | Small dependency cost, but competing bars and report messages need centralized ownership. |
-| Ratatui with a terminal backend | Structured widgets and test buffers are attractive; adds a renderer/backend dependency and lifecycle integration for this small observational display. No Ratatui dependency was selected or MSRV claim made for it. |
-| Hybrid using existing console | Selected: bounded live frames, pure layout tests, ordinary scrollback, existing cross-platform support, and no new locked package. |
+| Ratatui with a terminal backend | Structured widgets and test buffers are attractive; adds a renderer/backend dependency and lifecycle integration for this small observational display. Not selected for the one-shot run (below), which keeps its own renderer and never uses the alternate screen; the opt-in interactive session (`--interactive`, #325) later selected Ratatui for exactly that lifecycle integration — see [ADR 0001](adr/0001-opt-in-interactive-session.md) and the entry below. |
+| Hybrid using existing console | Selected for the one-shot run: bounded live frames, pure layout tests, ordinary scrollback, existing cross-platform support, and no new locked package. |
 
 Design references reviewed were [hyperfine](https://github.com/sharkdp/hyperfine)
 for concise completed measurement reports,

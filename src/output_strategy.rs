@@ -13,7 +13,7 @@ use crate::task_runner::TestRunResult;
 
 /// Headline speed for a phase: sustained, falling back to the average when the phase
 /// produced no usable sustained figure (matches the `detailed` format).
-fn headline_bps(run: &TestRunResult) -> f64 {
+pub(crate) fn headline_bps(run: &TestRunResult) -> f64 {
     if run.sustained_bps.is_finite() && run.sustained_bps > 0.0 {
         run.sustained_bps
     } else {

@@ -12,6 +12,7 @@ use crate::theme::{Colors, Theme};
 use crate::types::TestResult;
 use owo_colors::OwoColorize;
 
+#[derive(Clone)]
 pub struct Summary {
     pub dl_mbps: f64,
     pub dl_peak_mbps: f64,

@@ -99,8 +99,11 @@ shows a live display, matching one-shot output exactly; `Library` (`api::run_spe
 prints nothing and saves no history, as documented, and discards these messages instead
 of keeping them; `Captured` prints nothing but still saves history and shares if
 configured, and returns its warnings through `Orchestrator::run_captured`, alongside the
-result or error. `Captured` is exercised by tests today, prepared for the interactive
-session (#319) to drive later; nothing in the CLI constructs it yet. Every phase that
+result or error, and is exercised by tests rather than constructed from the CLI;
+`Interactive` (`--interactive`, #325) behaves like `Captured` for history and sharing, but
+additionally accepts a live-progress `Handle` per run (`Orchestrator::run_interactive`) and
+captures the graded result as an `InteractiveReport` (`Orchestrator::take_interactive_report`)
+for the interactive module to render itself, instead of printing anything. Every phase that
 used to print directly regardless of run mode — discovery warnings, a degraded phase, a
 failed history save, sharing's progress lines — now reads `Orchestrator::presentation()`
 instead, so one code path serves every run mode. A failed history-comparison load stays
@@ -161,6 +164,27 @@ speedtest.net, and adds a `probe` object to the result. Plain `cargo build`/`ins
 build only `netspeed-cli` (`default-members`). Stage 1 is verified on one machine over
 loopback by the `probe-loopback` job of `.github/workflows/ci.yml`; a two-machine stage is separate work.
 
+## Interactive Session
+
+`--interactive` (#325, `docs/adr/0001-opt-in-interactive-session.md`) opens a full-screen
+Ratatui session instead of running once and exiting. It is a second renderer by deliberate
+design, not an extension of the one-shot live display: `interactive/terminal.rs` enters raw
+mode and the alternate screen via `ratatui::try_init()` (which also installs a panic hook
+that restores the terminal before any panic), and a `Drop` guard restores it on ordinary
+exit; a Unix termination signal is folded into the same event loop that handles `Q`, so it
+also exits through that one `Drop`. `interactive/app.rs` is a pure, terminal-independent
+state machine (`Idle` / `Running` / `Finished`, plus a help overlay) driving what a key
+press means, unit-tested without a terminal at all. `interactive/render.rs` draws it,
+reusing `live::render_frame` for the running view and `formatter::cards::render` for the
+finished view — the same renderers the one-shot run uses — so this module owns no card or
+progress layout logic of its own; below 80x24 it substitutes an "enlarge the terminal"
+message while a run already in progress keeps going in the background. Each run publishes
+its progress to a `live::Handle` the interactive module owns directly (`LiveSink::External`,
+alongside one-shot's own `LiveSink::Owned(Session)`), run as a cancellable `tokio::spawn`ed
+task so `Esc`/`Q` can `abort()` it the same way one-shot cancellation already works
+(`interrupt.rs`). The one-shot live display is unaffected: it still renders to its own
+non-alternate-screen TTY writer, unchanged.
+
 ## Testing and Quality Gates
 
 - Unit tests cover pure functions, serialization, and measurement algorithms.
@@ -198,6 +222,7 @@ loopback by the `probe-loopback` job of `.github/workflows/ci.yml`; a two-machin
 | `types.rs`, `error.rs` | Shared data types and error model |
 | `live.rs`, `progress.rs`, `terminal.rs`, `theme.rs` | Scoped live renderer, progress feedback, terminal capabilities, and styling |
 | `presentation.rs` | The boundary between a run and its display: live, terminal, or captured |
+| `interactive/` | Full-screen interactive session (`--interactive`): terminal lifecycle, key-handling state machine, and rendering built on `live.rs` and `formatter/cards.rs` |
 
 ## Key Dependencies
 
@@ -211,4 +236,6 @@ loopback by the `probe-loopback` job of `.github/workflows/ci.yml`; a two-machin
 | `indicatif`, `owo-colors`, `console` | Terminal progress, inline rendering, and styling |
 | `thiserror` | Typed error definitions |
 | `sha2`, `ed25519-dalek` | Content hash and optional signature for shared results |
+| `ratatui` (crossterm backend only) | Full-screen rendering for the interactive session (`--interactive`, #325); pinned to 0.30.0, see `docs/adr/0001-opt-in-interactive-session.md` |
 | `wiremock`, `criterion`, `proptest` | Network, performance, and property testing |
+| `vt100` (dev) | Reconstructs the interactive session's on-screen text from raw terminal output in PTY tests |

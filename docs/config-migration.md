@@ -33,6 +33,10 @@ report (#320). To keep the previous report, set `format = "detailed"` or pass `-
 In Rust code, the unsupported module `history` no longer has `get_averages` and `format_comparison`.
 There is no public replacement; compute the average from `history::load`.
 
+`cli::Args` has a new field, `interactive: bool` (`--interactive`, #325). Code that builds an `Args`
+with `..Args::default()` is unaffected; a struct literal that lists every field needs `interactive:
+false` added.
+
 With no profile set, grades now use `casual` (relaxed thresholds for everyday use) instead of
 `power-user` (#323). An unknown `--profile` value still falls back to the new default, and the
 warning names it; an unknown `profile` in the config file is still a validation error, unchanged.
