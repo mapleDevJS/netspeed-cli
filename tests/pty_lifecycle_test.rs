@@ -83,7 +83,10 @@ impl Services for FixtureServices {
     }
 }
 
-#[tokio::test]
+// Multi-thread: the interactive fixture (#325) runs its render loop and its test's
+// `run_interactive` task concurrently, the same way the real binary's own multi-thread
+// runtime does (see `main.rs`); a single-threaded runtime starves one of the two.
+#[tokio::test(flavor = "multi_thread")]
 async fn pty_fixture_child() {
     let Ok(mode) = std::env::var("NETSPEED_PTY_CHILD") else {
         return;
@@ -141,6 +144,8 @@ async fn pty_fixture_child() {
             "--timeout",
             "30",
         ])
+    } else if mode == "interactive" {
+        <Args as clap::Parser>::parse_from(["netspeed-cli", "--interactive", "--timeout", "30"])
     } else {
         <Args as clap::Parser>::parse_from([
             "netspeed-cli",
@@ -152,18 +157,28 @@ async fn pty_fixture_child() {
     };
     let resolved = netspeed_cli::config::resolve(&args, &netspeed_cli::config::ConfigFile::Ignored)
         .expect("fixture configuration should be valid");
-    let orchestrator = Orchestrator::from_resolved(&args, resolved.config)
-        .expect("fixture orchestrator should build")
-        .with_services(FixtureServices {
-            server: FixtureServerService {
-                client: reqwest::Client::new(),
-                discovery_url: format!("{}/servers", mock.uri()),
-                server,
-            },
-            ip: FixtureIpService,
-        });
+    let services = FixtureServices {
+        server: FixtureServerService {
+            client: reqwest::Client::new(),
+            discovery_url: format!("{}/servers", mock.uri()),
+            server,
+        },
+        ip: FixtureIpService,
+    };
+    let orchestrator = if mode == "interactive" {
+        Orchestrator::new_interactive(&args, resolved.config)
+            .expect("fixture interactive orchestrator should build")
+            .with_services(services)
+    } else {
+        Orchestrator::from_resolved(&args, resolved.config)
+            .expect("fixture orchestrator should build")
+            .with_services(services)
+    };
 
-    if mode == "interrupt" {
+    if mode == "interactive" {
+        let code = netspeed_cli::interactive::run(orchestrator).await;
+        std::process::exit(code);
+    } else if mode == "interrupt" {
         let run = orchestrator.run();
         let mut signal = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::interrupt())
             .expect("register fixture interrupt handler");
@@ -326,6 +341,12 @@ fn spawn_pty_command_with_environment(
     let child = command.spawn().expect("spawn PTY fixture child");
     let master_file = File::from(master);
     (child, master_file)
+}
+
+/// Sends key bytes to the PTY master, which the slave's reader (crossterm, inside the
+/// interactive session under test) sees exactly as if they had been typed.
+fn send_keys(master: &mut File, bytes: &[u8]) {
+    std::io::Write::write_all(master, bytes).expect("write PTY keys");
 }
 
 fn resize_pty(master: &File, cols: u16, rows: u16) {
@@ -675,5 +696,323 @@ fn pty_ctrl_c_cancels_and_returns_interrupt_status() {
     assert!(
         !text.contains("NETSPEED"),
         "partial test must not print final report"
+    );
+}
+
+/// Reconstructs what the interactive session's alternate-screen buffer actually shows, so
+/// tests can assert on displayed text instead of raw escape bytes. Ratatui only rewrites
+/// cells that changed since the previous frame, so a later frame's escape sequence for,
+/// say, "netspeed" can arrive as "n", a cursor jump, then "tspeed" when a leftover cell
+/// already held the skipped character — a real terminal still shows "netspeed" plainly,
+/// but a literal search over the raw bytes would miss it. `vt100` interprets the stream
+/// the way a real terminal does and exposes the resulting grid as plain text instead.
+struct VirtualScreen {
+    parser: vt100::Parser,
+}
+
+impl VirtualScreen {
+    fn new(cols: u16, rows: u16) -> Self {
+        Self {
+            parser: vt100::Parser::new(
+                std::num::NonZeroU16::new(rows).expect("PTY rows must be non-zero"),
+                std::num::NonZeroU16::new(cols).expect("PTY cols must be non-zero"),
+                0,
+            ),
+        }
+    }
+
+    fn feed(&mut self, bytes: &[u8]) {
+        self.parser.process(bytes);
+    }
+
+    /// Matches the real resize: the PTY's own `ioctl` is the one the session under test
+    /// actually reacts to, but this parser has no way to observe it from the byte stream
+    /// (`SIGWINCH` is out of band), so tests must replay it here too.
+    fn resize(&mut self, cols: u16, rows: u16) {
+        self.parser.set_size(
+            std::num::NonZeroU16::new(rows).expect("PTY rows must be non-zero"),
+            std::num::NonZeroU16::new(cols).expect("PTY cols must be non-zero"),
+        );
+    }
+
+    fn contents(&self) -> String {
+        self.parser.screen().contents()
+    }
+}
+
+/// Reads from `master` into `output` and `screen` until `predicate` matches the
+/// reconstructed screen contents, or panics the child and the test once `deadline` passes
+/// or the child exits first.
+fn wait_for(
+    child: &mut Child,
+    master: &mut File,
+    output: &mut Vec<u8>,
+    screen: &mut VirtualScreen,
+    deadline: Instant,
+    label: &str,
+    predicate: impl Fn(&str) -> bool,
+) {
+    loop {
+        let contents = screen.contents();
+        if predicate(&contents) {
+            return;
+        }
+        if Instant::now() >= deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            panic!("timed out waiting for {label}: screen=\n{contents}");
+        }
+        let before = output.len();
+        read_ready(master, output, Duration::from_millis(50));
+        screen.feed(&output[before..]);
+        if child
+            .try_wait()
+            .expect("poll interactive fixture")
+            .is_some()
+        {
+            let contents = screen.contents();
+            if predicate(&contents) {
+                return;
+            }
+            panic!("interactive fixture exited before {label}: screen=\n{contents}");
+        }
+    }
+}
+
+/// Waits for the child to exit, killing it (and failing the test) if `deadline` passes
+/// first.
+fn wait_for_exit(
+    child: &mut Child,
+    master: &mut File,
+    output: &mut Vec<u8>,
+    deadline: Instant,
+) -> std::process::ExitStatus {
+    while Instant::now() < deadline && child.try_wait().expect("poll exit").is_none() {
+        read_ready(master, output, Duration::from_millis(50));
+    }
+    if child.try_wait().expect("poll exit deadline").is_none() {
+        let _ = child.kill();
+        let _ = child.wait();
+        panic!(
+            "interactive fixture did not exit: {}",
+            String::from_utf8_lossy(output)
+        );
+    }
+    child.wait().expect("collect interactive fixture status")
+}
+
+#[test]
+#[serial]
+fn pty_interactive_run_rerun_and_quit_restores_terminal() {
+    let (mut child, mut master) = spawn_pty_fixture("interactive", 80, 24);
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let mut output = Vec::new();
+    let mut screen = VirtualScreen::new(80, 24);
+
+    wait_for(
+        &mut child,
+        &mut master,
+        &mut output,
+        &mut screen,
+        deadline,
+        "the idle screen",
+        |s| s.contains("Press R to run a test"),
+    );
+    assert!(
+        String::from_utf8_lossy(&output).contains("\u{1b}[?1049h"),
+        "alternate screen should be entered: {}",
+        String::from_utf8_lossy(&output)
+    );
+
+    send_keys(&mut master, b"r");
+    wait_for(
+        &mut child,
+        &mut master,
+        &mut output,
+        &mut screen,
+        deadline,
+        "the first report",
+        |s| s.contains("netspeed"),
+    );
+
+    send_keys(&mut master, b"r");
+    wait_for(
+        &mut child,
+        &mut master,
+        &mut output,
+        &mut screen,
+        deadline,
+        "the rerun to start",
+        |s| s.contains("Finding") || s.contains("waiting"),
+    );
+    wait_for(
+        &mut child,
+        &mut master,
+        &mut output,
+        &mut screen,
+        deadline,
+        "the rerun's report",
+        |s| s.contains("netspeed"),
+    );
+
+    send_keys(&mut master, b"q");
+    let status = wait_for_exit(&mut child, &mut master, &mut output, deadline);
+    for _ in 0..4 {
+        read_ready(&mut master, &mut output, Duration::from_millis(20));
+    }
+    let text = String::from_utf8_lossy(&output);
+    assert!(status.success(), "{text}");
+    let (_, after_leave) = text
+        .rsplit_once("\u{1b}[?1049l")
+        .unwrap_or_else(|| panic!("alternate screen was not restored: {text}"));
+    assert!(
+        !after_leave.contains("\u{1b}[?1049h"),
+        "alternate screen re-entered after it was restored: {text}"
+    );
+}
+
+#[test]
+#[serial]
+fn pty_interactive_cancel_returns_to_idle_without_a_report() {
+    let (mut child, mut master) = spawn_pty_fixture("interactive", 80, 24);
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let mut output = Vec::new();
+    let mut screen = VirtualScreen::new(80, 24);
+
+    wait_for(
+        &mut child,
+        &mut master,
+        &mut output,
+        &mut screen,
+        deadline,
+        "the idle screen",
+        |s| s.contains("Press R to run a test"),
+    );
+
+    send_keys(&mut master, b"r");
+    wait_for(
+        &mut child,
+        &mut master,
+        &mut output,
+        &mut screen,
+        deadline,
+        "the running screen",
+        |s| s.contains("Cancel"),
+    );
+
+    send_keys(&mut master, b"\x1b");
+    wait_for(
+        &mut child,
+        &mut master,
+        &mut output,
+        &mut screen,
+        deadline,
+        "a return to idle after cancelling",
+        |s| s.contains("Press R to run a test"),
+    );
+    assert!(
+        !screen.contents().contains("netspeed"),
+        "a cancelled run must not show a report:\n{}",
+        screen.contents()
+    );
+
+    send_keys(&mut master, b"q");
+    let status = wait_for_exit(&mut child, &mut master, &mut output, deadline);
+    assert!(status.success(), "{}", String::from_utf8_lossy(&output));
+}
+
+#[test]
+#[serial]
+fn pty_interactive_resize_below_minimum_shows_enlarge_and_keeps_the_run_going() {
+    let (mut child, mut master) = spawn_pty_fixture("interactive", 80, 24);
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let mut output = Vec::new();
+    let mut screen = VirtualScreen::new(80, 24);
+
+    wait_for(
+        &mut child,
+        &mut master,
+        &mut output,
+        &mut screen,
+        deadline,
+        "the idle screen",
+        |s| s.contains("Press R to run a test"),
+    );
+
+    send_keys(&mut master, b"r");
+    wait_for(
+        &mut child,
+        &mut master,
+        &mut output,
+        &mut screen,
+        deadline,
+        "the running screen",
+        |s| s.contains("Cancel"),
+    );
+
+    resize_pty(&master, 79, 24);
+    screen.resize(79, 24);
+    wait_for(
+        &mut child,
+        &mut master,
+        &mut output,
+        &mut screen,
+        deadline,
+        "the enlarge message",
+        |s| s.contains("Enlarge"),
+    );
+
+    resize_pty(&master, 80, 24);
+    screen.resize(80, 24);
+    wait_for(
+        &mut child,
+        &mut master,
+        &mut output,
+        &mut screen,
+        deadline,
+        "the report after the terminal is large enough again",
+        |s| s.contains("netspeed"),
+    );
+
+    send_keys(&mut master, b"q");
+    let status = wait_for_exit(&mut child, &mut master, &mut output, deadline);
+    assert!(status.success(), "{}", String::from_utf8_lossy(&output));
+}
+
+#[test]
+#[serial]
+fn pty_interactive_sigterm_restores_terminal_and_exits_terminated() {
+    let (mut child, mut master) = spawn_pty_fixture("interactive", 80, 24);
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let mut output = Vec::new();
+    let mut screen = VirtualScreen::new(80, 24);
+
+    wait_for(
+        &mut child,
+        &mut master,
+        &mut output,
+        &mut screen,
+        deadline,
+        "the idle screen",
+        |s| s.contains("Press R to run a test"),
+    );
+
+    // SAFETY: the child is running and its process identifier is valid.
+    let result = unsafe { libc::kill(child.id() as libc::pid_t, libc::SIGTERM) };
+    assert_eq!(result, 0, "send SIGTERM to the interactive fixture");
+
+    let status = wait_for_exit(&mut child, &mut master, &mut output, deadline);
+    for _ in 0..4 {
+        read_ready(&mut master, &mut output, Duration::from_millis(20));
+    }
+    let text = String::from_utf8_lossy(&output);
+    assert_eq!(
+        status.code(),
+        Some(143),
+        "unexpected SIGTERM exit status: {text}"
+    );
+    assert!(
+        text.contains("\u{1b}[?1049l"),
+        "alternate screen should be restored after SIGTERM: {text}"
     );
 }

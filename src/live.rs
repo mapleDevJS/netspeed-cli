@@ -299,6 +299,42 @@ pub(crate) struct Session {
     stop: Arc<AtomicBool>,
     worker: Option<std::thread::JoinHandle<()>>,
 }
+/// Where a phase's live progress goes: a one-shot run's own worker-thread renderer, or a
+/// [`Handle`] supplied by an external caller (the interactive session, #325) that renders the
+/// same [`Handle`] state itself instead of letting [`Session`] write straight to the TTY.
+pub(crate) enum LiveSink {
+    Owned(Session),
+    External(Handle),
+}
+
+impl LiveSink {
+    pub(crate) fn handle(&self) -> Handle {
+        match self {
+            Self::Owned(session) => session.handle(),
+            Self::External(handle) => handle.clone(),
+        }
+    }
+}
+
+/// A frame of the shared live-progress rendering, for a caller that keeps its own [`Handle`]
+/// instead of a [`Session`] (the interactive session, #325).
+pub(crate) fn render_frame(
+    handle: &Handle,
+    width: u16,
+    height: u16,
+    elapsed: Duration,
+    phase_elapsed: Duration,
+    bytes: bool,
+) -> Vec<String> {
+    let snapshot = handle.0.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    render(&snapshot, width, height, elapsed, phase_elapsed, bytes)
+}
+
+/// The run's current phase, for a caller driving its own redraw loop from a [`Handle`].
+pub(crate) fn current_phase(handle: &Handle) -> Phase {
+    handle.0.lock().unwrap_or_else(|e| e.into_inner()).phase
+}
+
 impl Session {
     pub(crate) fn start(bytes: bool, theme: crate::theme::Theme) -> Option<Self> {
         let mut output = Output::open().ok()?;

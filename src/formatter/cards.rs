@@ -470,8 +470,11 @@ pub(crate) fn show(
 }
 
 /// Lay out the report for a terminal of `term_w` columns and `term_h` rows.
+///
+/// `pub(crate)` for the interactive session (#325), which redraws this on every resize
+/// instead of reading the terminal size once the way [`show`] does.
 #[must_use]
-fn render(
+pub(crate) fn render(
     result: &TestResult,
     summary: &Summary,
     comparison: Option<&Comparison>,

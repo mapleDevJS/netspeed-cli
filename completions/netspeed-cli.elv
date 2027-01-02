@@ -61,6 +61,7 @@ set edit:completion:arg-completer[netspeed-cli] = {|@words|
             cand --show-config-path 'Show the configuration file path and exit'
             cand --methodology 'Print the measurement methodology version and document location, then exit'
             cand --share-anonymize 'Redact IP, ISP, location, server host and server distance from the shared result'
+            cand --interactive 'Open a full-screen interactive session to run and cancel tests (R run, Esc cancel, ? help, Q quit)'
             cand -h 'Print help (see more with ''--help'')'
             cand --help 'Print help (see more with ''--help'')'
             cand -V 'Print version'

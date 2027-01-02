@@ -284,7 +284,7 @@ impl Formatter for OutputFormat {
 }
 
 pub(crate) mod card_view;
-mod cards;
+pub(crate) mod cards;
 pub mod dashboard;
 pub mod ratings;
 pub mod scenarios;

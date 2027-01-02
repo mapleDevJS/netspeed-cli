@@ -12,7 +12,14 @@ db-urls = ["https://github.com/rustsec/advisory-db"]
 yanked = "warn"
 # Known RUSTSEC advisories - add entries here when a temporary exception is required.
 # Format: { id = "RUSTSEC-XXXX-XXXX", reason = "description" }
-ignore = []
+ignore = [
+    # time 0.3.45, pulled in transitively by ratatui-widgets' calendar.rs (Date/Duration/
+    # OffsetDateTime/Month only — no RFC 2822 parsing). netspeed-cli never renders the
+    # Calendar widget and has no code path that parses untrusted RFC 2822 input, so the
+    # stack-exhaustion advisory is unreachable here. The fixed >=0.3.47 needs Rust 1.88,
+    # above this crate's 1.86 minimum (docs/adr/0001); revisit when the MSRV moves.
+    { id = "RUSTSEC-2026-0009", reason = "unreachable: we use ratatui-widgets' calendar module only for Date/Duration, never RFC 2822 parsing; the fix needs Rust 1.88 > our 1.86 MSRV" },
+]
 
 [licenses]
 allow = [
@@ -24,6 +31,8 @@ allow = [
     "Unicode-3.0",
     "MPL-2.0",
     "CDLA-Permissive-2.0",
+    # foldhash (via ratatui-core -> lru -> hashbrown): OSI-approved, FSF-free permissive license.
+    "Zlib",
 ]
 confidence-threshold = 0.8
 

@@ -401,6 +401,17 @@ resulting path or URL are printed to stderr."
     /// A hard safety timeout of 120 seconds still applies.
     #[arg(long, action = ArgAction::Set, default_missing_value = "true", num_args = 0..=1)]
     pub unlimited_bytes: Option<bool>,
+
+    /// Open a full-screen interactive session to run and cancel tests (R run, Esc cancel, ? help, Q quit)
+    ///
+    /// Cannot be combined with --quiet, --list, --history, --share or a machine-readable
+    /// format (--format, --json, --csv, --simple). A format set only in the config file
+    /// is ignored instead of refused: the interactive session always shows the card report.
+    #[arg(
+        long,
+        long_help = "Open a full-screen interactive session: press R to run a test, watch it\nlive, then press R again to rerun. Esc cancels a running test or closes help;\n? opens help; Q quits (cancelling first if a test is running). Options that\nshape a test (server, Probe URL, profile, protocol, duration, skipped phases)\napply to every run; finished runs are saved to history unless history is\nturned off.\n\nRefused, with a configuration error, when input or output is not a terminal,\nwhen the terminal cannot support full-screen use, or together with --quiet,\n--list, --history, --share or a machine-readable format (--format, --json,\n--csv, --simple). A format set only in the config file is ignored instead:\nthe interactive session always shows the card report."
+    )]
+    pub interactive: bool,
 }
 
 /// Parse a duration like `10s`, `30s`, `2m`, `1h`, `1m30s`, `500ms`, or a bare

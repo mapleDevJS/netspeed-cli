@@ -4,7 +4,7 @@
 .SH NAME
 netspeed\-cli \- Test internet bandwidth via speedtest.net servers
 .SH SYNOPSIS
-\fBnetspeed\-cli\fR [\fB\-\-no\-download\fR] [\fB\-\-no\-upload\fR] [\fB\-\-single\fR] [\fB\-\-bytes\fR] [\fB\-\-simple\fR] [\fB\-\-csv\fR] [\fB\-\-csv\-delimiter\fR] [\fB\-\-csv\-header\fR] [\fB\-\-json\fR] [\fB\-\-format\fR] [\fB\-\-list\fR] [\fB\-\-server\fR] [\fB\-\-exclude\fR] [\fB\-\-source\fR] [\fB\-\-timeout\fR] [\fB\-\-generate\-completion\fR] [\fB\-\-history\fR] [\fB\-\-show\-history\-path\fR] [\fB\-\-no\-history\fR] [\fB\-\-quiet\fR] [\fB\-\-no\-live\-ui\fR] [\fB\-\-dry\-run\fR] [\fB\-\-no\-emoji\fR] [\fB\-\-minimal\fR] [\fB\-\-profile\fR] [\fB\-\-theme\fR] [\fB\-\-show\-config\-path\fR] [\fB\-\-methodology\fR] [\fB\-\-strict\-config\fR] [\fB\-\-ca\-cert\fR] [\fB\-\-tls\-version\fR] [\fB\-\-restrict\-tls\-domains\fR] [\fB\-\-protocol\fR] [\fB\-\-duration\fR] [\fB\-\-share\fR] [\fB\-\-share\-endpoint\fR] [\fB\-\-share\-out\fR] [\fB\-\-share\-anonymize\fR] [\fB\-\-share\-sign\-key\fR] [\fB\-\-probe\-url\fR] [\fB\-\-unlimited\-bytes\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR]
+\fBnetspeed\-cli\fR [\fB\-\-no\-download\fR] [\fB\-\-no\-upload\fR] [\fB\-\-single\fR] [\fB\-\-bytes\fR] [\fB\-\-simple\fR] [\fB\-\-csv\fR] [\fB\-\-csv\-delimiter\fR] [\fB\-\-csv\-header\fR] [\fB\-\-json\fR] [\fB\-\-format\fR] [\fB\-\-list\fR] [\fB\-\-server\fR] [\fB\-\-exclude\fR] [\fB\-\-source\fR] [\fB\-\-timeout\fR] [\fB\-\-generate\-completion\fR] [\fB\-\-history\fR] [\fB\-\-show\-history\-path\fR] [\fB\-\-no\-history\fR] [\fB\-\-quiet\fR] [\fB\-\-no\-live\-ui\fR] [\fB\-\-dry\-run\fR] [\fB\-\-no\-emoji\fR] [\fB\-\-minimal\fR] [\fB\-\-profile\fR] [\fB\-\-theme\fR] [\fB\-\-show\-config\-path\fR] [\fB\-\-methodology\fR] [\fB\-\-strict\-config\fR] [\fB\-\-ca\-cert\fR] [\fB\-\-tls\-version\fR] [\fB\-\-restrict\-tls\-domains\fR] [\fB\-\-protocol\fR] [\fB\-\-duration\fR] [\fB\-\-share\fR] [\fB\-\-share\-endpoint\fR] [\fB\-\-share\-out\fR] [\fB\-\-share\-anonymize\fR] [\fB\-\-share\-sign\-key\fR] [\fB\-\-probe\-url\fR] [\fB\-\-unlimited\-bytes\fR] [\fB\-\-interactive\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR]
 .SH DESCRIPTION
 Test internet bandwidth via speedtest.net servers.
 .PP
@@ -414,6 +414,20 @@ true
 .IP \(bu 2
 false
 .RE
+.TP
+\fB\-\-interactive\fR
+Open a full\-screen interactive session: press R to run a test, watch it
+live, then press R again to rerun. Esc cancels a running test or closes help;
+? opens help; Q quits (cancelling first if a test is running). Options that
+shape a test (server, Probe URL, profile, protocol, duration, skipped phases)
+apply to every run; finished runs are saved to history unless history is
+turned off.
+
+Refused, with a configuration error, when input or output is not a terminal,
+when the terminal cannot support full\-screen use, or together with \-\-quiet,
+\-\-list, \-\-history, \-\-share or a machine\-readable format (\-\-format, \-\-json,
+\-\-csv, \-\-simple). A format set only in the config file is ignored instead:
+the interactive session always shows the card report.
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print help (see a summary with \*(Aq\-h\*(Aq)

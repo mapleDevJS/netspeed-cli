@@ -34,6 +34,20 @@ pub(crate) enum RunMode {
     /// own presentation (#319); not yet wired into the CLI.
     #[allow(dead_code, reason = "exercised only by tests until #319 lands")]
     Captured,
+    /// The interactive session (`--interactive`, #325): no display of its own, but the
+    /// caller supplies a live [`crate::live::Handle`] per run (see
+    /// [`Orchestrator::run_interactive`]) and renders the graded result itself from the
+    /// [`InteractiveReport`] captured in [`Orchestrator::output_results`]. History still
+    /// saves and sharing still runs if configured, same as [`RunMode::Captured`].
+    Interactive,
+}
+
+/// What an interactive run produced, for the caller to render: the graded result, the
+/// card-report summary already built from it, and any recent-history comparison.
+pub(crate) struct InteractiveReport {
+    pub(crate) result: TestResult,
+    pub(crate) summary: crate::formatter::dashboard::Summary,
+    pub(crate) comparison: Option<crate::history::Comparison>,
 }
 
 /// What a run with no display produced: its report (or error), plus any
@@ -142,6 +156,8 @@ pub struct Orchestrator {
     mode: RunMode,
     warnings: WarningSink,
     last_result: std::sync::Mutex<Option<TestResult>>,
+    interactive_handle: std::sync::Mutex<Option<crate::live::Handle>>,
+    interactive_report: std::sync::Mutex<Option<InteractiveReport>>,
 }
 
 impl Orchestrator {
@@ -174,6 +190,16 @@ impl Orchestrator {
     #[cfg(test)]
     pub(crate) fn new_captured(args: &crate::cli::Args, config: Config) -> Result<Self, Error> {
         Self::from_config_with_mode(config, EarlyExitFlags::from_args(args), RunMode::Captured)
+    }
+
+    /// Create an orchestrator for the interactive session (`--interactive`, #325): no
+    /// display of its own, but history still saves and sharing still runs if configured.
+    pub fn new_interactive(args: &crate::cli::Args, config: Config) -> Result<Self, Error> {
+        Self::from_config_with_mode(
+            config,
+            EarlyExitFlags::from_args(args),
+            RunMode::Interactive,
+        )
     }
 
     /// Create an orchestrator from pre-built config.
@@ -228,6 +254,8 @@ impl Orchestrator {
             mode,
             warnings: WarningSink::new(),
             last_result: std::sync::Mutex::new(None),
+            interactive_handle: std::sync::Mutex::new(None),
+            interactive_report: std::sync::Mutex::new(None),
         })
     }
 
@@ -274,6 +302,39 @@ impl Orchestrator {
         }
     }
 
+    /// Run one interactive-session test (`--interactive`, #325): `handle` receives this
+    /// run's live progress, the same way a one-shot run's [`crate::live::Session`] does,
+    /// so the caller can render it itself. Call again with a fresh `handle` to rerun.
+    pub(crate) async fn run_interactive(
+        &self,
+        handle: crate::live::Handle,
+    ) -> Result<TestResult, Error> {
+        *self
+            .interactive_handle
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = Some(handle);
+        self.phase_runner.run_all(self).await?;
+        self.take_result()
+            .ok_or_else(|| Error::context("speed test completed without producing a result"))
+    }
+
+    /// Take the handle a just-started interactive run should publish its live progress to,
+    /// set by [`Self::run_interactive`]. `None` outside [`RunMode::Interactive`].
+    pub(crate) fn take_interactive_handle(&self) -> Option<crate::live::Handle> {
+        self.interactive_handle
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take()
+    }
+
+    /// Take what the most recent interactive run produced, for the caller to render.
+    pub(crate) fn take_interactive_report(&self) -> Option<InteractiveReport> {
+        self.interactive_report
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take()
+    }
+
     /// Take the result recorded by the most recent run, if any.
     ///
     /// Recovers from a poisoned lock instead of erroring: the critical section in
@@ -313,7 +374,9 @@ impl Orchestrator {
         match self.mode {
             RunMode::Cli => Presentation::Terminal,
             RunMode::Library => Presentation::discard(),
-            RunMode::Captured => Presentation::Captured(self.warnings.clone()),
+            RunMode::Captured | RunMode::Interactive => {
+                Presentation::Captured(self.warnings.clone())
+            }
         }
     }
 
@@ -473,6 +536,38 @@ impl Orchestrator {
                     comparison.as_ref(),
                 )?;
             }
+        } else if self.mode == RunMode::Interactive {
+            // A config-file format is ignored for the interactive session (it always
+            // shows the card report), so this is built directly instead of going through
+            // `resolve_output_format`, which would honor `config.format()`.
+            let skipped = crate::formatter::SkipState {
+                download: self.cfg().no_download(),
+                upload: self.cfg().no_upload(),
+            };
+            let summary = crate::formatter::dashboard::Summary {
+                dl_mbps: crate::output_strategy::headline_bps(dl_result) / 1_000_000.0,
+                dl_peak_mbps: dl_result.peak_bps / 1_000_000.0,
+                dl_bytes: dl_result.total_bytes,
+                dl_duration: dl_result.duration_secs,
+                ul_mbps: crate::output_strategy::headline_bps(ul_result) / 1_000_000.0,
+                ul_peak_mbps: ul_result.peak_bps / 1_000_000.0,
+                ul_bytes: ul_result.total_bytes,
+                ul_duration: ul_result.duration_secs,
+                elapsed,
+                profile,
+                theme: self.cfg().theme(),
+                bytes: self.cfg().bytes(),
+                skipped,
+            };
+            let comparison = self.recent_comparison(result);
+            *self
+                .interactive_report
+                .lock()
+                .unwrap_or_else(|e| e.into_inner()) = Some(InteractiveReport {
+                result: result.clone(),
+                summary,
+                comparison,
+            });
         }
         Ok(())
     }

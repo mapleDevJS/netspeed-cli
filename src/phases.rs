@@ -41,7 +41,7 @@ pub struct PhaseContext {
     elapsed: Option<std::time::Duration>,
     started: std::time::Instant,
     services: std::sync::Arc<dyn Services>,
-    live: Option<crate::live::Session>,
+    live: Option<crate::live::LiveSink>,
 }
 
 impl PhaseContext {
@@ -344,8 +344,11 @@ pub(crate) fn run_header<'a>(
     _ctx: &'a mut PhaseContext,
 ) -> BoxFuture<'a, PhaseOutcome> {
     Box::pin(async move {
-        if orch.is_progress_enabled() {
-            _ctx.live = crate::live::Session::start(orch.config().bytes(), orch.config().theme());
+        if let Some(handle) = orch.take_interactive_handle() {
+            _ctx.live = Some(crate::live::LiveSink::External(handle));
+        } else if orch.is_progress_enabled() {
+            _ctx.live = crate::live::Session::start(orch.config().bytes(), orch.config().theme())
+                .map(crate::live::LiveSink::Owned);
         }
         if orch.is_verbose() && _ctx.live.is_none() {
             let version = env!("CARGO_PKG_VERSION");

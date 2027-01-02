@@ -61,6 +61,7 @@
 //! - [`history`] — Persistent test result history with sparkline trends
 //! - [`http`] — HTTP client creation and IP discovery
 //! - [`http_client`] — Typed HTTP client abstraction
+//! - [`interactive`] — Full-screen interactive session (`--interactive`)
 //! - [`logging`] — Structured JSON logging
 //! - [`methodology`] — Measurement methodology version (`methodology_version`)
 //! - [`orchestrator`] — Top-level test orchestration and service wiring
@@ -107,6 +108,7 @@ pub mod grades;
 pub mod history;
 pub mod http;
 pub mod http_client;
+pub mod interactive;
 #[doc(hidden)]
 pub mod interrupt;
 pub mod logging;

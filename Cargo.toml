@@ -76,6 +76,9 @@ tempfile = "3.19"
 url = "2"
 sha2 = "0.11.0"
 ed25519-dalek = { version = "3.0.0", features = ["pkcs8", "pem"] }
+# Pinned: later 0.30 releases need Rust 1.88, above this crate's 1.86 minimum (docs/adr/0001).
+# default-features off: only the crossterm backend is needed, not termwiz/wezterm.
+ratatui = { version = "=0.30.0", default-features = false, features = ["crossterm"] }
 
 [build-dependencies]
 clap = { version = "4", features = ["derive"] }
@@ -93,6 +96,7 @@ criterion = { version = "0.8", features = ["html_reports", "async_tokio"] }
 thiserror = "2"
 proptest = "1"
 libc = "0.2"
+vt100 = "0.18.1"
 
 [[bench]]
 name = "core_benchmarks"
